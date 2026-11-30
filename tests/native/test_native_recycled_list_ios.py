@@ -309,7 +309,7 @@ class IOSFileListLifecycleTests(unittest.TestCase):
         exec(compile(ast.Module(body=[row_image, method], type_ignores=[]), str(path), 'exec'), namespace)
         image = object()
         row = SimpleNamespace(index=0, icon=SimpleNamespace(_impl=SimpleNamespace(native=image)))
-        cell = SimpleNamespace(imageView=SimpleNamespace(image=None), setNeedsLayout=Mock())
+        cell = SimpleNamespace(imageView=SimpleNamespace(image=None), accessoryView=None, setNeedsLayout=Mock())
         native = Mock()
         native.cellForRowAtIndexPath.return_value = cell
         host = SimpleNamespace(interface=SimpleNamespace(data=[row]), native=native)
