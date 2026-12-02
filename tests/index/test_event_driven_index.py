@@ -77,11 +77,13 @@ class EventDrivenIndexTests(QtTestCase):
         descriptors = [fd for fd, _ in watcher._entries.values()]
         self.assertTrue(descriptors)
         self.assertIn(str(self.root), watcher.directories())
-        self.browser.close()
+        # A background index worker can reuse an integer descriptor as soon
+        # as close releases it. Verify the real close calls before reuse.
+        with patch('commonUtils.ui.file_browser.index_watcher.os.close', wraps=os.close) as closed:
+            self.browser.close()
         self.assertEqual(watcher.directories() + watcher.files(), [])
         for fd in descriptors:
-            with self.assertRaises(OSError):
-                os.fstat(fd)
+            closed.assert_any_call(fd)
 
     def test_duplicate_watcher_burst_is_coalesced_until_reconciliation_consumes_it(self):
         from commonUtils.ui.file_browser.index_policy import index_policy
