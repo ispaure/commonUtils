@@ -135,6 +135,22 @@ class EntryBrowserTests(QtTestCase):
             self.assertEqual(released, [True])
             picker.deleteLater()
 
+    def test_folder_picker_confirms_the_selected_folder(self):
+        from commonUtils.runtime.resources.local import LocalFiles
+        with self.temporary_directory() as temporary:
+            root = Path(temporary)
+            (root / 'PersonalVault').mkdir()
+            picker = ResourcePicker([('Local', lambda: (LocalFiles(root), lambda: None))],
+                                    mode='folder')
+            picker.show()
+            self.wait_until(lambda: not picker.browser.busy)
+            picker.browser.views.select_source(picker.browser.model.browse_index(root / 'PersonalVault'))
+            picker.choose()
+            self.wait_until(lambda: picker.choice is not None)
+            self.assertEqual(picker.choice.path, 'PersonalVault')
+            picker.choice.close()
+            picker.deleteLater()
+
     def test_provider_columns_and_readable_local_modified_dates(self):
         from datetime import datetime
         from commonUtils.filesystem import format_datetime
