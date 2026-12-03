@@ -11,11 +11,13 @@ returns its duration in seconds, zero for unknown duration or -1 for a missing
 video track. On Android pass a Context. The extension list admits candidates
 for probing and the decoder determines whether each stream can play.
 
-`runtime.PictureView(path, parent, context)` is a silent native picture surface
+`runtime.PictureView(path, parent, context, fill_height=False)` is a silent native picture surface
 for a host-controlled media clock. Create, run, pause, seek and close it on
 the UI thread. The host retains the view, supplies a native parent, handles
 open, picture, end and failure states, and chooses visibility and layout.
 The native inputs disable audio and subtitles before starting playback.
+Set `fill_height=True` to fit the parent's height while preserving the clip's
+proportions. The centered picture may crop at the sides or leave side bars.
 
 `runtime.audio_envelope(path, rate, limit)` uses the platform's PCM decoder
 to return a bounded, time-aligned RMS envelope for optional matching.

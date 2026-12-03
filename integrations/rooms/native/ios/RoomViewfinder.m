@@ -4,6 +4,23 @@
 
 static void *CUPreviewRotation = &CUPreviewRotation;
 
+static AVCaptureDevice *cameraForViewfinder(BOOL scanning) {
+    AVCaptureDevice *wide = [AVCaptureDevice defaultDeviceWithDeviceType:AVCaptureDeviceTypeBuiltInWideAngleCamera
+        mediaType:AVMediaTypeVideo position:AVCaptureDevicePositionBack];
+    if (scanning) {
+        if (@available(iOS 15.0, *)) {
+            AVCaptureDevice *close = [AVCaptureDevice defaultDeviceWithDeviceType:AVCaptureDeviceTypeBuiltInUltraWideCamera
+                mediaType:AVMediaTypeVideo position:AVCaptureDevicePositionBack];
+            if (close && [close isFocusModeSupported:AVCaptureFocusModeContinuousAutoFocus] &&
+                close.minimumFocusDistance > 0 &&
+                (!wide || wide.minimumFocusDistance < 0 || close.minimumFocusDistance < wide.minimumFocusDistance)) {
+                return close;
+            }
+        }
+    }
+    return wide ?: [AVCaptureDevice defaultDeviceWithMediaType:AVMediaTypeVideo];
+}
+
 static AVCaptureVideoOrientation cameraOrientation(UIInterfaceOrientation scene) {
     switch (scene) {
         case UIInterfaceOrientationLandscapeLeft: return AVCaptureVideoOrientationLandscapeLeft;
@@ -135,12 +152,12 @@ static AVCaptureVideoOrientation cameraOrientation(UIInterfaceOrientation scene)
     self.cameraStarted = YES;
     dispatch_async(self.cameraQueue, ^{
         if (self.finished) return;
-        AVCaptureDevice *device = [AVCaptureDevice defaultDeviceWithDeviceType:AVCaptureDeviceTypeBuiltInWideAngleCamera
-            mediaType:AVMediaTypeVideo position:AVCaptureDevicePositionBack];
-        if (!device) device = [AVCaptureDevice defaultDeviceWithMediaType:AVMediaTypeVideo];
+        AVCaptureDevice *device = cameraForViewfinder(self.scanner != nil);
         AVCaptureDeviceInput *input = device ? [AVCaptureDeviceInput deviceInputWithDevice:device error:NULL] : nil;
         [self.session beginConfiguration];
-        if ([self.session canSetSessionPreset:AVCaptureSessionPreset1280x720])
+        if (self.scanner && [self.session canSetSessionPreset:AVCaptureSessionPreset1920x1080])
+            self.session.sessionPreset = AVCaptureSessionPreset1920x1080;
+        else if ([self.session canSetSessionPreset:AVCaptureSessionPreset1280x720])
             self.session.sessionPreset = AVCaptureSessionPreset1280x720;
         BOOL ready = input && [self.session canAddInput:input];
         if (ready) {
@@ -158,11 +175,15 @@ static AVCaptureVideoOrientation cameraOrientation(UIInterfaceOrientation scene)
                 }
             }
         }
-        if (ready && device.hasTorch && device.torchMode != AVCaptureTorchModeOff) {
-            ready = [device lockForConfiguration:NULL];
-            if (ready) {
-                device.torchMode = AVCaptureTorchModeOff;
+        BOOL turnOffTorch = device.hasTorch && device.torchMode != AVCaptureTorchModeOff;
+        BOOL focus = self.scanner && [device isFocusModeSupported:AVCaptureFocusModeContinuousAutoFocus];
+        if (ready && (turnOffTorch || focus)) {
+            if ([device lockForConfiguration:NULL]) {
+                if (turnOffTorch) device.torchMode = AVCaptureTorchModeOff;
+                if (focus) device.focusMode = AVCaptureFocusModeContinuousAutoFocus;
                 [device unlockForConfiguration];
+            } else if (turnOffTorch) {
+                ready = NO;
             }
         }
         [self.session commitConfiguration];

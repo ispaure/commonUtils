@@ -39,12 +39,13 @@ def audio_envelope(path, rate, limit):
 class PictureView:
     """Mount a mute-only picture in an existing host. Use on its UI thread."""
 
-    def __init__(self, path, parent, context=None):
+    def __init__(self, path, parent, context=None, *, fill_height=False):
         self.ios = sys.platform == "ios"
         if self.ios:
             from rubicon.objc import ObjCClass
 
-            self.native = ObjCClass("CULocalVideoView").alloc().initWithPath_xvid_(str(path), _xvid(path))
+            view = ObjCClass("CULocalVideoView").alloc()
+            self.native = view.initWithPath_xvid_fillHeight_(str(path), _xvid(path), fill_height)
             if self.native is None:
                 raise ValueError("Could not open the video.")
             self.native.frame = parent.bounds
@@ -53,7 +54,7 @@ class PictureView:
         else:
             from io.github.ispaure.commonutils import LocalVideoView
 
-            self.native = LocalVideoView(context, parent, str(path))
+            self.native = LocalVideoView(context, parent, str(path), fill_height)
             self.native.setAlpha(0.)
 
     @property

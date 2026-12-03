@@ -12,6 +12,7 @@
 + (NSData *)audioEnvelopeAtPath:(NSString *)path rate:(int)rate limit:(int)limit;
 + (double)probePath:(NSString *)path xvid:(BOOL)xvid;
 - (instancetype)initWithPath:(NSString *)path xvid:(BOOL)xvid;
+- (instancetype)initWithPath:(NSString *)path xvid:(BOOL)xvid fillHeight:(BOOL)fillHeight;
 - (void)runVideo:(BOOL)run;
 - (void)seekToMilliseconds:(int64_t)time;
 - (int64_t)timeMilliseconds;
@@ -134,6 +135,10 @@ static void CUVideoParsed(void *opaque, libvlc_parser_task *task, libvlc_parser_
 }
 
 - (instancetype)initWithPath:(NSString *)path xvid:(BOOL)xvid {
+    return [self initWithPath:path xvid:xvid fillHeight:NO];
+}
+
+- (instancetype)initWithPath:(NSString *)path xvid:(BOOL)xvid fillHeight:(BOOL)fillHeight {
     if (!(self = [super initWithFrame:CGRectZero])) return nil;
     self.backgroundColor = UIColor.blackColor;
     self.userInteractionEnabled = NO;
@@ -148,7 +153,7 @@ static void CUVideoParsed(void *opaque, libvlc_parser_task *task, libvlc_parser_
     [media addOption:@":no-spu"];
     CUApplyAVIOptions(media, xvid);
     _player.drawable = self;
-    _player.videoFitMode = VLCVideoFitSmaller;
+    _player.videoFitMode = fillHeight ? VLCVideoFitHeight : VLCVideoFitSmaller;
     _player.media = media;
     return self;
 }
