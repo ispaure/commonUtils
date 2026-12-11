@@ -50,11 +50,9 @@ class WikiPanel(qt.QWidget):
         self.notice.setWordWrap(True)
         self.notice.setTextFormat(qt.Qt.TextFormat.PlainText)
         self.notice.hide()
-        search_row = qt.QHBoxLayout()
-        search_row.addWidget(qt.QLabel('Documentation Library'))
-        search_row.addWidget(self.search, 1)
-        layout.addLayout(search_row)
-        for widget in (self.mode, self.tree, self.notice):
+        # The search shares the document toolbar's row, spanning the tree.
+        layout.setSpacing(viewer.navigation_toolbar.spacing())
+        for widget in (self.search, self.mode, self.tree, self.notice):
             layout.addWidget(widget)
         layout.setStretch(2, 1)
         self.timer = qt.QTimer(self)

@@ -60,6 +60,98 @@ class WikiViewerTests(QtTestCase):
             self.assertIn('Cannot open', viewer.status.text())
             viewer.close()
 
+    def test_library_search_shares_toolbar_row_above_the_tree(self):
+        with self.temporary_directory() as temporary:
+            root = Path(temporary).resolve()
+            (root / 'first.md').write_text('# First')
+            viewer = MarkdownViewer(root / 'first.md', directory=root)
+            viewer.resize(1100, 700)
+            viewer.show()
+            self.app.processEvents()
+            search, tree, navigation = viewer.wiki.search, viewer.wiki.tree, viewer.navigation
+            origin = lambda widget: widget.mapTo(viewer, qt.QPoint(0, 0))
+            self.assertEqual(origin(search).y(), origin(navigation).y())
+            self.assertEqual((origin(search).x(), search.width()), (origin(tree).x(), tree.width()))
+            # History controls start at the document's left edge, not the window's.
+            self.assertEqual(origin(navigation).x(), origin(viewer.pages).x())
+            self.assertFalse([label for label in viewer.wiki.findChildren(qt.QLabel)
+                              if label.text() == 'Documentation Library'])
+            viewer.close()
+
+    def test_source_fallback_applies_to_one_document_only(self):
+        with self.temporary_directory() as temporary:
+            root = Path(temporary).resolve()
+            callout, plain = root / 'callout.md', root / 'plain.md'
+            callout.write_text('# Callout\n\n> [!note] Title\n> > [!tip]\n> > nested\n')
+            plain.write_text('# Plain\n\ntext\n')
+            viewer = MarkdownViewer(plain, allow_edit=True, directory=root)
+            self.assertIs(viewer.active_editor(), viewer.formatted_editor)
+            self.assertTrue(viewer.open_document(callout))
+            self.assertEqual(viewer.edit_mode.currentData(), 'source')
+            self.assertIs(viewer.pages.currentWidget(), viewer.editor)
+            formatted = viewer.edit_mode.model().item(viewer.edit_mode.findData('formatted'))
+            self.assertFalse(formatted.isEnabled())
+            self.assertIn('nested callouts', viewer.edit_mode.toolTip())
+            marked = lambda: [entry.cursor.block().text() for entry in viewer.editor.extraSelections()
+                              if entry.format.property(qt.QTextFormat.Property.FullWidthSelection)]
+            self.assertEqual(marked(), ['> [!note] Title', '> > [!tip]', '> > nested'])
+            self.assertTrue(viewer.open_document(plain))
+            self.assertTrue(formatted.isEnabled())
+            self.assertEqual(marked(), [])
+            self.assertEqual(viewer.edit_mode.currentData(), 'formatted')
+            self.assertIs(viewer.pages.currentWidget(), viewer.formatted_editor)
+            viewer.set_edit_mode('source')
+            self.assertTrue(viewer.open_document(callout))
+            self.assertTrue(viewer.open_document(plain))
+            self.assertEqual(viewer.edit_mode.currentData(), 'source')
+            viewer.close()
+
+    def test_callouts_round_trip_through_formatted_editing(self):
+        with self.temporary_directory() as temporary:
+            path = Path(temporary).resolve() / 'callout.md'
+            path.write_text('# Callout\n\n> [!note] My *title*\n> first\n>\n> second\n\n'
+                            '> [!TIP]-\n> folded\n\n> [!info]+ See [[Some Page|alias]] and [x](y.md)\n> linked\n\n'
+                            '> plain quote\n\nafter\n')
+            viewer = MarkdownViewer(path, allow_edit=True)
+            self.assertIs(viewer.active_editor(), viewer.formatted_editor)
+            cursor = viewer.formatted_editor.document().find('second')
+            cursor.clearSelection()
+            cursor.insertText(' edited')
+            self.assertEqual(viewer.markdown_text(),
+                             '# Callout\n\n> [!note] My *title*\n> first\n>\n> second edited\n\n'
+                             '> [!TIP]-\n> folded\n\n> [!info]+ See [[Some Page|alias]] and [x](y.md)\n> linked\n\n'
+                            '> plain quote\n\nafter\n')
+            viewer.editor.document().setModified(False)
+            viewer.close()
+
+    def test_callout_bodies_that_qt_would_flatten_stay_in_source(self):
+        from commonUtils.ui.markdown.callout_editing import blocking_lines
+        for body, lines in (('> [!note] T\n> ## Sub\n> text\n', (0, 2)),
+                            ('intro\n\n> [!note] T\n> Sub\n> ---\n', (2, 4)),
+                            ('> [!note] T\n> ***\n', (0, 1)),
+                            ('> [!note] T\n> text\nlazy\n', (0, 2)),
+                            ('> [!note] See [[Page|alias]]\n> text\n', None)):
+            with self.subTest(body=body):
+                self.assertEqual(blocking_lines(body), lines)
+
+    def test_repairing_source_re_enables_formatted(self):
+        with self.temporary_directory() as temporary:
+            path = Path(temporary).resolve() / 'broken.md'
+            path.write_text('---\ntitle: x\n# Body\n')
+            viewer = MarkdownViewer(path, allow_edit=True)
+            formatted = viewer.edit_mode.model().item(viewer.edit_mode.findData('formatted'))
+            self.assertEqual(viewer.edit_mode.currentData(), 'source')
+            self.assertFalse(formatted.isEnabled())
+            self.assertEqual([entry.cursor.block().text() for entry in viewer.editor.extraSelections()], ['---'])
+            viewer.editor.setPlainText('---\ntitle: x\n---\n# Body\n')
+            viewer._properties_timer.timeout.emit()
+            self.assertTrue(formatted.isEnabled())
+            self.assertEqual(viewer.editor.extraSelections(), [])
+            viewer.set_edit_mode('formatted')
+            self.assertIs(viewer.pages.currentWidget(), viewer.formatted_editor)
+            viewer.editor.document().setModified(False)
+            viewer.close()
+
     def test_repopulation_retires_referenced_items_without_a_pending_reset(self):
         with self.temporary_directory() as temporary:
             root = Path(temporary).resolve()

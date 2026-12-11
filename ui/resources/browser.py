@@ -411,9 +411,9 @@ class ResourceBrowser(qt.QWidget):
         self.search_operation.request_cancel()
         query = self.filter.text().strip()
         self.search_pending = bool(query) and not self.closing
-        if self._normal_tree is not None:
-            self._show_tree(self._normal_tree)
         if not query:
+            if self._normal_tree is not None:
+                self._show_tree(self._normal_tree)
             self._normal_tree = None
             self.search_operation.hide()
             return

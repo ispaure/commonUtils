@@ -16,9 +16,11 @@ from .. import pyside as qt
 from ...formats.markdown import split_frontmatter
 from .headings import _iter_headings
 from .syntax import HEADING
-from .extensions import reading_source
+from .callout_editing import blocking_lines, editable_callouts, has_callouts, restore_callouts
 from .session import MarkdownDocumentState
 from collections.abc import Callable
+
+_BLOCKER_MARK = qt.QTextFormat.Property.UserProperty + 79
 
 
 class FormattedEditing:
@@ -33,6 +35,8 @@ class FormattedEditing:
         self.set_mode = set_mode
         self.status = status
         self.modified = modified
+        self.forcing = False
+        self.guidance = None
 
     def active_editor(self):
         """Choose the rich or source editor from the mode selector."""
@@ -46,34 +50,97 @@ class FormattedEditing:
         self.editor.document().setBaseUrl(
             qt.QUrl.fromLocalFile(str(self.document.loaded_path.parent) + '/') if self.document.loaded_path else qt.QUrl())
         parts = split_frontmatter(source)
-        if not parts.complete:
-            self.set_mode('source')
-            self.status('Unclosed YAML properties: repair the closing --- in Source mode.')
+        reason = self.unavailable_reason(source)
+        if reason:
+            self._fall_back(reason)
             return
-        if reading_source(parts.body)[1]:
-            # Qt's rich exporter escapes [!type] markers after actual edits.
-            # Keep these documents in exact-source mode until our live editor
-            # can round-trip their custom syntax, rather than damaging callouts.
-            self.set_mode('source')
-            self.status('Callouts are shown in Read mode. Edit their exact Markdown in Source mode.')
-            return
+        body = editable_callouts(parts.body) if has_callouts(parts.body) else parts.body
         if self.document.rich_source is not None and self.document.rich_snapshot is not None and parts.body == split_frontmatter(self.document.rich_source).body:
             self.document.rich_source = source
             return
         self.document.rich_snapshot = None
-        self.editor.setMarkdown(parts.body)
+        self.editor.setMarkdown(body)
         self.editor.document().setModified(False)
         self.document.rich_source = source
         self.document.rich_snapshot = self.editor.document().toMarkdown()
 
+    @staticmethod
+    def unavailable_reason(source):
+        """Explain why this Markdown must stay in Source mode, or return ''."""
+        return FormattedEditing.blocker(source)[0]
+
+    @staticmethod
+    def blocker(source):
+        """Return (reason, (first, last) source lines) or ('', None)."""
+        parts = split_frontmatter(source)
+        if not parts.complete:
+            return 'Unclosed YAML properties: repair the closing --- in Source mode.', (0, 0)
+        # Qt's writer splits quotes and escapes [!type] markers; simple
+        # callouts are carried through import/export by callout_editing.
+        lines = blocking_lines(parts.body) if has_callouts(parts.body) else None
+        if lines is None:
+            return '', None
+        offset = parts.prefix.count('\n')
+        return ('The lines marked in red (nested callouts, or a list, table or code inside a callout) '
+                'can only be edited in Source mode without losing their Markdown.',
+                (lines[0] + offset, lines[1] + offset))
+
+    def refresh_available(self):
+        """Re-enable Formatted once the source no longer needs exact editing."""
+        reason, lines = self.blocker(self.source.toPlainText())
+        self.set_formatted_available(not reason, reason)
+        self.mark_blocker(lines)
+
+    def mark_blocker(self, lines):
+        """Tint the source lines that keep Formatted unavailable."""
+        marks = [entry for entry in self.source.extraSelections() if not entry.format.property(_BLOCKER_MARK)]
+        if lines is not None:
+            document = self.source.document()
+            for number in range(lines[0], lines[1] + 1):
+                block = document.findBlockByNumber(number)
+                if not block.isValid():
+                    break
+                selection = qt.QTextEdit.ExtraSelection()
+                selection.cursor = qt.QTextCursor(block)
+                color = qt.QColor(220, 40, 40)
+                color.setAlpha(60)
+                selection.format.setBackground(color)
+                selection.format.setProperty(qt.QTextFormat.Property.FullWidthSelection, True)
+                selection.format.setProperty(_BLOCKER_MARK, True)
+                marks.append(selection)
+        self.source.setExtraSelections(marks)
+
+    def _fall_back(self, message):
+        # A document-specific fallback; the reader's chosen mode is restored
+        # by the host when a document that supports formatted editing opens.
+        self.forcing = True
+        try:
+            self.set_mode('source')
+        finally:
+            self.forcing = False
+        self.refresh_available()
+        self.status(message)
+
+    def set_formatted_available(self, available, reason=''):
+        """Disable the Formatted choice, explaining why, for this document only."""
+        item = self.mode.model().item(self.mode.findData('formatted'))
+        if item is None:
+            return
+        if self.guidance is None:
+            self.guidance = self.mode.toolTip()
+        item.setEnabled(available)
+        item.setToolTip('' if available else reason)
+        self.mode.setToolTip(self.guidance if available else f'Formatted is unavailable here. {reason}')
+
     def sync(self):
         if not self.pending():
             return
-        body = self.editor.document().toMarkdown()
+        snapshot = self.editor.document().toMarkdown()
+        body = restore_callouts(snapshot)
         source = split_frontmatter(self.source.toPlainText()).prefix + body
         self.replace_source(source)
         self.document.rich_source = self.source.toPlainText()
-        self.document.rich_snapshot = body
+        self.document.rich_snapshot = snapshot
         self.modified(True)
 
     def replace_source(self, text):

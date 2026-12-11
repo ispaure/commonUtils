@@ -43,6 +43,7 @@ buffer. Loading/new-document transitions reset rich baselines explicitly.
 | Component | Dependencies and responsibility |
 | --- | --- |
 | [FormattedEditing](../../../../../ui/markdown/formatted.py) | Source/rich editors, mode selector, document state and three callbacks; import, synchronize and format rich edits without knowing the viewer |
+| [Callout editing](../../../../../ui/markdown/callout_editing.py) | GUI-free text conversion; prepares supported callouts for Qt import and rebuilds their syntax from Qt's export |
 | [SearchHighlights](../../../../../ui/markdown/search.py) | Text surfaces, search controls, page stack and library-query callback; scoped transient selections and its parented refresh timer |
 | [TableEditing](../../../../../ui/markdown/tables.py) | Rich editor, menu, action factory and enabled predicate; table actions and undo operations |
 | Viewer | Document navigation, signal integration, lifecycle and stable embedding entry points |
@@ -137,14 +138,27 @@ Actual formatted edits use Qt's Markdown writer and can normalize or lose unsupp
 syntax. The mode selector exposes this guidance through its tooltip and accessible
 description rather than writing an informational status on entering editing.
 Entering editing does not replace existing notices with that guidance.
-Source is the precise editing route; callout documents automatically select
-it. Supported live inline/fence editing keeps typed spellings while editing; that is
+Source is the precise editing route. Top-level callouts with paragraph bodies stay
+editable in Formatted mode: `callout_editing.py` imports each callout's type as an
+internal `callout-edit:` badge link followed by its title as ordinary inline
+Markdown (wiki links included), and its end as a zero-width marker, then rebuilds
+the exact `> [!type]` header, fold sign and quoted body from Qt's export. Qt still
+re-wraps soft line breaks inside a paragraph, as it does everywhere in Formatted
+mode. Nested callouts; lists, tables, headings, thematic breaks or code inside a
+callout; lazy continuation lines and unclosed frontmatter select
+Source instead and disable the Formatted menu item with the reason as its tooltip.
+The blocking callout (or the opening `---` of unclosed frontmatter) is tinted red in
+the Source editor with a tagged extra selection that search highlighting preserves.
+The source is re-checked as it changes, so a repair clears the tint and re-enables
+Formatted. That
+fallback is per document: opening a document that supports formatted editing
+restores the mode the reader last chose explicitly. Supported live inline/fence editing keeps typed spellings while editing; that is
 not a full extension-aware round-trip guarantee for arbitrary documents.
 
 Frontmatter handling is separate from the body. Basic property patches preserve
 unrelated header lines/body; complex YAML remains raw. The built-in parser has no
 YAML dependency and implements a deliberate subset, not full YAML validation or
-object construction. An unclosed frontmatter block forces Source mode.
+object construction. An unclosed frontmatter block selects Source mode.
 
 Saves stage beside the destination, flush and atomically replace, preserving mode
 bits. Changed-on-disk files and symlink destinations are refused. Conflict detection
@@ -203,7 +217,9 @@ backend-specific credential or encryption dependency.
 
 Pass `directory=Directory(Path(...))` (or a path) to `MarkdownViewer`,
 `MarkdownWindow` or `open_markdown`. This adds an inline left tree and search;
-without it the existing single-document layout is unchanged. With no initial
+without it the existing single-document layout is unchanged. The search box sits
+above the tree at the tree's width, level with the document toolbar; the toolbar
+and its Back/Forward/Up controls start at the document column's left edge. With no initial
 path, the directory's same-named `.md`, `README.md`, `index.md`, or first available
 page opens. An empty directory leaves the viewer empty.
 

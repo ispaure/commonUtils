@@ -405,7 +405,12 @@ class BrowserFileActionTests(QtTestCase):
         QTest.keyClicks(editor, 'Renamed')
         QTest.keyClick(editor, qt.Qt.Key.Key_Return)
         target = self.root / 'Renamed.txt'
-        self.wait_until(lambda: getattr(self.browser.selected_object, 'path', None) == target)
+        def renamed_row_visible():
+            rows = self.browser.views.selected_rows()
+            return (getattr(self.browser.selected_object, 'path', None) == target
+                    and len(rows) == 1 and Path(self.browser.model.filePath(rows[0])) == target)
+
+        self.wait_until(renamed_row_visible)
         selected = qt.QPersistentModelIndex(self.browser.views.selected_rows()[0])
 
         # Simulate a stale directory listing dropping the renamed row, followed

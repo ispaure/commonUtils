@@ -215,6 +215,58 @@ class EntryBrowserTests(QtTestCase):
         self.wait_until(lambda: not browser.busy)
         browser.close()
 
+    def test_search_from_a_subfolder_shows_clickable_results_and_waits_for_typing_to_pause(self):
+        class Provider(MemoryProvider):
+            def list(self, path='', *, cancelled=lambda: False):
+                if path == 'folder':
+                    return [dict(name='nested-note.txt', path='folder/nested-note.txt', directory=False, size=7, modified=''),
+                            dict(name='notes', path='folder/notes', directory=True, size=0, modified='')]
+                if path == 'folder/notes':
+                    return [dict(name='deep-note.md', path='folder/notes/deep-note.md', directory=False, size=7, modified='')]
+                return super().list(path, cancelled=cancelled)
+        provider = Provider()
+        browser = ResourceBrowser(provider, preview=False)
+        browser.resize(800, 500)
+        browser.show()
+        self.wait_until(lambda: not browser.busy)
+        folder = provider.root / 'folder'
+        browser.navigate(folder)
+        self.wait_until(lambda: not browser.busy)
+        searches = []
+        real = browser._start_search
+        browser._start_search = lambda: (searches.append(browser.filter.text()), real())
+        browser.open_search()
+        for text in ('n', 'no', 'not', 'note'):
+            browser.filter.setText(text)
+            self.app.processEvents()
+        self.wait_until(lambda: not browser.busy)
+        self.assertEqual(searches, ['note'])
+        identity = folder / 'notes/deep-note.md'
+        # The searched folder stays addressable, so the view root is the folder, not a blank ancestor row.
+        self.assertEqual(sorted(browser.tree.topLevelItem(i).text(0) for i in range(browser.tree.topLevelItemCount())),
+                         ['deep-note.md', 'nested-note.txt', 'notes'])
+        index = browser.model.browse_index(identity)
+        self.assertEqual(index.data(), 'deep-note.md')
+        opened = []
+        browser.activated.connect(opened.append)
+        from PySide6.QtTest import QTest
+        point = browser.tree.visualRect(browser.sort_model.mapFromSource(index)).center()
+        self.assertFalse(point.isNull())
+        QTest.mouseClick(browser.tree.viewport(), qt.Qt.MouseButton.LeftButton, pos=point)
+        QTest.mouseDClick(browser.tree.viewport(), qt.Qt.MouseButton.LeftButton, pos=point)
+        self.app.processEvents()
+        self.assertEqual(opened, [identity])
+        # A new query keeps the earlier results visible until the next search replaces them.
+        browser.filter.setText('deep')
+        self.assertEqual(browser.model.rowCount(browser.model.browse_index(folder)), 3)
+        self.wait_until(lambda: not browser.busy)
+        self.assertEqual(browser.model.rowCount(browser.model.browse_index(folder)), 1)
+        browser.close_search()
+        self.assertEqual(browser.model.rowCount(browser.model.browse_index(folder)), 2)
+        browser.stop()
+        self.wait_until(lambda: not browser.busy)
+        browser.close()
+
     def test_provider_search_uses_regular_chrome_and_restores_unfiltered_view(self):
         browser = ResourceBrowser(MemoryProvider(), preview=False)
         browser.resize(800, 500)

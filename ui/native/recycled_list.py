@@ -130,6 +130,30 @@ class RecycledList(toga.DetailedList):
         else:
             self._impl._set_value('selection', index)
 
+    def center_row(self, index):
+        """Frame a row near the viewport middle without selecting it.
+
+        Native lists clamp the offset, so rows near either end stay as close
+        to the middle as the scroll range allows.
+        """
+        if not 0 <= index < len(self.data):
+            return
+        backend = self.factory.DetailedList.__module__
+        if backend.startswith('toga_android.'):
+            native = self._impl.native
+            density = native.getResources().getDisplayMetrics().density
+            stride = round(self.appearance.row_height * density) + native.getDividerHeight()
+            native.setSelectionFromTop(index, max(0, (native.getHeight() - stride) // 2))
+        elif backend.startswith('toga_iOS.'):
+            from toga_iOS.libs import NSIndexPath
+            native = self._impl.native
+            native.layoutIfNeeded()
+            # UITableViewScrollPositionMiddle
+            native.scrollToRowAtIndexPath(NSIndexPath.indexPathForRow(index, inSection=0),
+                                          atScrollPosition=2, animated=False)
+        else:
+            self.scroll_to_row(index)
+
     def clear(self):
         self.updating = True
         try:

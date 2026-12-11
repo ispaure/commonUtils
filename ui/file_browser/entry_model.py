@@ -49,8 +49,16 @@ class EntryModel(qt.QAbstractItemModel):
         return identity if identity in self.tree.entries else None
 
     def _children(self, identity):
-        if getattr(self, 'flat_root', None) is not None and identity != self.flat_root:
-            return ()
+        flat_root = getattr(self, 'flat_root', None)
+        if flat_root is not None and identity != flat_root:
+            if identity is None:
+                return ()
+            # Flat results hang below the searched folder. Its ancestors keep
+            # one row each so views can still address that folder as their root.
+            step = flat_root
+            while step is not None and self.tree.parents.get(step) != identity:
+                step = self.tree.parents.get(step)
+            return (step,) if step is not None else ()
         if identity not in self.tree.entries:
             return ()
         children = self.tree.children.get(identity)
