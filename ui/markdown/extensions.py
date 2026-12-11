@@ -1,6 +1,6 @@
 """Reading-only extensions. Authored Markdown is never rewritten by a preview.
 
-Obsidian callouts use normal block quotes; only their title is translated to an
+Callouts use normal block quotes; only their title is translated to an
 internal link. Fences are tracked so examples and diagram sources stay literal.
 """
 

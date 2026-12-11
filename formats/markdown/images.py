@@ -1,4 +1,4 @@
-"""Obsidian-compatible image size hints shared by desktop and native renderers."""
+"""Image size hints shared by desktop and native renderers."""
 
 # ----------------------------------------------------------------------------------------------------------------------
 # AUTHORSHIP INFORMATION - THIS FILE BELONGS TO MARC-ANDRE VOYER HELPER FUNCTIONS CODEBASE

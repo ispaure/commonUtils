@@ -28,6 +28,18 @@ _DOCK_AREAS = (qt.Qt.DockWidgetArea.LeftDockWidgetArea |
                qt.Qt.DockWidgetArea.TopDockWidgetArea)
 
 
+def tab_tooltip(view):
+    """A view's tab hover detail: its own `workspace_tab_tooltip`, else a child's."""
+    detail = view.property('workspace_tab_tooltip')
+    if detail:
+        return detail
+    for child in view.findChildren(qt.QWidget):
+        detail = child.property('workspace_tab_tooltip')
+        if detail:
+            return detail
+    return None
+
+
 class WorkspaceDock(qt.QDockWidget):
     owner_changed = qt.Signal(object)
 
@@ -247,6 +259,13 @@ class Workspace(WorkspaceDragMixin, qt.QMainWindow):
                     self.populate_tab_menu(menu, dock)
                     menu.exec(event.globalPos())
                     menu.deleteLater()
+                    return True
+            if isinstance(watched, qt.QTabBar) and event.type() == qt.QEvent.Type.ToolTip:
+                dock = self._tab_dock(watched, watched.tabAt(event.pos()))
+                detail = tab_tooltip(dock.widget()) if dock and dock.widget() else None
+                if detail:
+                    # Views may publish context (such as storage location) for their tab.
+                    qt.QToolTip.showText(event.globalPos(), f'{dock.windowTitle()}\n{detail}', watched)
                     return True
             if isinstance(watched, qt.QTabBar):
                 if event.type() == qt.QEvent.Type.MouseButtonPress and event.button() == qt.Qt.MouseButton.LeftButton:

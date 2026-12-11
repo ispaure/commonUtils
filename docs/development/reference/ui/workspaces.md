@@ -10,6 +10,9 @@ returning a QWidget, optionally exposing `view_title`, `title_changed`,
 worker owners while its visible tab disappears immediately.
 Views may opt into file/type icons with the `workspace_show_icon` Qt property;
 the workspace follows their windowIconChanged signal in single and grouped headers.
+Hovering a single or grouped tab shows its title followed by the view's
+`workspace_tab_tooltip` Qt property, or else the first descendant widget's, so a
+view can show context such as storage location without spending a row on it.
 Workspace and scoped editor tabs use the same neutral × tool button to the right
 of the title. New-tab + remains at the end of the tab strip or header.
 

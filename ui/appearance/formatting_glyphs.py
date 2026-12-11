@@ -38,6 +38,18 @@ FORMATTING_PATHS = {
     'column_add': ('M3 3 L15 3 L15 21 L3 21 Z M9 3 L9 21 M3 10 L15 10 M21 8 L21 16 M17 12 L23 12',),
     'row_delete': ('M3 3 L21 3 L21 15 L3 15 Z M3 9 L21 9 M10 3 L10 15 M8 21 L16 21',),
     'column_delete': ('M3 3 L15 3 L15 21 L3 21 Z M9 3 L9 21 M3 10 L15 10 M18 12 L23 12',),
+    # Markdown property types, as shown beside each property name.
+    'property_text': ('M4 7 L20 7 M4 12 L20 12 M4 17 L14 17',),
+    'property_multitext': ('M9 6 L21 6 M9 12 L21 12 M9 18 L21 18 M4 6 L5 6 M4 12 L5 12 M4 18 L5 18',),
+    'property_number': ('M10 3 L8 21 M16 3 L14 21 M4 9 L20 9 M4 15 L20 15',),
+    'property_checkbox': ('M4 4 L20 4 L20 20 L4 20 Z M8 12 L11 15 L16 9',),
+    'property_date': ('M4 6 L20 6 L20 21 L4 21 Z M4 10 L20 10 M8 3 L8 7 M16 3 L16 7',),
+    'property_datetime': ('M12 3 C17 3 21 7 21 12 C21 17 17 21 12 21 C7 21 3 17 3 12 C3 7 7 3 12 3 Z M12 7 L12 12 L15 14',),
+    'property_tags': ('M3 3 L11 3 L21 13 L13 21 L3 11 Z M7.5 7.5 L7.6 7.5',),
+    'property_aliases': ('M4 19 L4 13 C4 9 6 7 10 7 L20 7 M16 3 L20 7 L16 11',),
+    'property_yaml': ('M8 6 L2 12 L8 18 M16 6 L22 12 L16 18 M14 3 L10 21',),
+    'chevron_down': ('M6 9 L12 15 L18 9',),
+    'chevron_right': ('M9 6 L15 12 L9 18',),
     'table_delete': ('M3 3 L21 3 L21 20 L3 20 Z M3 9 L21 9 M9 3 L9 20 M13 12 L18 17 M18 12 L13 17',),
 }
 

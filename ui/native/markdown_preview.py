@@ -138,7 +138,8 @@ def _render_callouts(state):
     state.tokens = result
 
 
-def markdown_body(text, *, local_links=False, image_source=None, limits=None, callouts=False):
+def markdown_body(text, *, local_links=False, image_source=None, limits=None, callouts=False, properties=False,
+                  property_types=None):
     """Render CommonMark with tables/strikethrough and opt-in local wiki links.
 
     HTML is escaped and external links remain inert. Images show alt text unless
@@ -253,14 +254,27 @@ def markdown_body(text, *, local_links=False, image_source=None, limits=None, ca
                        ('hidden_comment', silent),
                        ('table_open', table_open), ('table_close', table_close)):
         parser.add_render_rule(name, rule)
-    return parser.renderer.render(tokens, parser.options, {})
+    rendered = parser.renderer.render(tokens, parser.options, {})
+    if properties:
+        # Read-only, script-free Properties panel above the note.
+        from .markdown_properties import properties_html
+        try:
+            rendered = properties_html(text.removeprefix('\ufeff'), property_types, links=local_links) + rendered
+        except ValueError:
+            pass
+    return rendered
 
 
-def markdown_preview(text, font_size=16, *, local_links=False, stylesheet="", image_source=None, limits=None, callouts=False):
+def markdown_preview(text, font_size=16, *, local_links=False, stylesheet="", image_source=None, limits=None, callouts=False,
+                     properties=False, property_types=None):
     size = int(font_size)
     if not 12 <= size <= 32:
         raise ValueError('Invalid preview font size.')
-    body = markdown_body(text, local_links=local_links, image_source=image_source, limits=limits, callouts=callouts)
+    body = markdown_body(text, local_links=local_links, image_source=image_source, limits=limits, callouts=callouts,
+                         properties=properties, property_types=property_types)
+    if properties:
+        from .markdown_properties import PROPERTIES_CSS
+        stylesheet += PROPERTIES_CSS
     if callouts:
         stylesheet += (
             '.markdown-callout{margin:1em 0;padding:.45em .9em;border-left:3px solid var(--callout-accent);'

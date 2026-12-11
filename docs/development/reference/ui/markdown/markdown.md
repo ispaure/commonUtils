@@ -158,7 +158,22 @@ not a full extension-aware round-trip guarantee for arbitrary documents.
 Frontmatter handling is separate from the body. Basic property patches preserve
 unrelated header lines/body; complex YAML remains raw. The built-in parser has no
 YAML dependency and implements a deliberate subset, not full YAML validation or
-object construction. An unclosed frontmatter block selects Source mode.
+object construction. An unclosed frontmatter block selects Source mode; YAML
+values never make Formatted editing unavailable.
+
+`formats.markdown.property_editing` is the typed property model shared by Qt and
+native hosts: Obsidian type names (`text`, `multitext`, `number`, `checkbox`,
+`date`, `datetime`, `tags`, `aliases`), `property_rows()`, value conversion on a
+type change, `rename_property()` and `apply_edit()` for structured
+`set`/`add`/`rename`/`type`/`remove` edits. Plain text is written unquoted when it
+round-trips, and an empty value is written as a bare `name:`. `PropertyTypes`
+holds a host's type assignments; its optional `save(name, kind)` persists one,
+for example by merging it into a vault's `types.json` with `assign_type()`.
+`MarkdownProperties.set_types()` installs one in the Qt panel, which emits
+`link_activated` and `tag_activated` for its hosts.
+`ui.native.markdown_properties` renders the same rows as HTML: the read-only form
+has no script, and the editable form plus `PROPERTIES_SCRIPT` reports edits through
+`window.markdownPropertyEdits`.
 
 Saves stage beside the destination, flush and atomically replace, preserving mode
 bits. Changed-on-disk files and symlink destinations are refused. Conflict detection
@@ -168,7 +183,7 @@ where present; other line endings can normalize in Qt. Failed saves retain edits
 ## Rendering and optional services
 
 Local navigation accepts Markdown, including relative/wiki aliases and heading
-fragments. It does not search an Obsidian vault. HTTP/HTTPS/mail links use the OS;
+fragments. It does not search a vault. HTTP/HTTPS/mail links use the OS;
 unsupported local types/schemes do not launch. Embedded HTML remains literal.
 Reading appearance affects the reading pane only, not authored content/editor fonts.
 
@@ -307,12 +322,12 @@ surfaces pause playback; removing images or navigating retires unused decoders.
 Relative resources resolve through the document base URL. A retained image object
 handler caps drawing at the page width and scales both dimensions together,
 including explicit `|widthxheight` hints. Resizing does not mutate image formats,
-source, dirty state or undo history. Obsidian `![[image.gif|400]]` and standard
+source, dirty state or undo history. Wiki-style `![[image.gif|400]]` and standard
 `![Caption|400](../../../../../ui/markdown/image.gif)` hints share `formats.markdown.images.image_size`;
 wiki embeds retain their exact source through formatted editing/export. Direct animation loading
 respects protected local roots and never bypasses a supplied resource loader.
 Provider-backed resources retain their existing static rendering contract.
-Obsidian image targets can contain literal spaces and `#` in filenames, including
+Wiki-style image targets can contain literal spaces and `#` in filenames, including
 PNG/JPEG/WebP images; the importer encodes these for Qt without altering saved source.
 
 Image paragraphs use text-based minimum line heights in Read and Formatted modes,

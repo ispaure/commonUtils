@@ -699,7 +699,7 @@ Animated WebP remains unsupported by this resolver.
 
 GIF bytes are embedded unchanged, letting iOS/Android WebViews play all frames
 in preview and formatted editing. Native image markup caps widths at its content
-container. Obsidian `![[image.gif|400]]`, `![Caption|400](../../../../../ui/native/image.gif)` and numeric
+container. Wiki-style `![[image.gif|400]]`, `![Caption|400](../../../../../ui/native/image.gif)` and numeric
 Markdown alt labels support pixel widths; `400x200` also supplies a height.
 Explicit dimensions scale together when capped; width-only hints preserve the
 intrinsic aspect ratio. Invalid hints remain ordinary alt text. Hosts retain

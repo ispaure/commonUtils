@@ -110,6 +110,8 @@ class MarkdownReadingMixin:
         configure_images(self.browser.document(), images)
         style_document(self.browser.document(), self.browser.palette(), callouts=callouts)
         self.browser.update_reading_width()
+        if hasattr(self, '_properties_align_timer'):
+            self._properties_align_timer.start()
         self._callouts = callouts
         self.diagrams_button.setVisible(bool(mermaid_blocks(parts.body)) and not self.edit_button.isChecked())
         # Qt renders headings but does not supply GitHub-style fragment names.

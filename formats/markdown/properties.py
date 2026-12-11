@@ -211,8 +211,27 @@ def _scalar(value):
     if isinstance(value, (int, float)):
         return str(value)
     if isinstance(value, str):
-        return json.dumps(value, ensure_ascii=False)
+        return value if _plain(value) else json.dumps(value, ensure_ascii=False)
     raise ValueError('Only text, numbers, dates, checkboxes and simple lists are supported.')
+
+
+def _plain(text):
+    """True when text round-trips unquoted, as simple values are conventionally written."""
+    if not text or text != text.strip() or text[0] in '-?:,[]{}#&*!|>\'"%@`' or text.endswith(':'):
+        return False
+    if ': ' in text or ' #' in text or any(ord(char) < 32 for char in text):
+        return False
+    try:
+        return parse_property_value(text) == text
+    except ValueError:
+        return False
+
+
+def _key(name):
+    if (re.fullmatch(r'[A-Za-z_][A-Za-z0-9_ /.-]*', name) and name == name.strip()
+            and name.lower() not in ('true', 'false', 'null')):
+        return name
+    return json.dumps(name, ensure_ascii=False)
 
 
 def replace_property(text, name, value=None, *, remove=False):
@@ -227,7 +246,10 @@ def replace_property(text, name, value=None, *, remove=False):
     if record and not remove and type(record.value) is type(value) and record.value == value:
         return text
     newline = '\r\n' if '\r\n' in parts.prefix else '\n'
-    key = name if re.fullmatch(r'[A-Za-z_][A-Za-z0-9_-]*', name) and name.lower() not in ('true', 'false', 'null') else json.dumps(name, ensure_ascii=False)
+    key = _key(name)
+    if record:
+        # Keep the author's spelling and quoting of an existing name.
+        key = re.match(r'((?:"(?:[^"\\]|\\.)*"|\'(?:[^\']|\'\')*\'|[^:#]+)):', lines[record.start])[1].rstrip()
     comment = ' ' + record.comment if record and record.comment else ''
     if remove:
         replacement = []
@@ -235,6 +257,9 @@ def replace_property(text, name, value=None, *, remove=False):
         replacement = [key + ':' + comment + newline] + ['  - ' + _scalar(item) + newline for item in value]
         if not value:
             replacement = [key + ': []' + comment + newline]
+    elif value is None:
+        # An empty property is written as a bare name.
+        replacement = [key + ':' + comment + newline]
     else:
         replacement = [key + ': ' + _scalar(value) + comment + newline]
     if record:

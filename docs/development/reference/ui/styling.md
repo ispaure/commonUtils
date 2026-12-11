@@ -110,6 +110,38 @@ the stylesheet because muted tab/disabled colors differ. Rendered-pixel tests
 check that existing fields, checked buttons and progress bars adopt successive
 accent/surface changes; checking palette values alone misses stale QSS brushes.
 
+### Surface and frame conventions
+
+The application stylesheet separates regions by surface colour and single
+hairlines rather than nested frames:
+
+- Inputs (`QLineEdit`, `QTextEdit`, `QPlainTextEdit`, combo and spin boxes) keep a
+  rounded border. Item views, `QTextBrowser` and `QScrollArea` draw none, and tab
+  panes draw only a top hairline. Splitter handles are 1px lines.
+- Tree and list rows select with a calm tint, the palette's `Accent` role: the
+  accent blended into the surface (20% light, 34% dark) with normal text colour.
+  Text selection keeps the full `Highlight` accent. Because the tint is a palette
+  role, accent changes still repaint without replacing the stylesheet.
+- Scroll bars are thin, rounded and have no step buttons. `appearance/scrollbars.py`
+  draws them in a Fusion proxy style (`SlateStyle`) rather than the stylesheet,
+  because Qt disables overlay bars for any stylesheet-styled `QScrollBar`; do not
+  add app-wide `QScrollBar` rules. The style follows the OS preference: macOS
+  `NSScroller.preferredScrollerStyle` and Windows 11 `DynamicScrollbars`, read again
+  on application activation. Overlay bars take no layout space and fade in on
+  hover or scroll, hiding one second after; other platforms keep permanent bars.
+  A widget-level scroll bar stylesheet (such as the ROG Ally touch width) opts
+  that widget out of overlay mode.
+- Group boxes render as cards with the title inside. A flat group box is a
+  borderless section with a bottom hairline.
+- Flat push buttons (`setFlat(True)`) match icon tool buttons: no border and a
+  hover background. Use them for text commands in toolbars.
+- `QTabBar` with the dynamic property `segmented` set to true draws a segmented
+  switch for second-level views. A container with the `sidebar` property set to
+  true lets its item views show the window colour as a sidebar.
+
+Set dynamic properties before the widget is first shown, so the stylesheet
+polishes with them.
+
 Saved styling reloads update only changed font roles. Automatic browser/reading
 families also follow interface font changes, and reading callbacks run for code
 family changes because documents contain code spans. Accent-only reloads retain

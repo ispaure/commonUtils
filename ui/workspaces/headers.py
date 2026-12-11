@@ -90,6 +90,16 @@ class DockTabHeader(qt.QWidget):
         hint.setHeight(self.minimumHeight())
         return hint
 
+    def event(self, event):
+        if event.type() == qt.QEvent.Type.ToolTip and self.parentWidget() is not None:
+            from .workspace import tab_tooltip
+            dock = self.parentWidget()
+            detail = tab_tooltip(dock.widget()) if dock.widget() is not None else None
+            if detail:
+                qt.QToolTip.showText(event.globalPos(), f'{dock.windowTitle()}\n{detail}', self)
+                return True
+        return super().event(event)
+
     def mousePressEvent(self, event):
         if event.button() == qt.Qt.MouseButton.LeftButton:
             self._press = event.globalPosition().toPoint()

@@ -54,7 +54,7 @@ class MarkdownWiki:
 
     @staticmethod
     def title(text, fallback):
-        # A title may follow Obsidian/YAML properties and separating blank
+        # A title may follow YAML properties and separating blank
         # lines, but never scan past introductory body text or into YAML.
         parts = split_frontmatter(text.lstrip('\ufeff'))
         lines = parts.body.splitlines()

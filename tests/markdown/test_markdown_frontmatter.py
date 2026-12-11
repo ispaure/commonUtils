@@ -110,7 +110,7 @@ class FrontmatterWidgetTests(QtTestCase):
 
     def test_properties_separated_from_body_and_contents(self):
         self.assertTrue(self.viewer.properties.isVisible())
-        self.assertEqual(self.viewer.properties.table.topLevelItemCount(), 8)
+        self.assertEqual(len(self.viewer.properties.value_widgets), 8)
         self.assertNotIn('Important metadata', self.viewer.browser.toPlainText())
         self.assertNotIn('published', self.viewer.browser.toPlainText())
         self.assertEqual([title for _, title, _ in self.viewer.headings], ['Body'])
@@ -136,25 +136,19 @@ class FrontmatterWidgetTests(QtTestCase):
 
     def test_checkbox_click_changes_yaml_only_in_edit_mode(self):
         self.viewer.set_editing(True)
-        table = self.viewer.properties.table
-        item = next(table.topLevelItem(i) for i in range(table.topLevelItemCount())
-                    if table.topLevelItem(i).text(0) == 'published')
-        item.setCheckState(2, qt.Qt.CheckState.Unchecked)
+        box = self.viewer.properties.value_widgets['published']
+        box.setChecked(False)
         from shiboken6 import isValid
-        self.assertTrue(isValid(item))  # Do not delete the item inside its change signal.
+        self.assertTrue(isValid(box))  # Do not delete the editor inside its change signal.
+        self.app.processEvents()
         self.assertFalse(parse_properties(split_frontmatter(self.viewer.markdown_text()))['published'])
         self.assertTrue(self.viewer.is_modified)
 
     def test_complex_list_cannot_be_coerced_to_text_by_property_dialog(self):
         self.viewer.set_editing(True)
         self.viewer.properties.apply_property('mixed', [1, 'two'])
-        table = self.viewer.properties.table
-        item = next(table.topLevelItem(i) for i in range(table.topLevelItemCount())
-                    if table.topLevelItem(i).text(0) == 'mixed')
         before = self.viewer.markdown_text()
-        with patch.object(qt, 'QDialog') as dialog:
-            self.viewer.properties.edit_property(item)
-            dialog.assert_not_called()
+        self.assertFalse(self.viewer.properties.change_type('mixed', 'text'))
         self.assertEqual(self.viewer.markdown_text(), before)
         self.assertIn('Source mode', self.viewer.properties.error.text())
 
@@ -173,22 +167,26 @@ class FrontmatterWidgetTests(QtTestCase):
     def test_empty_properties_hide_and_corner_menu_can_create_first_property(self):
         self.path.write_text('# Body\n\nA paragraph.\n')
         self.viewer.open_document(self.path)
-        self.viewer.set_editing(True)
         self.assertFalse(self.viewer.properties.isVisible())
+        self.viewer.set_editing(True)
+        # Editing a note without properties offers only a quiet Add property.
+        self.assertTrue(self.viewer.properties.isVisible())
+        self.assertTrue(self.viewer.properties.add_button.isVisible())
+        self.assertFalse(self.viewer.properties.toggle.isVisible())
         self.assertTrue(self.viewer.properties_button.isVisible())
         self.assertTrue(self.viewer.add_property_action.isEnabled())
         with patch.object(self.viewer.properties, 'edit_property') as edit:
             self.viewer.add_property_action.trigger()
             edit.assert_called_once_with()
+        self.viewer.properties.begin_add()
+        self.assertTrue(self.viewer.properties.isVisible())
+        self.viewer.properties.cancel_add()
         self.viewer.formatted_editor.insertPlainText('Unsaved body ')
         self.assertTrue(self.viewer.properties.apply_property('title', 'New note'))
         self.assertTrue(self.viewer.properties.isVisible())
         self.assertIn('Unsaved body', split_frontmatter(self.viewer.markdown_text()).body)
-        table = self.viewer.properties.table
-        table.setCurrentItem(table.topLevelItem(0))
-        self.assertTrue(self.viewer.properties.remove_button.isEnabled())
-        self.viewer.properties.remove_button.click()
-        self.assertFalse(self.viewer.properties.isVisible())
+        self.assertTrue(self.viewer.properties.remove_property('title'))
+        self.assertFalse(self.viewer.properties.toggle.isVisible())
         self.assertEqual(parse_properties(split_frontmatter(self.viewer.markdown_text())), {})
         self.assertIn('Unsaved body', split_frontmatter(self.viewer.markdown_text()).body)
 
@@ -196,10 +194,7 @@ class FrontmatterWidgetTests(QtTestCase):
         self.assertFalse(self.viewer.add_property_action.isEnabled())
         self.viewer.set_editing(True)
         self.assertTrue(self.viewer.add_property_action.isEnabled())
-        self.assertFalse(self.viewer.properties.remove_button.isEnabled())
-        self.viewer.properties.table.setCurrentItem(self.viewer.properties.table.topLevelItem(0))
-        self.assertTrue(self.viewer.properties.edit_button.isEnabled())
-        self.assertTrue(self.viewer.properties.remove_button.isEnabled())
+        self.assertTrue(self.viewer.properties.add_button.isVisibleTo(self.viewer.properties))
         self.viewer.set_edit_mode('source')
         self.assertFalse(self.viewer.add_property_action.isEnabled())
         self.assertFalse(self.viewer.edit_yaml_action.isEnabled())
@@ -211,18 +206,63 @@ class FrontmatterWidgetTests(QtTestCase):
         preview.show()
         self.assertFalse(preview.properties_button.isVisible())
         self.assertFalse(preview.properties.apply_property('title', 'Blocked'))
+        self.assertFalse(preview.properties.add_button.isVisibleTo(preview.properties))
+        self.assertFalse(preview.properties.change_type('title', 'multitext'))
 
     def test_empty_yaml_panel_hides_but_invalid_yaml_error_stays_visible(self):
         self.path.write_text('---\n---\n# Body\n')
         self.viewer.open_document(self.path)
         self.viewer.set_editing(True)
-        self.assertFalse(self.viewer.properties.isVisible())
+        self.assertFalse(self.viewer.properties.toggle.isVisible())
         self.assertTrue(self.viewer.add_property_action.isEnabled())
         self.path.write_text('---\ntags: [unfinished\n---\n# Body\n')
         self.viewer.open_document(self.path)
         self.assertTrue(self.viewer.properties.isVisible())
         self.assertTrue(self.viewer.properties.error.isVisible())
         self.assertIn('Invalid YAML', self.viewer.properties.error.text())
+
+    def test_typed_editors_links_type_change_rename_and_add(self):
+        from commonUtils.ui.markdown.properties import _ListValue, _TextValue, _CheckValue
+        self.viewer.set_editing(True)
+        widgets = self.viewer.properties.value_widgets
+        self.assertIsInstance(widgets['tags'], _ListValue)
+        self.assertIsInstance(widgets['aliases'], _ListValue)
+        self.assertIsInstance(widgets['published'], _CheckValue)
+        self.assertIsInstance(widgets['date'], _TextValue)
+        links = []
+        self.viewer.properties.link_activated.connect(links.append)
+        widgets['aliases'].link_activated.emit('Related%20note.md')
+        self.assertEqual(links, ['Related%20note.md'])
+        widgets['tags'].input.setText('new tag')
+        widgets['tags'].input.returnPressed.emit()
+        self.app.processEvents()
+        self.assertEqual(parse_properties(split_frontmatter(self.viewer.markdown_text()))['tags'],
+                         ['comics', 'library', 'new-tag'])
+        self.assertTrue(self.viewer.properties.change_type('rating', 'text'))
+        self.assertEqual(parse_properties(split_frontmatter(self.viewer.markdown_text()))['rating'], '4.5')
+        self.assertEqual(self.viewer.properties.types.get('rating'), 'text')
+        self.assertTrue(self.viewer.properties.rename_property('rating', 'score'))
+        data = parse_properties(split_frontmatter(self.viewer.markdown_text()))
+        self.assertNotIn('rating', data)
+        self.assertEqual(data['score'], '4.5')
+        self.viewer.properties.begin_add()
+        self.viewer.properties._set_adding_type('date')
+        self.viewer.properties.new_name.setText('due')
+        self.viewer.properties._finish_add()
+        self.app.processEvents()
+        self.assertIn('due:', self.viewer.markdown_text())
+        self.assertEqual(self.viewer.properties.rows[-1].kind, 'date')
+        self.assertIn('# Important metadata comment', self.viewer.markdown_text())
+
+    def test_yaml_values_never_force_source_mode(self):
+        self.path.write_text('---\ncover: "[[image.jpg]]"\nbanner: ![[banner.png]]\nnested:\n  a: 1\n'
+                             'mixed: [1, two]\n---\n# Body\n\n![[image.jpg]] and [[Other]]\n')
+        self.viewer.open_document(self.path)
+        self.viewer.set_editing(True)
+        self.assertEqual(self.viewer.edit_mode.currentData(), 'formatted')
+        self.assertEqual(self.viewer.formatted.unavailable_reason(self.viewer.markdown_text()), '')
+        self.assertEqual(self.viewer.properties.error.text(), '')
+        self.assertEqual([row.kind for row in self.viewer.properties.rows], ['text', 'yaml', 'yaml', 'yaml'])
 
     def test_invalid_yaml_is_retained_during_body_edit_and_unclosed_uses_source(self):
         bad = '---\ntags: [unfinished\n---\n# Body\n'

@@ -41,6 +41,9 @@ class MarkdownViewer(MarkdownReadingMixin, MarkdownEditingMixin, qt.QWidget):
 
     def __init__(self, path=None, parent=None, *, allow_edit=False, storage=None, directory=None):
         super().__init__(parent)
+        # Toolbar, properties and page share the reading surface; no inner frames.
+        self.setBackgroundRole(qt.QPalette.ColorRole.Base)
+        self.setAutoFillBackground(True)
         self.allow_edit = bool(allow_edit)
         self.storage = storage
         self.history = []
@@ -162,6 +165,7 @@ class MarkdownViewer(MarkdownReadingMixin, MarkdownEditingMixin, qt.QWidget):
         self.edit_mode.hide()
         toolbar.addWidget(self.edit_mode)
         self.toc_button = qt.QPushButton('Contents')
+        self.toc_button.setFlat(True)
         self.toc_button.setToolTip('Jump to a heading')
         self.toc_button.clicked.connect(self.show_contents)
         toolbar.addWidget(self.toc_button)
@@ -227,7 +231,16 @@ class MarkdownViewer(MarkdownReadingMixin, MarkdownEditingMixin, qt.QWidget):
     def _build_document_properties(self, layout, toolbar):
         self.properties = MarkdownProperties(self)
         self.properties.changed.connect(self._apply_properties)
+        # Property links use the same resolution as wiki links in the body.
+        self.properties.link_activated.connect(self.follow_link)
+        self.properties.tag_activated.connect(self.search_tag)
         layout.insertWidget(1, self.properties)
+        self._properties_align_timer = qt.QTimer(self)
+        self._properties_align_timer.setSingleShot(True)
+        self._properties_align_timer.setInterval(0)
+        self._properties_align_timer.timeout.connect(self._align_properties)
+        self.pages.currentChanged.connect(lambda index: self._properties_align_timer.start())
+        self.properties.layout_changed.connect(self._properties_align_timer.start)
         self.properties.hide()
         self.properties_button = qt.QToolButton(self)
         self.properties_button.setText('…')
@@ -235,7 +248,7 @@ class MarkdownViewer(MarkdownReadingMixin, MarkdownEditingMixin, qt.QWidget):
         self.properties_button.setToolTip('Document properties')
         self.properties_button.setPopupMode(qt.QToolButton.ToolButtonPopupMode.InstantPopup)
         self.properties_menu = qt.QMenu(self.properties_button)
-        self.add_property_action = self.properties_menu.addAction('Add YAML property…', lambda: self.properties.edit_property())
+        self.add_property_action = self.properties_menu.addAction('Add property', lambda: self.properties.edit_property())
         self.edit_yaml_action = self.properties_menu.addAction('Edit YAML…', self.properties.edit_yaml)
         self.properties_button.setMenu(self.properties_menu)
         self.properties_button.setVisible(self.allow_edit)
@@ -475,6 +488,14 @@ class MarkdownViewer(MarkdownReadingMixin, MarkdownEditingMixin, qt.QWidget):
             self.browser.verticalScrollBar().setValue(0)
         return True
 
+    def search_tag(self, tag):
+        """Search the library for a tag clicked in Properties."""
+        if self.wiki is not None:
+            self.wiki.search.setText('#' + tag)
+            self.wiki.search.setFocus()
+        else:
+            self.status.setText(f'Tag: #{tag}')
+
     def _apply_properties(self, updated):
         if not self.allow_edit:
             return
@@ -626,6 +647,22 @@ class MarkdownViewer(MarkdownReadingMixin, MarkdownEditingMixin, qt.QWidget):
         super().resizeEvent(event)
         if hasattr(self, '_diagram_renderer'):
             self._fit_diagrams()
+        if hasattr(self, '_properties_align_timer'):
+            self._properties_align_timer.start()
+
+    def _align_properties(self):
+        """Line the Properties panel up with the active page's text column."""
+        page = self.pages.currentWidget()
+        document = getattr(page, 'document', None)
+        if not callable(document) or not self.properties.isVisible():
+            return
+        frame = document().rootFrame().frameFormat()
+        # The root frame margin already includes Qt's document margin.
+        inset = page.frameWidth()
+        origin = page.viewport().mapTo(self, qt.QPoint(0, 0)).x() - self.properties.mapTo(self, qt.QPoint(0, 0)).x()
+        left = max(0, int(origin + inset + frame.leftMargin()))
+        right = max(0, int(self.properties.width() - origin - page.viewport().width() + inset + frame.rightMargin()))
+        self.properties.set_column_margins(left, right)
 
     def closeEvent(self, event):
         self.browser.inline_videos.clear()

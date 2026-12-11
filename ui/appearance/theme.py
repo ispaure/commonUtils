@@ -60,6 +60,15 @@ def configured_colors(dark):
     return replace(colors, **changes)
 
 
+def soft_selection(colors, amount=None):
+    """Blend the accent into the surface for calm list/tree row selection."""
+    surface, accent = qt.QColor(colors.surface), qt.QColor(colors.selection_background or colors.accent)
+    if amount is None:
+        amount = .34 if surface.lightness() < 128 else .2
+    return qt.QColor(*(round(s * (1 - amount) + a * amount)
+                       for s, a in zip(surface.getRgb()[:3], accent.getRgb()[:3]))).name()
+
+
 def theme_palette(colors):
     palette = qt.QPalette()
     role = qt.QPalette.ColorRole
@@ -73,6 +82,8 @@ def theme_palette(colors):
         role.BrightText: '#ff7373', role.PlaceholderText: colors.muted,
         role.Light: colors.surface, role.Midlight: colors.hover,
         role.Mid: colors.border, role.Dark: colors.border, role.Shadow: colors.window,
+        # Item views select rows with this calm tint (QSS palette(accent)).
+        role.Accent: soft_selection(colors),
     }.items():
         palette.setColor(name, qt.QColor(value))
     for name in (role.WindowText, role.Text, role.ButtonText):
@@ -83,17 +94,26 @@ def theme_palette(colors):
 def theme_stylesheet(c):
     # Keep accent/tint changes in the palette; replacing application QSS
     # repolishes every widget, including hidden pages and font dropdowns.
+    # Regions are separated by surface colour and single hairlines rather than
+    # nested frames: inputs keep borders, views and scroll containers do not.
     return f'''
         QToolTip {{ color: palette(text); background: palette(base); border: 1px solid palette(mid); padding: 5px; }}
-        QLineEdit, QTextEdit, QPlainTextEdit, QAbstractItemView {{
+        QLineEdit, QTextEdit, QPlainTextEdit {{
             background: palette(base); color: palette(text); border: 1px solid palette(mid); border-radius: 6px;
             selection-background-color: palette(highlight); selection-color: palette(highlighted-text);
         }}
+        QAbstractItemView {{ background: palette(base); color: palette(text); border: none; outline: 0;
+            selection-background-color: palette(highlight); selection-color: palette(highlighted-text); }}
+        QTextBrowser, QScrollArea {{ border: none; }}
         QLineEdit {{ padding: 1px 5px; }}
         QLineEdit:focus, QTextEdit:focus, QPlainTextEdit:focus {{ border: 1px solid palette(link); }}
-        QAbstractItemView::item {{ padding: 4px; margin: 0px; border: none; }}
-        QAbstractItemView::item:hover {{ background: palette(midlight); padding: 4px; margin: 0px; border: none; }}
-        QAbstractItemView::item:selected {{ background: palette(highlight); color: palette(highlighted-text); padding: 4px; margin: 0px; border: none; }}
+        QTextBrowser:focus {{ border: none; }}
+        QTreeView {{ show-decoration-selected: 1; }}
+        QAbstractItemView::item {{ padding: 4px 6px; margin: 0px; border: none; }}
+        QListView::item {{ border-radius: 6px; }}
+        QAbstractItemView::item:hover {{ background: palette(midlight); padding: 4px 6px; margin: 0px; border: none; }}
+        QAbstractItemView::item:selected {{ background: palette(accent); color: palette(text); padding: 4px 6px;
+            margin: 0px; border: none; }}
         QHeaderView::section {{ background: palette(window); color: palette(text); border: none;
             border-bottom: 1px solid palette(mid); padding: 7px; }}
         QPushButton, QComboBox {{ background: palette(base); color: palette(text); border: 1px solid palette(mid);
@@ -104,25 +124,42 @@ def theme_stylesheet(c):
         QPushButton:pressed, QPushButton:checked {{ background: palette(highlight); color: palette(highlighted-text); }}
         QPushButton:focus, QComboBox:focus, QToolButton:focus {{ border: 1px solid palette(link); }}
         QPushButton:disabled, QComboBox:disabled {{ color: {c.muted}; }}
+        QPushButton:flat {{ border: none; background: transparent; padding: 4px 8px; }}
+        QPushButton:flat:hover {{ background: palette(midlight); }}
         QComboBox QLineEdit, QAbstractSpinBox QLineEdit,
         QComboBox QLineEdit:focus, QAbstractSpinBox QLineEdit:focus {{
             border: none; border-radius: 0px; padding: 0px; background: transparent; }}
-        QToolButton {{ border: 1px solid transparent; border-radius: 4px; padding: 2px; }}
-        QGroupBox {{ border: 1px solid palette(mid); border-radius: 6px; margin-top: 12px; padding-top: 8px; }}
-        QGroupBox::title {{ subcontrol-origin: margin; left: 10px; padding: 0px 4px; }}
-        QTabWidget::pane {{ border: 1px solid palette(mid); }}
-        QTabBar::tab {{ background: palette(window); color: {c.muted}; padding: 8px 14px;
-            border: none; border-bottom: 3px solid transparent; }}
+        QToolButton {{ border: 1px solid transparent; border-radius: 6px; padding: 3px; }}
+        QToolButton:focus {{ border: 1px solid transparent; }}
+        QGroupBox {{ background: palette(base); border: 1px solid palette(mid); border-radius: 8px;
+            margin-top: 0px; padding: 30px 8px 8px 8px; }}
+        QGroupBox::title {{ subcontrol-origin: padding; subcontrol-position: top left; left: 10px; top: 8px;
+            padding: 0px; font-weight: 600; }}
+        QGroupBox:flat {{ background: transparent; border: none; border-bottom: 1px solid palette(mid);
+            border-radius: 0px; padding: 4px 0px 8px 0px; }}
+        QTabWidget::pane {{ border: none; border-top: 1px solid palette(mid); }}
+        QTabBar::tab {{ background: transparent; color: {c.muted}; padding: 8px 14px;
+            border: none; border-bottom: 2px solid transparent; }}
         QTabBar::tab:hover {{ background: palette(midlight); color: palette(text); }}
-        QTabBar::tab:selected {{ background: palette(base); color: palette(text);
-            border-bottom: 3px solid palette(link); font-weight: bold; }}
+        QTabBar::tab:selected {{ background: transparent; color: palette(text);
+            border-bottom: 2px solid palette(link); font-weight: 600; }}
+        QTabBar[segmented="true"]::tab {{ background: transparent; color: {c.muted}; border: 1px solid transparent;
+            border-radius: 6px; padding: 5px 10px; margin: 6px 2px; font-weight: normal; }}
+        QTabBar[segmented="true"]::tab:hover {{ background: palette(midlight); color: palette(text); }}
+        QTabBar[segmented="true"]::tab:selected {{ background: palette(base); color: palette(text);
+            border: 1px solid palette(mid); }}
+        QWidget[sidebar="true"] QAbstractItemView {{ background: transparent; }}
         QProgressBar {{ border: none; background: palette(alternate-base); border-radius: 4px;
             min-height: 16px; text-align: center; color: palette(text); }}
         QProgressBar::chunk {{ background: palette(link); border-radius: 4px; }}
-        QMenu {{ background: palette(base); color: palette(text); border: 1px solid palette(mid); }}
-        QMenu::item {{ padding: 6px 22px; }}
+        QMenu {{ background: palette(base); color: palette(text); border: 1px solid palette(mid); border-radius: 8px;
+            padding: 4px; }}
+        QMenu::item {{ padding: 6px 22px; border-radius: 4px; }}
         QMenu::item:selected {{ background: palette(highlight); color: palette(highlighted-text); }}
-        QSplitter::handle {{ background: palette(window); }}
+        QMenu::separator {{ height: 1px; background: palette(mid); margin: 4px 8px; }}
+        QSplitter::handle {{ background: palette(mid); }}
+        QSplitter::handle:horizontal {{ width: 1px; }}
+        QSplitter::handle:vertical {{ height: 1px; }}
     '''
 
 
@@ -136,10 +173,15 @@ class ThemeController(qt.QObject):
         self._initial_dark = app.palette().color(qt.QPalette.ColorRole.Window).lightness() < 128
         # Stylesheets wrap the underlying style; their wrapper has no Fusion
         # object name. Select the engine once, before installing our stylesheet.
-        if app.style().objectName().lower() != 'fusion':
-            app.setStyle('Fusion')
+        from .scrollbars import install_scroll_bar_preference
+        # Slate draws scroll bars in the style, which also follows the OS overlay preference.
+        install_scroll_bar_preference(app)
         self._applied_colors = None
         self._applied_palette = None
+        import atexit, shutil, tempfile
+        # Chevron images for stylesheet arrows; removed when the application exits.
+        self._assets = tempfile.mkdtemp(prefix='commonutils-theme-')
+        atexit.register(shutil.rmtree, self._assets, True)
         self.mode = 'system'
         self._applying = False
         self._system_timer = qt.QTimer(self)
@@ -173,7 +215,9 @@ class ThemeController(qt.QObject):
                 (scheme == qt.Qt.ColorScheme.Dark or scheme == qt.Qt.ColorScheme.Unknown and self._initial_dark))
         self.colors = configured_colors(dark)
         palette = theme_palette(self.colors)
-        stylesheet = theme_stylesheet(self.colors) + '\n' + self._base_stylesheet
+        from .chevrons import chevron_stylesheet
+        stylesheet = (theme_stylesheet(self.colors) + chevron_stylesheet(self._assets, self.colors.text, self.colors.muted)
+                      + '\n' + self._base_stylesheet)
         if (self.colors == self._applied_colors and self.app.styleSheet() == stylesheet
                 and self.app.palette() == self._applied_palette):
             return
