@@ -87,6 +87,10 @@ class PersistentIndexTests(unittest.TestCase):
     def test_changed_and_deleted_checkpoints_are_reconciled_before_resuming(self):
         self.pause()
         (self.root / 'aaa' / 'new.txt').write_text('new')
+        # NTFS can leave a folder's modified time inside the checkpoint's tick;
+        # a real change comes later, so move it visibly past the checkpoint.
+        later = (self.root / 'aaa').stat().st_mtime_ns + 2_000_000_000
+        __import__('os').utime(self.root / 'aaa', ns=(later, later))
         (self.root / 'bbb' / 'file.txt').unlink()
         (self.root / 'bbb').rmdir()
         result = self.cache.get(self.root)
