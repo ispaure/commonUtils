@@ -155,6 +155,8 @@ class QtTestCase(unittest.TestCase):
         self.enterContext(patch.object(sys, 'excepthook', callback_failed))
         app = qt.QApplication.instance()
         if app is None:
+            from commonUtils.ui.pyside.media_libraries import ensure_ffmpeg_libraries
+            ensure_ffmpeg_libraries()
             app = QtTestCase._test_app = qt.QApplication([])
         _load_windows_test_fonts(app)
         if sys.platform == 'darwin' and qt.QApplication.platformName() == 'offscreen':

@@ -31,6 +31,18 @@ does not change point sizes or address default-font differences between platform
 Tests exercise real widgets with synthetic native Windows message sequences;
 physical mixed-DPI monitor transitions still require Windows hardware validation.
 
+On Linux, `initialize_q_app()` and `QtTestCase` first call
+`ensure_ffmpeg_libraries()` from `media_libraries.py`. PySide6's Linux wheels
+link Qt's FFmpeg media backend against `libbz2.so.1.0`, a name Debian and Ubuntu
+provide but Fedora-family systems do not (they ship `libbz2.so.1`). Without it
+Qt falls back to GStreamer, which may lack codecs or decode video without
+delivering audio. The helper adds a `libbz2.so.1.0` link to the system library
+inside the wheel's `PySide6/Qt/lib` folder, which FFmpeg searches first. It
+leaves the system untouched, does nothing when the name already resolves, and
+recreates the link if a reinstall or bzip2 update removes it. A read-only
+environment keeps Qt's own fallback. Hosts constructing their own QApplication
+should call it before creating media objects.
+
 ## Scroll areas
 
 Use `qt.resizable_scroll_area(parent=None)` for a scroll area managed by a Qt
@@ -80,6 +92,7 @@ and the operations themselves.
 | [__init__.py](../../../../../ui/pyside/__init__.py) | Qt facade, organized into focused implementation modules. |
 | [_imports.py](../../../../../ui/pyside/_imports.py) | Package exports and imports. |
 | [application.py](../../../../../ui/pyside/application.py) | Application utilities; public API is commonUtils.ui.pyside. |
+| [media_libraries.py](../../../../../ui/pyside/media_libraries.py) | Linux library names Qt's bundled FFmpeg media backend needs. |
 | [wheel_policy.py](../../../../../ui/pyside/wheel_policy.py) | Application-wide wheel protection for value controls. |
 | [window_dpi.py](../../../../../ui/pyside/window_dpi.py) | Windows-only preservation of logical window sizes across DPI changes. |
 | [messages.py](../../../../../ui/pyside/messages.py) | Messages utilities; public API is commonUtils.ui.pyside. |
