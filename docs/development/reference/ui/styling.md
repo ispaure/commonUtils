@@ -16,6 +16,21 @@ Plain message footers can use `StatusLine` directly. Native `QStatusBar` hosts
 use `style_status_bar(bar)` to share typography while preserving timed messages
 and permanent controls.
 
+## Window status bar
+
+Views whose footer spans the whole window use `StatusBarRow` and
+`install_status_row(window, row=None)` from the same module. The row fills the
+window's `QStatusBar` with a hairline above it, so every view gets the same
+height, message font and spacing. Add compact trailing buttons with
+`row.add_control(button)` and a busy indicator with `row.add_activity(bar)`. The
+activity bar is `STATUS_ACTIVITY_SIZE` (100 × 8 pixels), stays last, is centred
+vertically and keeps `STATUS_EDGE_INSET` (14 pixels) clear of the window's
+rounded corner. `row.add_widget(widget, stretch)` shares the row with another
+footer, and `compact_operation_footer(footer, row)` sizes an `OperationProgress`
+for it. File Browser's `WorkspaceIndexStatus` builds this row, and
+`ViewIndexStatus(window)` mirrors one embedded browser onto a window's row
+(`set_view(view)` or `None`).
+
 `ui.tasks.operation_progress.OperationProgress` uses `StatusFooter` for its
 message, bounded progress meter and Cancel button. See
 [operation progress](operation_progress.md) for worker and cancellation ownership.

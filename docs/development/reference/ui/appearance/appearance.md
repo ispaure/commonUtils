@@ -25,7 +25,13 @@ footer row can override margins. Long messages cannot expand a workspace's heigh
 `style_status_bar(bar)` applies the same font/color to a QStatusBar without moving
 its existing controls or changing timed-message behavior. Both require QApplication.
 File Browser's `IndexStatusLabel` retains its public name as a specialized subclass
-with outer padding supplied by its workspace row.
+with outer padding supplied by its workspace row. `StatusBarRow` and
+`install_status_row` give every window the same full-width status bar; see
+[shared styling](../styling.md#window-status-bar).
+
+The Slate theme separates regions with hairlines rather than frames. Docked-pane
+separators keep a 5-pixel grab area and draw a centred 1-pixel line in the
+`Mid` palette colour, without dotted grips.
 
 The shared font controller guards each widget while applying a role and callback.
 FontChange events raised by `setFont` or callback formatting cannot recursively

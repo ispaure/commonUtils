@@ -157,6 +157,15 @@ def theme_stylesheet(c):
         QMenu::item {{ padding: 6px 22px; border-radius: 4px; }}
         QMenu::item:selected {{ background: palette(highlight); color: palette(highlighted-text); }}
         QMenu::separator {{ height: 1px; background: palette(mid); margin: 4px 8px; }}
+        /* Dock separators keep a 5px grab area but draw a centred 1px hairline.
+           Qt's :horizontal separator divides stacked docks; :vertical divides side-by-side ones. */
+        QMainWindow::separator {{ background: transparent; width: 5px; height: 5px; }}
+        QMainWindow::separator:vertical {{ background: qlineargradient(x1: 0, y1: 0, x2: 1, y2: 0,
+            stop: 0 transparent, stop: .4 transparent, stop: .4 palette(mid), stop: .6 palette(mid),
+            stop: .6 transparent, stop: 1 transparent); }}
+        QMainWindow::separator:horizontal {{ background: qlineargradient(x1: 0, y1: 0, x2: 0, y2: 1,
+            stop: 0 transparent, stop: .4 transparent, stop: .4 palette(mid), stop: .6 palette(mid),
+            stop: .6 transparent, stop: 1 transparent); }}
         QSplitter::handle {{ background: palette(mid); }}
         QSplitter::handle:horizontal {{ width: 1px; }}
         QSplitter::handle:vertical {{ height: 1px; }}

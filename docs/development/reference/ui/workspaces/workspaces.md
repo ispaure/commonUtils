@@ -23,8 +23,19 @@ modules have been removed; update imports and mock patch targets to this package
 - `workspace_menus`
 - `workspace_cocoa`
 - `scoped_tabs`
+- `launch_menu`
 
 [Workspace contracts](../workspaces.md), [layout](../workspace_layout.md) and [scoped tabs](../scoped_tabs.md).
+
+## Shared "+" launch menu
+
+Tools whose tabs are folders pass a `LaunchMenuSpec` to `popup_launch_menu(spec,
+parent)` from their `new_view` callback. The menu always reads **Open
+<Noun>…**, **New <Noun>…** (or `create_title`, such as **Init Repository…**),
+**Clone <Noun>…** only when `clone` is given, then a `recent_title` section of
+`LaunchItem`s (pinned first, missing folders disabled, `detail` as tooltip, at most
+`RECENT_LIMIT` with **More…** calling `more`), then the tool's `actions`. Git,
+the IDE and Notes Library use it. The menu deletes itself when it closes.
 
 ## Drag and header owners
 

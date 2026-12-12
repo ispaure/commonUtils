@@ -16,7 +16,7 @@ import re
 from threading import RLock
 from time import monotonic
 from .. import pyside as qt
-from ..appearance.status_line import StatusLine
+from ..appearance.status_line import StatusLine, StatusBarRow, install_status_row
 
 
 def format_duration(seconds):
@@ -150,54 +150,62 @@ class IndexStatusLabel(StatusLine):
 
 
 class WorkspaceIndexStatus(qt.QObject):
-    """A workspace owns one status line, even with multiple visible browser tabs."""
-    def __init__(self, workspace):
+    """A workspace owns one status line, even with multiple visible browser tabs.
+
+    ``window`` supplies the full-width status bar and defaults to the workspace.
+    Subclasses can mirror other hosts by overriding ``_entries`` and ``_active``.
+    """
+    def __init__(self, workspace, *, window=None):
         super().__init__(workspace)
         self.workspace = workspace
         self.connected = set()
         self._connections = {}
-        bar = workspace.statusBar()
-        bar.setSizeGripEnabled(False)
-        content = qt.QWidget(bar)
-        row = qt.QHBoxLayout(content)
-        row.setContentsMargins(10, 8, 10, 8)
-        row.setSpacing(8)
         self.label = IndexStatusLabel()
         self.label.setAccessibleName('Workspace indexing status')
-        self.activity = IndexActivityBar()
+        self.row = install_status_row(window if window is not None else workspace,
+                                      StatusBarRow(message=self.label))
         self.refresh_button = qt.QPushButton('Refresh index')
         self.refresh_button.setToolTip('Check all files and saved sizes below the current folder')
         self.refresh_button.clicked.connect(self._refresh_index)
         self.details_button = qt.QPushButton('Index details…')
         self.details_button.setToolTip('Show saved scan errors and unfinished folders for the active tab')
         self.details_button.clicked.connect(self._index_details)
-        row.addWidget(self.label,1)
-        row.addWidget(self.details_button)
-        row.addWidget(self.refresh_button)
-        row.addWidget(self.activity)
-        bar.addWidget(content,1)
-        bar.setStyleSheet('QStatusBar::item { border: none; }')
-        workspace.active_changed.connect(self.refresh)
-        workspace.tabs_changed.connect(self.refresh)
+        self.activity = self.row.add_activity(IndexActivityBar())
+        self.row.add_control(self.details_button)
+        self.row.add_control(self.refresh_button)
+        self._connect_host()
+
+    def _connect_host(self):
+        self.workspace.active_changed.connect(self.refresh)
+        self.workspace.tabs_changed.connect(self.refresh)
+
+    def _entries(self):
+        """Yield ``(view, floating, dock)``; a floating view keeps its own status row."""
+        for dock in self.workspace.docks:
+            yield dock.widget(), dock.isFloating(), dock
+
+    def _active(self):
+        return self.workspace.active_view
 
     def _forget(self, browser):
         self.connected.discard(browser)
         self._connections.pop(browser, None)
 
     def _refresh_index(self):
-        browser = getattr(self.workspace.active_view, 'file_browser', None)
+        browser = getattr(self._active(), 'file_browser', None)
         if browser is not None:
             browser.refresh()
 
     def _index_details(self):
-        browser = getattr(self.workspace.active_view, 'file_browser', None)
+        browser = getattr(self._active(), 'file_browser', None)
         if browser is not None:
             browser.show_index_details()
 
     def refresh(self, *args):
         from shiboken6 import isValid
-        current = {browser for dock in self.workspace.docks
-                   if (browser := getattr(dock.widget(), 'file_browser', None)) is not None
+        entries = list(self._entries())
+        current = {browser for view, _floating, _dock in entries
+                   if (browser := getattr(view, 'file_browser', None)) is not None
                    and getattr(browser, 'persistent_index', True)}
         for previous in tuple(self.connected - current):
             dock, destroyed = self._connections[previous]
@@ -205,16 +213,14 @@ class WorkspaceIndexStatus(qt.QObject):
                 previous.index_progress.disconnect(self.refresh)
                 previous.index_state_changed.disconnect(self.refresh)
                 previous.destroyed.disconnect(destroyed)
-            if isValid(dock):
+            if dock is not None and isValid(dock):
                 dock.topLevelChanged.disconnect(self.refresh)
             self._forget(previous)
         browsers = []
-        for dock in self.workspace.docks:
-            view = dock.widget()
+        for view, floating, dock in entries:
             browser = getattr(view,'file_browser',None)
             if browser is None or not getattr(browser, 'persistent_index', True): continue
             browsers.append((view,browser))
-            floating = dock.isFloating()
             presentation = (floating, browser.index_incomplete, browser.folder_busy,
                             getattr(browser, '_loading_cached_only', False), browser._index_paused, browser.network_location)
             if getattr(browser, '_workspace_presentation', None) != presentation:
@@ -228,11 +234,12 @@ class WorkspaceIndexStatus(qt.QObject):
                 self.connected.add(browser)
                 browser.index_progress.connect(self.refresh)
                 browser.index_state_changed.connect(self.refresh)
-                dock.topLevelChanged.connect(self.refresh)
+                if dock is not None:
+                    dock.topLevelChanged.connect(self.refresh)
                 destroyed = lambda obj=None, owner=browser: self._forget(owner)
                 self._connections[browser] = dock, destroyed
                 browser.destroyed.connect(destroyed)
-        active = self.workspace.active_view
+        active = self._active()
         browser = getattr(active,'file_browser',None)
         if browser is not None and not getattr(browser, 'persistent_index', True):
             self.label.setText('Session-only folder · Persistent indexing and previews disabled')
@@ -255,3 +262,39 @@ class WorkspaceIndexStatus(qt.QObject):
         self.refresh_button.setEnabled(browser is not None and browser.calculate_folder_sizes and not browser.network_location)
         self.refresh_button.setToolTip(browser.refresh_button.toolTip() if browser else 'Refresh index')
         self.details_button.setVisible(browser is not None and browser.index_incomplete and not browser.network_location)
+
+
+class ViewIndexStatus(WorkspaceIndexStatus):
+    """Mirror one embedded browser view onto a host window's full-width status bar.
+
+    Pages that show a single browser beside other panes call ``set_view`` when
+    the shown view changes; ``None`` shows ``empty_message``.
+    """
+    def __init__(self, window, *, empty_message='No folder open.'):
+        self._view = None
+        self.empty_message = empty_message
+        super().__init__(window, window=window)
+
+    def _connect_host(self):
+        pass
+
+    def _entries(self):
+        if self._view is not None and getattr(self._view, 'file_browser', None) is not None:
+            yield self._view, False, None
+
+    def _active(self):
+        return self._view
+
+    def set_view(self, view):
+        self._view = view
+        self.refresh()
+
+    def refresh(self, *args):
+        from shiboken6 import isValid
+        if self._view is not None and not isValid(self._view):
+            self._view = None
+        WorkspaceIndexStatus.refresh(self)
+        if getattr(self._view, 'file_browser', None) is None:
+            self.label.setText(self.empty_message)
+            for control in (self.activity, self.details_button, self.refresh_button):
+                control.hide()

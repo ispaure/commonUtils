@@ -40,6 +40,10 @@ scrollbars shown as needed. Pass `framed=False` for a frameless pane or set
 `Qt.ScrollBarPolicy`. Set the content with `area.setWidget(content)` and add
 the area to its layout.
 
+For a long path in a narrow panel, use `qt.selectable_path(text, parent=None)`.
+It returns a frameless, read-only `QLineEdit` that scrolls its text instead of
+widening the panel. Its tooltip holds the full path, and copying gives the path unchanged.
+
 `qt.create_scroll_area(target, rect, rect_content)` is the fixed-geometry
 factory. It returns the inner content widget and applies the configured ROG Ally
 scrollbar dimensions. `qt.create_scroll_area_grid` builds a grid in that
@@ -58,7 +62,9 @@ storage, validation, submission and lifetime.
 ## Selection and details
 
 Import `SelectionDetails` from `commonUtils.ui.pyside.selection_details` for
-a group box with a list on the left and details on the right. Supply
+a group box with a list on the left and details on the right. Below
+`SelectionDetails.STACK_BELOW` pixels (380) the list moves above the details and
+shrinks to its rows, so the section never forces its container to scroll sideways. Supply
 `show_details(entry)` to populate `details_layout` on the GUI thread.
 `set_entries(entries, label=...)` selects the first entry or clears the pane
 when the list is empty. The widget disposes of the previous pane's child widgets

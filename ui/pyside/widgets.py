@@ -93,6 +93,24 @@ def resizable_scroll_area(
     return area
 
 
+def selectable_path(text, parent: _api.QWidget | None = None) -> _api.QLineEdit:
+    """Show a copyable path that scrolls inside its field instead of widening its panel.
+
+    Paths seldom contain spaces, so a word-wrapped label cannot break them and
+    forces narrow side panels to scroll sideways. The full text stays in the
+    tooltip and copies unchanged.
+    """
+    field = _api.QLineEdit(str(text), parent)
+    field.setReadOnly(True)
+    field.setFrame(False)
+    field.setCursorPosition(0)
+    field.setToolTip(str(text))
+    field.setMinimumWidth(0)
+    field.setSizePolicy(_api.QSizePolicy.Policy.Ignored, _api.QSizePolicy.Policy.Fixed)
+    field.setStyleSheet('QLineEdit { background: transparent; border: none; padding: 0px; }')
+    return field
+
+
 def create_scroll_area(target, rect, rect_content):
     """
     Creates a scroll area (scroll bar appears only if not everything can be seen).
