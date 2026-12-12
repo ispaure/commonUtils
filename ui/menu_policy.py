@@ -51,6 +51,7 @@ class MenuPolicy(qt.QObject):
 
     def refresh(self):
         native = native_menus_enabled()
+        self.platform = sys.platform
         if native != self.native:
             self.native = native
             qt.QCoreApplication.setAttribute(qt.Qt.ApplicationAttribute.AA_DontUseNativeMenuBar, not native)

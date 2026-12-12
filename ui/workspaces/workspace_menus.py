@@ -101,7 +101,10 @@ def _native():
         return False
     policy = getattr(qt.QApplication.instance(), '_commonutils_menu_policy', None)
     native = getattr(policy, 'native', None)
-    return native_menus_enabled() if native is None else native
+    # The cached answer belongs to the platform it was read on.
+    if native is None or getattr(policy, 'platform', None) != sys.platform:
+        return native_menus_enabled()
+    return native
 
 
 def sync_native_menus(container, document=None):
