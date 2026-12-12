@@ -77,7 +77,7 @@ class _MenuContext(qt.QObject):
         self.set_document(document)
         _apply_menus(self.container, document)
         bar = self.container.menuBar()
-        if sys.platform == 'darwin' and native_menus_enabled() and qt.QApplication.platformName() == 'cocoa':
+        if sys.platform == 'darwin' and _native() and qt.QApplication.platformName() == 'cocoa':
             # QMenuBar handles ParentChange by rebinding its platform bar to the
             # current top-level QWindow. Embedded readers can create native
             # handles before adoption; refresh that binding after focus settles.
@@ -92,6 +92,16 @@ class _MenuContext(qt.QObject):
                     redraw_menu_bar()
                 self.published_actions = actions
                 self.redraw_pending = False
+
+
+def _native():
+    # Focus changes resync menus often. The installed policy polls the saved
+    # setting every 500 ms and on demand, so reuse its answer over a file read.
+    if sys.platform != 'darwin':
+        return False
+    policy = getattr(qt.QApplication.instance(), '_commonutils_menu_policy', None)
+    native = getattr(policy, 'native', None)
+    return native_menus_enabled() if native is None else native
 
 
 def sync_native_menus(container, document=None):
@@ -112,7 +122,7 @@ def sync_native_menus(container, document=None):
 def _apply_menus(container, document=None):
     if not isinstance(container, qt.QMainWindow):
         return
-    native = native_menus_enabled()
+    native = _native()
     # Attached views keep their in-page menus on Windows/Linux. Detached
     # containers expose the active document's menus in their own header.
     if (not native and not getattr(container, 'workspace_publish_menus', False)

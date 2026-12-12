@@ -60,14 +60,23 @@ class WorkspaceHeaderPresentation:
                     bar.workspace_plus.hide()
                 continue
             visible = workspace.policy is None or header_visible(workspace.policy, bar.count(), workspace.is_detached)
-            bar.setFixedHeight(TAB_HEADER_HEIGHT if visible else 0)
-            bar.setVisible(visible)
+            height = TAB_HEADER_HEIGHT if visible else 0
+            if bar.minimumHeight() != height or bar.maximumHeight() != height:
+                bar.setFixedHeight(height)
+            if bar.isVisibleTo(workspace) != visible:
+                bar.setVisible(visible)
             bar.installEventFilter(workspace)
-            bar.setExpanding(False)
-            bar.setMovable(True)
+            # Each setter relayouts the bar even when unchanged; this runs on
+            # every resize, so only touch settings that differ.
+            if bar.expanding():
+                bar.setExpanding(False)
+            if not bar.isMovable():
+                bar.setMovable(True)
             workspace._tab_order_changed(bar)
-            bar.setElideMode(qt.Qt.TextElideMode.ElideRight)
-            bar.setUsesScrollButtons(True)
+            if bar.elideMode() != qt.Qt.TextElideMode.ElideRight:
+                bar.setElideMode(qt.Qt.TextElideMode.ElideRight)
+            if not bar.usesScrollButtons():
+                bar.setUsesScrollButtons(True)
             if not hasattr(bar, 'workspace_plus'):
                 bar.workspace_style = _DockTabStyle()
                 bar.workspace_style.setParent(bar)

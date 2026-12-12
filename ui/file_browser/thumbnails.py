@@ -63,6 +63,8 @@ class CoverModel(ByteSortModel):
             if revision is None or revision != self.snapshots.get(identity):
                 self.invalidate(identity)
 
+    data_roles = frozenset({qt.Qt.ItemDataRole.DecorationRole})
+
     def data(self, index, role=qt.Qt.ItemDataRole.DisplayRole):
         if role == qt.Qt.ItemDataRole.DecorationRole and index.column() == 0:
             source = self.mapToSource(index)

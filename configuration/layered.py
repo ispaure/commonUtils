@@ -59,7 +59,13 @@ def register_settings(defaults, personal):
 
 
 def personal_path(defaults):
-    return _personal_paths.get(Path(defaults).resolve())
+    return _personal_paths.get(_resolved(Path(defaults)))
+
+
+@lru_cache(maxsize=256)
+def _resolved(path):
+    # Every get_setting call looks up its personal layer; avoid a realpath walk.
+    return path.resolve()
 
 
 def read_values(path):

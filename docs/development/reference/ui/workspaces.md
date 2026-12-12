@@ -100,6 +100,9 @@ A container with multiple destinations can
 provide `workspace_menu_document()` to resolve its current view at refresh time;
 return None to restore its base menus. Menu refresh does not activate a window or
 move keyboard focus. Original actions and document callbacks remain authoritative.
+Refreshes read the native-menu choice from the installed menu policy, which
+rereads the saved setting every 500 ms, instead of reading the settings file on
+every focus change.
 Hosts may set `workspace_publish_menus=True` to publish attached views in the
 window header on Windows/Linux as well, hiding the embedded source bar. Optional
 `workspace_menu_actions` are prepended without duplicating identical QAction

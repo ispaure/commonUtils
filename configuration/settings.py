@@ -25,6 +25,12 @@ from pathlib import Path
 
 def settings_path():
     """INI beside the shared UI/file_browser package."""
+    return _default_settings_path()
+
+
+@lru_cache(maxsize=1)
+def _default_settings_path():
+    # Resolving walks every path component; get_setting runs on hot UI paths.
     return Path(__file__).resolve().parents[1] / 'ui' / 'settings.ini'
 
 

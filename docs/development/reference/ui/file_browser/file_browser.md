@@ -36,8 +36,12 @@ the preview host sizing fallback.
 Filesystem and sorting models also route Qt's batched `multiData()` role requests
 through their Python `data()` implementations. Native delegates therefore retain
 custom filenames, recursive folder sizes and cached thumbnails on Qt 6.12.
+Only the roles a model answers itself take that Python path; the rest use Qt's
+native values. A subclass that overrides `data()` lists its roles in
+`data_roles`, as `CoverModel` does for thumbnails. Without that declaration it
+keeps every role on its Python `data()`.
 
-GUI role requests share a path's metadata check within the current event turn.
+GUI role requests share a path's metadata check within the current event turn. Hidden state, folder symlink checks and modified times are also read once per path per turn, not once per cell.
 The next event turn permits a fresh nanosecond stat; explicit
 `object_for_path()` calls still check immediately. Registry revisions invalidate
 resolved types immediately, and sort roles use the filesystem model's native

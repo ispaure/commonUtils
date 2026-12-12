@@ -12,6 +12,7 @@ __status__ = 'Production'
 
 # ----------------------------------------------------------------------------------------------------------------------
 
+import os
 import sys
 from pathlib import Path
 from ..network import network_mount_roots
@@ -55,4 +56,18 @@ def scan_exclusions(root, database):
 
 
 def is_excluded(path, exclusions):
-    return any(path == excluded or excluded in path.parents for excluded in exclusions)
+    """Whether ``path`` is an exclusion or lies beneath one.
+
+    Scans call this for every entry, so compare normalized strings instead of
+    building each ``path.parents`` object. ``normcase`` keeps Path equality's
+    case rules (case-insensitive on Windows), and the separator boundary stops
+    ``/a/bc`` from matching ``/a/b``.
+    """
+    text = None
+    for excluded in exclusions:
+        if text is None:
+            text = os.path.normcase(str(path))
+        prefix = os.path.normcase(str(excluded))
+        if text == prefix or text.startswith(prefix if prefix.endswith(os.sep) else prefix + os.sep):
+            return True
+    return False

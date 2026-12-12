@@ -46,13 +46,45 @@ def hidden_brush():
     return qt.QApplication.palette().brush(qt.QPalette.ColorRole.PlaceholderText)
 
 
+@lru_cache(maxsize=64)
+def _custom_roles(cls, base):
+    """Roles whose values come from Python ``data()`` overrides below ``base``.
+
+    A subclass that overrides ``data`` declares ``data_roles``; one that does
+    not keeps every role on its Python ``data()`` (``None``).
+    """
+    roles = set(base.data_roles)
+    for klass in cls.__mro__:
+        if klass is base:
+            break
+        if 'data' in vars(klass):
+            if 'data_roles' not in vars(klass):
+                return None
+            roles |= set(klass.data_roles)
+    return frozenset(roles)
+
+
+def _fill_roles(model, index, roles, custom, native):
+    """Fill a multiData span, using Python ``data()`` only where it differs."""
+    for position in range(roles.size()):
+        role = roles[position]
+        value = role.role()
+        role.setData(model.data(index, value) if custom is None or value in custom else native(index, value))
+
+
 class BrowserFileSystemModel(qt.QFileSystemModel):
+    # Roles answered by data() below; every other role uses Qt's native value.
+    data_roles = frozenset({qt.Qt.ItemDataRole.ForegroundRole, qt.Qt.ItemDataRole.DisplayRole,
+                            qt.Qt.ItemDataRole.ToolTipRole, *BrowseRole})
+
     def multiData(self, index, roles):
         # Qt 6.12 delegates request roles in batches. Native implementations
         # bypass Python data() overrides, including our names and folder sizes.
-        for position in range(roles.size()):
-            role = roles[position]
-            role.setData(self.data(index, role.role()))
+        # A paint asks each cell for several roles; only the overridden ones
+        # need the Python data() path.
+        custom = _custom_roles(type(self), BrowserFileSystemModel)
+        native = lambda item, role: qt.QFileSystemModel.data(self, item, role)
+        _fill_roles(self, index, roles, custom, native)
 
     edit_failed = qt.Signal(str)
     def __init__(self, parent=None):
@@ -69,6 +101,10 @@ class BrowserFileSystemModel(qt.QFileSystemModel):
         self._item_check_timer = qt.QTimer(self)
         self._item_check_timer.setSingleShot(True)
         self._item_check_timer.timeout.connect(self._item_checks.clear)
+        # Per-path filesystem answers reused within one GUI turn. A paint asks
+        # every cell of a row for its roles; stat each path once, not per cell.
+        self._turn_values = {}
+        self._item_check_timer.timeout.connect(self._turn_values.clear)
         self._root_watcher = create_macos_watcher(self)
         if self._root_watcher is not None:
             self._root_refresh = qt.QTimer(self)
@@ -103,8 +139,12 @@ class BrowserFileSystemModel(qt.QFileSystemModel):
             self.setRootPath(root)
 
     def _managed_directory(self, index):
-        return bool(index.isValid() and getattr(self, 'directory_boundary', None)
-                    and self.directory_boundary(self._boundary_path(self.filePath(index))))
+        if not index.isValid() or not getattr(self, 'directory_boundary', None):
+            return False
+        # Views probe rowCount/canFetchMore for every visible row while
+        # painting; one boundary answer per path and event turn is enough.
+        path = self.filePath(index)
+        return self._this_turn(('managed', path), lambda: bool(self.directory_boundary(self._boundary_path(path))))
 
     def rowCount(self, parent=qt.QModelIndex()):
         rows = super().rowCount(parent)
@@ -133,6 +173,15 @@ class BrowserFileSystemModel(qt.QFileSystemModel):
         if not self._item_check_timer.isActive():
             self._item_check_timer.start(0)
         return result
+
+    def _this_turn(self, key, compute):
+        try:
+            return self._turn_values[key]
+        except KeyError:
+            value = self._turn_values[key] = compute()
+            if not self._item_check_timer.isActive():
+                self._item_check_timer.start(0)
+            return value
 
     def object_for_path(self, path):
         path = Path(path)
@@ -190,9 +239,10 @@ class BrowserFileSystemModel(qt.QFileSystemModel):
         return self.index(self.filePath(index), index.column())
 
     def data(self, index, role=qt.Qt.ItemDataRole.DisplayRole):
-        if (index.isValid() and role == qt.Qt.ItemDataRole.ForegroundRole
-                and hidden_path(self.filePath(index), info=self.fileInfo(index))):
-            return hidden_brush()
+        if index.isValid() and role == qt.Qt.ItemDataRole.ForegroundRole:
+            path = self.filePath(index)
+            if self._this_turn(('hidden', path), lambda: hidden_path(path, info=self.fileInfo(index))):
+                return hidden_brush()
         if index.isValid() and role in BrowseRole._value2member_map_:
             if role == BrowseRole.Identity:
                 return self.browse_identity(index)
@@ -230,12 +280,14 @@ class BrowserFileSystemModel(qt.QFileSystemModel):
                 if isinstance(item, Directory):
                     if self.network_location: return '—'
                     stats = self.folder_totals.get(item.path)
-                    if item.path.is_symlink():
+                    if self._this_turn(('symlink', item.path), item.path.is_symlink):
                         return '—'
                     return (('≥ ' if not stats.complete else '') + format_size(stats.size)) if stats is not None else '…'
                 return format_size(item.size) if item.size is not None else '—'
-            if index.column() == 3 and item.modified_time is not None:
-                return format_datetime(item.modified_time)
+            if index.column() == 3:
+                modified = self._this_turn(('modified', item.path), lambda: item.modified_time)
+                if modified is not None:
+                    return format_datetime(modified)
         if index.isValid() and index.column() == 1 and role == qt.Qt.ItemDataRole.ToolTipRole:
             if isinstance(self.item(index), Directory):
                 if self.network_location: return 'Folder sizes disabled for network drives'
@@ -288,11 +340,25 @@ class BrowserFileSystemModel(qt.QFileSystemModel):
 
 
 class ByteSortModel(qt.QSortFilterProxyModel):
+    # Subclasses that override data() list the roles it answers, such as
+    # CoverModel's thumbnails. Other roles come straight from the source.
+    data_roles = frozenset()
+
     def multiData(self, index, roles):
         # Preserve data() overrides in subclasses such as CoverModel as well.
-        for position in range(roles.size()):
-            role = roles[position]
-            role.setData(self.data(index, role.role()))
+        custom = _custom_roles(type(self), ByteSortModel)
+        source = self.mapToSource(index) if index.isValid() else qt.QModelIndex()
+        if custom is None or not source.isValid():
+            _fill_roles(self, index, roles, None, None)
+            return
+        # Let the source fill the whole span in one batch, then replace only
+        # the roles this proxy answers itself.
+        self.sourceModel().multiData(source, roles)
+        if custom:
+            for position in range(roles.size()):
+                role = roles[position]
+                if role.role() in custom:
+                    role.setData(self.data(index, role.role()))
 
     """The list sorts displayed byte totals without changing other view models."""
     def __init__(self, filesystem, parent=None):
