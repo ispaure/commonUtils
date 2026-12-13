@@ -187,7 +187,7 @@ class IOSFileListLifecycleTests(unittest.TestCase):
         self.addCleanup(loop.close)
         bridge = SimpleNamespace(objc_property=Mock(), SEL=Mock(), CGRect=Mock(), CGPoint=object,
             ObjCClass=lambda name: classes[name], Block=lambda callback, *args: callback,
-            objc_id=object, ns_from_py=lambda value: value)
+            objc_id=object, ns_from_py=lambda value: value, send_super=Mock())
         with patch.dict('sys.modules', {'rubicon.objc': bridge}), \
                 patch.dict(namespace, {'_row_action_type': Mock(),
                     'ObjCInstance': lambda value: SimpleNamespace(copy=lambda: value),
