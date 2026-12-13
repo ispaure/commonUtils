@@ -19,6 +19,14 @@ The [File Browser guide](file_browser/file_browser.md) explains matching and vie
 the [native browser guide](native_browser/native_browser.md) covers related mobile
 controls. Hosts can restrict their actions.
 
+## Size a side column
+
+Where a host uses shared side columns, each one opens just wide enough for its
+own tabs or fields and keeps that width as the window grows. Drag the divider
+to choose another width; that exact width stays as you resize the window and,
+if the host remembers it, in later sessions. Double-click the divider to return
+to the automatic width.
+
 ## Keep both versions when a save conflicts
 
 A conflict means the saved file and the editor's opening baseline no longer agree.

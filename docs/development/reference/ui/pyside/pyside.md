@@ -85,6 +85,23 @@ on every selection change. Add plain widgets to the detail layout, or use
 with a no-argument handler. The consumer owns entry discovery, action labels
 and the operations themselves.
 
+## Side pane widths
+
+Import `fit_splitter_side(splitter, index, natural, store=None, key=None)` or
+`fit_dock_side(window, dock, opposite, natural, store=None, key=None)` from
+`commonUtils.ui.pyside.side_pane` for a side column beside resizable content.
+`natural` is a callable returning the logical pixel width the column's own
+controls need, such as its tab row or filter field. While automatic, the column
+follows it on show, resize, font, style and layout changes; the neighbour with
+the most stretch (or `opposite`, the dock across the separator) takes the rest.
+Dragging the divider pins the dragged logical pixels: they hold as the window
+grows or shrinks, with Qt clamping temporarily to neighbours' minimums.
+Double-clicking the divider, or `reset()`, returns to automatic. With a `store`
+and `key`, the pinned width is saved once a drag settles and restored by the
+next instance. `PaneWidthStore(path)` keeps widths as a small JSON object and
+ignores damaged entries; the host owns its location. The returned
+`SidePaneWidth` exposes `user_width`, `set_user_width(width)` and `natural`.
+
 ## Files
 
 | File | Responsibility / public entry points |
@@ -99,6 +116,7 @@ and the operations themselves.
 | [progress.py](../../../../../ui/pyside/progress.py) | Progress utilities; public API is commonUtils.ui.pyside. |
 | [passwords.py](../../../../../ui/pyside/passwords.py) | Password masking and accessible reveal action. |
 | [selection_details.py](../../../../../ui/pyside/selection_details.py) | List selection and detail actions. |
+| [side_pane.py](../../../../../ui/pyside/side_pane.py) | Natural-width side columns that keep a dragged pixel width. |
 | [widgets.py](../../../../../ui/pyside/widgets.py) | Widgets utilities; public API is commonUtils.ui.pyside. |
 | [windows.py](../../../../../ui/pyside/windows.py) | Windows utilities; public API is commonUtils.ui.pyside. |
 
