@@ -19,7 +19,7 @@ from pathlib import Path
 import sqlite3
 import stat
 import sys
-from threading import RLock
+from threading import RLock, local
 from weakref import WeakSet
 from time import time, perf_counter
 
@@ -61,6 +61,76 @@ def _legacy_directory_index_path():
     return folder / 'commonUtils' / 'directory-index.sqlite3'
 
 
+# A clear waiting for the writer asks the scan holding it to stop: in this
+# process through a counter, in others through a marker beside the database
+# naming the clearing process (ignored once that process is gone).
+_clear_lock = RLock()
+_clears = {}
+_marker_checked = {}
+_MARKER_INTERVAL = .25
+
+
+def _clear_marker(database):
+    database = Path(database)
+    return database.with_name(database.name + '.clearing')
+
+
+@contextmanager
+def _requesting_clear(database):
+    key = str(Path(database).absolute())
+    marker = _clear_marker(database)
+    with _clear_lock:
+        _clears[key] = _clears.get(key, 0) + 1
+    try:
+        try:
+            marker.write_text(str(os.getpid()))
+        except OSError:
+            pass  # Other processes' scans then finish before the clear starts.
+        yield
+    finally:
+        with _clear_lock:
+            _clears[key] -= 1
+            if not _clears[key]:
+                del _clears[key]
+                marker.unlink(missing_ok=True)
+
+
+def _clear_requested(database):
+    key = str(Path(database).absolute())
+    now = perf_counter()
+    with _clear_lock:
+        if _clears.get(key):
+            return True
+        checked, found = _marker_checked.get(key, (-_MARKER_INTERVAL, False))
+        if now - checked < _MARKER_INTERVAL:
+            return found
+    found = _marker_alive(_clear_marker(database))
+    with _clear_lock:
+        _marker_checked[key] = (now, found)
+    return found
+
+
+def _marker_alive(marker):
+    try:
+        pid = int(marker.read_text().strip())
+    except (OSError, ValueError):
+        return False
+    if pid == os.getpid():
+        return False  # Left by an earlier run of this process id; ours is counted above.
+    if os.name == 'nt':
+        try:
+            return time() - marker.stat().st_mtime < 3600
+        except OSError:
+            return False
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    return True
+
+
 class DirectoryCache:
     """Persistent index with no entry-count or root-count cutoff.
 
@@ -72,6 +142,7 @@ class DirectoryCache:
         self.database = (Path(database) if database is not None else directory_index_path()).absolute()
         self._legacy_database = _legacy_directory_index_path() if database is None else None
         self._work_lock = RLock()
+        self._holding = local()  # How deeply this thread holds the writer.
         self._state_lock = RLock()
         self._revision = 0
         self._invalidations = {}
@@ -143,7 +214,7 @@ class DirectoryCache:
     def get(self, root, recursive=True, *, refresh=False, cancelled=lambda: False,
             report=lambda done, total, message: None, validate_files=True, reuse_for=0, retry_errors=True):
         """Run one explicit scan controller; cache session state outlives it."""
-        return DirectoryScan(self).get(root, recursive, refresh=refresh, cancelled=cancelled,
+        return DirectoryScan(self).get(root, recursive, refresh=refresh, cancelled=self._yielding(cancelled),
                                        report=report, validate_files=validate_files,
                                        reuse_for=reuse_for, retry_errors=retry_errors)
 
@@ -207,8 +278,31 @@ class DirectoryCache:
             handled.add(target)
         return None
 
-    def _writer(self, cancelled, report=lambda done, total, message: None):
-        return WriterSession(self.database, self._work_lock, self._legacy_database).open(cancelled, report)
+    @contextmanager
+    def _writer(self, cancelled, report=lambda done, total, message: None, *, yields_to_clear=True):
+        """The writer lease; work holding it stops early when ``clear_all`` waits for it.
+
+        Only work that already holds the lease yields: waiting work keeps
+        waiting and runs on the emptied index afterwards.
+        """
+        held = [False]
+
+        def stop():
+            return cancelled() or (held[0] and yields_to_clear and _clear_requested(self.database))
+        with WriterSession(self.database, self._work_lock, self._legacy_database).open(stop, report) as db:
+            held[0] = True
+            depth = getattr(self._holding, 'depth', 0)
+            self._holding.depth = depth + (1 if yields_to_clear else 0)
+            try:
+                yield db
+            finally:
+                self._holding.depth = depth
+
+    def _yielding(self, cancelled):
+        """``cancelled``, also true while this thread holds the writer a clear is waiting for."""
+        def stop():
+            return cancelled() or (getattr(self._holding, 'depth', 0) > 0 and _clear_requested(self.database))
+        return stop
 
 
 
@@ -465,6 +559,7 @@ class DirectoryCache:
         """
         root = Path(root).absolute()
         changes = tuple(changes)
+        cancelled = self._yielding(cancelled)
         if not recursive_initial and not full:
             # Navigation may request only visible contents. Never seed/copy a
             # whole cached subtree or resume its pending descendants here.
@@ -496,6 +591,7 @@ class DirectoryCache:
         own generations; a changed mount table triggers another exclusion check.
         """
         root = Path(root).absolute()
+        cancelled = self._yielding(cancelled)
         exclusions = scan_exclusions(root, self.database)
         if not exclusions or not self.database.is_file():
             return
@@ -667,43 +763,68 @@ class DirectoryCache:
 
         The file stays in place: the indexer and open views may still hold it,
         and replacing an open SQLite file can lose writes (Windows refuses
-        outright). Instead every table is emptied in one transaction with
-        reference checks off, so SQLite drops whole tables at once rather than
-        row by row, and the emptied file is compacted. Not cancellable: it
-        finishes or, if the process stops, rolls back. Existing displayed
-        snapshots remain readable.
+        outright). SQLite's own reset empties it instead, in time that does not
+        grow with its size, and other connections see the new, empty schema.
+        If another reader blocks the reset, every table is emptied in one
+        transaction (slower on a large index). Not cancellable: it finishes
+        or, if the process stops, rolls back. Existing displayed snapshots
+        remain readable.
         """
         if not self.database.exists():
             return
-        with self._writer(lambda: False) as db:
+        with _requesting_clear(self.database), self._writer(lambda: False, yields_to_clear=False) as db:
             if db.in_transaction:
                 db.commit()
-            # Only changeable outside a transaction; every row goes, so nothing dangles.
-            db.execute('PRAGMA foreign_keys=OFF')
-            try:
-                db.execute('BEGIN IMMEDIATE')
-                tables = {name for (name,) in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
-                targets = [table for table in self._CLEAR_ORDER if table in tables]
-                total = len(targets) + 1
-                report(0, total)
-                for done, table in enumerate(targets, 1):
-                    db.execute(f'DELETE FROM "{table}"')
-                    report(done, total)
-                db.commit()
-            finally:
-                if db.in_transaction:
-                    db.rollback()
-                db.execute('PRAGMA foreign_keys=ON')
+            report(0, 2)
+            if not self._reset(db):
+                self._empty_tables(db)
+            report(1, 2)
+            from .schema import initialize_schema
+            initialize_schema(db)
+            db.commit()
             with self._state_lock:
                 self._session_checked.clear()
                 self._exclusion_checked.clear()
             try:
                 # Give the space back; readers elsewhere may postpone this to a later time.
                 db.execute('PRAGMA wal_checkpoint(TRUNCATE)')
-                db.execute('VACUUM')
             except sqlite3.OperationalError:
                 pass
-            report(total, total)
+            report(2, 2)
+
+    @staticmethod
+    def _reset(db):
+        """Empty the whole database file through SQLite; False if it could not."""
+        option = getattr(sqlite3, 'SQLITE_DBCONFIG_RESET_DATABASE', None)
+        if option is None or not hasattr(db, 'setconfig'):
+            return False
+        db.setconfig(option, True)
+        try:
+            db.execute('VACUUM')
+            return True
+        except sqlite3.OperationalError:
+            return False
+        finally:
+            db.setconfig(option, False)
+
+    def _empty_tables(self, db):
+        # Only changeable outside a transaction; every row goes, so nothing dangles.
+        db.execute('PRAGMA foreign_keys=OFF')
+        try:
+            db.execute('BEGIN IMMEDIATE')
+            tables = {name for (name,) in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+            for table in self._CLEAR_ORDER:
+                if table in tables:
+                    db.execute(f'DELETE FROM "{table}"')
+            db.commit()
+        finally:
+            if db.in_transaction:
+                db.rollback()
+            db.execute('PRAGMA foreign_keys=ON')
+        try:
+            db.execute('VACUUM')
+        except sqlite3.OperationalError:
+            pass
 
     def clear(self, root=None, *, cancelled=lambda: False):
         """Remove saved completed/partial indices; existing displayed snapshots remain readable."""

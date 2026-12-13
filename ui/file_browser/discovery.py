@@ -127,7 +127,13 @@ class ScanDialog(qt.QDialog):
         self.clear_button.setEnabled(False)
         def work(report, cancelled):
             try:
-                directory_cache.clear(self.root, cancelled=cancelled)
+                # This folder and folders inside it only: ``clear`` would also
+                # drop the whole-disk or home index that contains it.
+                target = Path(self.root).absolute()
+                directory_cache.forget(
+                    [root for root in directory_cache.roots()
+                     if Path(root) == target or target in Path(root).parents],
+                    cancelled=cancelled)
             except OperationCancelled:
                 return PausedScan(None)
         self.task.start(work, message='Clearing saved index…')

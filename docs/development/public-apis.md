@@ -113,11 +113,17 @@ Import `DirectoryCache`, `directory_cache`, `Entry` and `Snapshot` from
 To remove saved data, `forget(roots)` drops exactly those roots, keeping any
 scan another root still uses. `clear(root)` also drops roots above and below
 `root`, because a folder without its own root reads the nearest enclosing scan.
-`clear_all(report=...)` empties every index table in one transaction, with
-reference checks off so whole tables go at once, then compacts the file. It
-keeps the file in place for the indexer and open views, is not cancellable, and
+`clear_all(report=...)` empties the whole file through SQLite's database
+reset (`SQLITE_DBCONFIG_RESET_DATABASE` and `VACUUM`), in time that does not
+grow with the index, then rebuilds the schema. If another reader blocks the
+reset it empties every table in one transaction instead. It keeps the file in
+place for the indexer and open views, which see the empty schema. A scan that
+holds the writer while a clear waits stops at its next checkpoint, in this
+process or another (a `<database>.clearing` marker naming the clearing process).
+Work only waiting for the writer runs afterwards. It is not cancellable and
 calls `report(done, total)` per step. `clear()` without a root uses it. Run it
-off the GUI thread.
+off the GUI thread. The file browser's **Clear saved index** forgets the
+folder's own root and roots inside it, never an enclosing disk or home scan.
 
 `Snapshot.search_page(query, offset=0, limit=500)` returns `(entries, total_matches)`;
 sorting applies before paging. `folder_stats()` returns path-keyed totals. Inspect

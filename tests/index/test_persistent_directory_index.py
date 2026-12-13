@@ -191,6 +191,59 @@ class PersistentIndexTests(unittest.TestCase):
             connection.close()
         self.assertFalse(self.cache.get(self.root).reused, 'The next visit indexes again')
 
+    def test_clear_all_empties_tables_when_the_reset_is_refused(self):
+        self.cache.get(self.root)
+        with patch.object(type(self.cache), '_reset', return_value=False) as reset:
+            self.cache.clear_all()
+        reset.assert_called_once()
+        self.assertEqual(self.cache.roots(), [])
+        self.assertFalse(self.cache.get(self.root).reused, 'The next visit indexes again')
+
+    def test_a_scan_holding_the_index_stops_for_a_waiting_clear(self):
+        import threading
+        from commonUtils.filesystem.index import store
+        from commonUtils.runtime.operations import OperationCancelled
+        from time import monotonic
+        for index in range(30):
+            (self.root / f'more{index}').mkdir()
+        self.cache.get(self.root)  # The index file exists before the clear starts.
+        clearing = []
+
+        def report(*_):
+            if not clearing and self.cache.active_operation is not None:
+                clearing.append(threading.Thread(target=self.cache.clear_all))
+                clearing[0].start()
+                deadline = monotonic() + 10
+                while not store._clear_requested(self.cache.database) and monotonic() < deadline:
+                    pass
+        with self.assertRaises(OperationCancelled):
+            self.cache.get(self.root, refresh=True, report=report)
+        clearing[0].join(30)
+        self.assertFalse(clearing[0].is_alive(), 'The clear ran once the scan stopped')
+        self.assertEqual(self.cache.roots(), [])
+        self.assertFalse(store._clear_marker(self.cache.database).exists())
+        self.assertFalse(store._clear_requested(self.cache.database), 'Later scans run normally')
+        self.assertTrue(self.cache.get(self.root).complete)
+
+    def test_a_clear_marker_left_by_a_finished_process_is_ignored(self):
+        from commonUtils.filesystem.index import store
+        marker = store._clear_marker(self.cache.database)
+        marker.parent.mkdir(parents=True, exist_ok=True)
+        marker.write_text('999999999')
+        self.addCleanup(marker.unlink, missing_ok=True)
+        self.assertFalse(store._marker_alive(marker))
+        self.assertTrue(self.cache.get(self.root).complete)
+
+    def test_clear_all_keeps_another_connection_working(self):
+        import sqlite3
+        self.cache.get(self.root)
+        other = sqlite3.connect(self.cache.database)
+        self.addCleanup(other.close)
+        self.assertGreater(other.execute('SELECT count(*) FROM scans').fetchone()[0], 0)
+        self.cache.clear_all()
+        self.assertEqual(other.execute('SELECT count(*) FROM scans').fetchone()[0], 0,
+                         'An open connection sees the emptied index')
+
     def test_unreadable_folders_remain_partial_and_are_retried(self):
         original = __import__('os').scandir
         def unreadable(path):
