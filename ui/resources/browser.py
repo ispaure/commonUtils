@@ -491,18 +491,23 @@ class ResourceBrowser(qt.QWidget):
         row = index.data(qt.Qt.ItemDataRole.UserRole) if index.isValid() else None
         if row is None:
             return
+        from ..menus import menu_group
         menu = qt.QMenu(self)
-        menu.addAction('Open', lambda: self._activate(index))
-        if capabilities(self.provider).rename:
-            menu.addAction('Rename…', lambda: self._rename(row))
-        if capabilities(self.provider).delete:
-            menu.addAction('Delete…', lambda: self._delete(row))
         path = self.provider.root / row['path']
-        if not row['directory'] and self.sqlite_browser.available(path):
-            menu.addAction('Inspect SQLite…', lambda: self.sqlite_browser.open(path))
-        for label, available, callback in self.actions:
-            if available(row):
-                menu.addAction(label, lambda checked=False, callback=callback: callback(self.provider.root / row['path']))
+        with menu_group(menu):
+            menu.addAction('Open', lambda: self._activate(index))
+            if not row['directory'] and self.sqlite_browser.available(path):
+                menu.addAction('Inspect SQLite…', lambda: self.sqlite_browser.open(path))
+        with menu_group(menu):
+            for label, available, callback in self.actions:
+                if available(row):
+                    menu.addAction(label, lambda checked=False, callback=callback: callback(path))
+        with menu_group(menu):
+            if capabilities(self.provider).rename:
+                menu.addAction('Rename…', lambda: self._rename(row))
+        with menu_group(menu):
+            if capabilities(self.provider).delete:
+                menu.addAction('Delete…', lambda: self._delete(row))
         menu.exec(self.views.context_position)
 
     def mutate(self, work):

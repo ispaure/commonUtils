@@ -204,8 +204,14 @@ truth for cached results and stale-worker checks; no hidden combo box mirrors it
 Former `reconcile_timer`, `storage_button`, `index_pause_button` and
 `chart_selector` attributes have been removed.
 
-Default context menus include Pick Link Source for a single selected item and
-Drop Link As/Cancel Link Creation when an application-local source is present.
+Default context menus are built in groups with `commonUtils.ui.menus.menu_group`:
+open commands (built-in **Open**, contributions with `category='open'` and **Open
+in Default App**), clipboard commands with **Copy Path**, organisation commands
+(**Rename**, `category='rename'` contributions, **Make Link**, trash), one titled
+section per contributing source in contribution order, then reveal. Empty space
+offers **Paste**, **Refresh** and reveal for the browsed folder. The **Make Link**
+submenu offers the link-source pick for a single selected item, and the link kinds
+and **Clear Link Source** when an application-local source is present.
 `link_actions` owns the transient selection; `FileActions` runs exclusive link
 creation on its existing worker and refreshes the destination through normal
 reconciliation. Busy/stopping guards and close ownership match other file actions.

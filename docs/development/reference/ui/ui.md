@@ -50,6 +50,16 @@ The [browser guide](file_browser/file_browser.md) covers navigation, search, sto
 views and embedding. Browser workers load previews and directory metadata;
 your action handlers still run on the GUI thread unless you schedule a worker.
 
+## Context-menu groups
+
+`commonUtils.ui.menus` structures context menus. Wrap related `addAction` calls in
+`with menu_group(menu, title=None):`. A group that ends up empty adds nothing; others
+get a divider before them and, with a title, a small inert heading. Use headings
+instead of `QMenu.addSection`, whose text the macOS style drops. `copy_actions`
+mirrors a context menu into a menu-bar submenu with fresh headings, and
+`action_titles` returns the visible structure (`---` dividers, `# Title` headings)
+for tests.
+
 ## Background work and downloads
 
 Use [OperationProgress](operation_progress.md) to run cancellable work and show

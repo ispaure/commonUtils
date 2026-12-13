@@ -86,8 +86,34 @@ def local_image_resource(kind, url, base):
     return None
 
 
+# One application-wide handler may take pastes and drops first (see set_mime_handler).
+_mime_handler = None
+
+
+def set_mime_handler(handler):
+    """Let the application take pasted or dropped data before the editor does.
+
+    ``handler(editor, mime, check)`` returns True when it took the data (with
+    ``check`` True: when it would); the editor then inserts nothing itself.
+    The application uses it to save pasted pictures and dropped files beside
+    a document. ``None`` removes it.
+    """
+    global _mime_handler
+    _mime_handler = handler
+
+
+def _handled(editor, source, check):
+    try:
+        return bool(_mime_handler and _mime_handler(editor, source, check))
+    except Exception:  # noqa: BLE001 - a failing handler must not break typing or pasting
+        import logging
+        logging.getLogger(__name__).exception('The paste handler failed.')
+        return False
+
+
 class ImageDropMixin:
-    """Insert references without copying files or Qt's transient clipboard images."""
+    """Insert references without copying files or Qt's transient clipboard images
+    (an application can take those through ``set_mime_handler``)."""
     image_base = None
     local_image_drops = True
 
@@ -107,12 +133,16 @@ class ImageDropMixin:
         return urls
 
     def canInsertFromMimeData(self, source):
+        if not self.isReadOnly() and _handled(self, source, True):
+            return True
         return bool(self._image_urls(source)) or super().canInsertFromMimeData(source)
 
     def insertFromMimeData(self, source):
-        urls = self._image_urls(source)
         if self.isReadOnly():
             return
+        if _handled(self, source, False):
+            return
+        urls = self._image_urls(source)
         if not urls:
             return super().insertFromMimeData(source)
         base = self.image_base() if self.image_base else None

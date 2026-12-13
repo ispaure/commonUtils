@@ -340,6 +340,14 @@ document folder for relative paths; unsaved documents and separate Windows drive
 use absolute file URLs. Files are referenced in place. Provider-backed documents
 disable this local-file insertion path. See the [user guide](../../../../user/markdown/markdown.md#images-and-animated-gifs).
 
+An application can take pasted or dropped data first:
+`markdown.images.set_mime_handler(handler)` registers one application-wide
+`handler(editor, mime, check)`. Both editors ask it in `canInsertFromMimeData`
+(`check=True`) and `insertFromMimeData` (`check=False`) before their own
+handling; when it returns True the editor inserts nothing itself. An exception
+in the handler is logged and the editor falls back to its own handling. Logistics
+uses it to save pasted pictures beside a document and link them.
+
 
 `WikiPanel` presents a **Documentation Library** with heading-based page titles.
 The tree explicitly disables drag/drop and item editing; `allow_edit` affects the

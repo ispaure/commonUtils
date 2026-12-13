@@ -56,6 +56,9 @@ def _rename_failure_message(browser, old_path, new_path, mode, events):
     return 'Renamed selection did not settle: ' + json.dumps(state, sort_keys=True)
 
 
+from commonUtils.ui.desktop_actions import trash_label
+TRASH = trash_label() + '…'
+
 class BrowserFileActionTests(QtTestCase):
     def setUp(self):
         self.app = qt.QApplication.instance() or qt.QApplication([])
@@ -100,6 +103,10 @@ class BrowserFileActionTests(QtTestCase):
         self.addCleanup(menu.deleteLater)
         self.menus.append(menu)
         return {action.text(): action for action in menu.actions() if not action.isSeparator()}
+
+    def links(self, path=None, **kwargs):
+        submenu = self.menu(path, **kwargs)['Make Link'].menu()
+        return {action.text(): action for action in submenu.actions() if not action.isSeparator()}
 
     def test_drag_start_exports_selected_local_paths_without_removing_rows(self):
         from types import SimpleNamespace
@@ -161,25 +168,25 @@ class BrowserFileActionTests(QtTestCase):
         from commonUtils.ui.file_browser.link_actions import picked_source
         set_clipboard_files([self.folder])
         self.select(self.file)
-        self.menu(self.file)['Pick Link Source'].trigger()
+        self.links(self.file)[f'Use “{self.file.name}” as Link Source'].trigger()
         self.assertEqual(picked_source(), self.file.resolve())
         self.assertEqual(clipboard_files()[0], (self.folder,))
-        background = self.menu(directory=self.folder)
-        drop = background['Drop Link As'].menu()
-        choices = {action.text(): action for action in drop.actions()}
+        choices = self.links(directory=self.folder)
+        self.assertIn(f'Link to “{self.file.name}” Here', choices)
+        self.assertFalse(choices[f'Link to “{self.file.name}” Here'].isEnabled())
         self.assertIn('Symbolic Link', choices)
         choices['Hard Link'].trigger()
         self.wait()
         self.assertTrue(os.path.samefile(self.folder / self.file.name, self.file))
         self.assertEqual(picked_source(), self.file.resolve())
-        background['Cancel Link Creation'].trigger()
+        choices['Clear Link Source'].trigger()
         self.assertIsNone(picked_source())
-        self.assertNotIn('Drop Link As', self.menu(directory=self.folder))
+        self.assertNotIn('Make Link', self.menu(directory=self.folder))
 
     def test_folder_link_menu_offers_symbolic_and_never_hard_link(self):
         self.select(self.folder)
-        self.menu(self.folder)['Pick Link Source'].trigger()
-        choices = {action.text() for action in self.menu()['Drop Link As'].menu().actions()}
+        self.links(self.folder)[f'Use “{self.folder.name}” as Link Source'].trigger()
+        choices = set(self.links())
         self.assertIn('Symbolic Link', choices)
         self.assertNotIn('Hard Link', choices)
         self.assertEqual('Junction' in choices, os.name == 'nt')
@@ -243,7 +250,7 @@ class BrowserFileActionTests(QtTestCase):
     def test_trash_action_removes_selected_folder_only_after_confirmation(self):
         child = self.folder / 'child.txt'; child.write_text('contents')
         self.select(self.folder)
-        label = 'Move to Trash / Recycle Bin…'
+        label = TRASH
         with patch.object(self.browser.file_actions, '_confirm_removal', return_value=False), \
                 patch.object(self.browser.file_actions, '_system_trash') as trash:
             self.menu(self.folder)[label].trigger()
@@ -263,7 +270,7 @@ class BrowserFileActionTests(QtTestCase):
         with patch.object(self.browser.file_actions, '_confirm_removal', return_value=True) as confirm, \
                 patch.object(self.browser.file_actions, '_system_trash', return_value=False), \
                 patch.object(qt.QMessageBox, 'exec', return_value=0):
-            self.menu(self.file)['Move to Trash / Recycle Bin…'].trigger(); self.wait()
+            self.menu(self.file)[TRASH].trigger(); self.wait()
         self.assertEqual(self.file.read_text(), 'original')
         self.assertEqual(confirm.call_count, 1)
 
@@ -297,7 +304,7 @@ class BrowserFileActionTests(QtTestCase):
             return True
         with patch.object(self.browser.file_actions, '_confirm_removal', return_value=True), \
                 patch.object(self.browser.file_actions, '_system_trash', side_effect=move):
-            self.menu(self.file)['Move to Trash / Recycle Bin…'].trigger(); self.wait()
+            self.menu(self.file)[TRASH].trigger(); self.wait()
         self.assertEqual(clipboard_files()[0], (self.folder,))
 
     def test_copy_paste_and_cut_use_whole_selection_and_clear_only_successful_cut(self):
@@ -484,11 +491,43 @@ class BrowserFileActionTests(QtTestCase):
         self.browser.action_providers = (provider,)
         self.select(self.file)
         menu = self.browser.context_menu_for(self.index(self.file)); self.addCleanup(menu.deleteLater)
-        labels = [action.text() for action in menu.actions() if action.text()]
-        self.assertEqual(labels[:6], ['Open in Default App', 'Cut', 'Copy', 'Pick Link Source', 'Rename', 'Bulk Rename…'])
-        self.assertLess(labels.index('Edit Metadata'), labels.index('Compress Comics'))
-        self.assertLess(labels.index('Comics'), labels.index('Archives'))
+        from commonUtils.ui.menus import action_titles
+        labels = action_titles(menu)
+        self.assertEqual(labels[:10], ['Open in Default App', '---', 'Cut', 'Copy', 'Copy Path', '---',
+                                       'Rename', 'Bulk Rename…', 'Make Link ▸', TRASH])
+        # Feature tools sit under their feature's heading, in contribution order.
+        self.assertEqual(labels[10:17], ['---', '# Comics', 'Edit Metadata', 'Compress Comics',
+                                         '---', '# Archives', 'Create ZIP'])
+        self.assertEqual(labels[-2:], ['---', labels[-1]])
         self.assertTrue(labels[-1].startswith('Reveal in '))
+
+    def test_empty_space_menu_acts_on_the_viewed_folder(self):
+        from commonUtils.ui.menus import action_titles
+        menu = self.browser.context_menu_for(qt.QModelIndex(), directory=self.folder)
+        self.addCleanup(menu.deleteLater)
+        labels = action_titles(menu)
+        self.assertEqual(labels[:3], ['Paste', '---', 'Refresh'])
+        self.assertTrue(labels[3].startswith('Reveal in '))
+        self.assertEqual(len(labels), 4)
+
+    def test_menu_groups_skip_empty_groups_and_head_titled_ones(self):
+        from commonUtils.ui.menus import action_titles, copy_actions, is_header, menu_group
+        menu = qt.QMenu(); self.addCleanup(menu.deleteLater)
+        with menu_group(menu):
+            menu.addAction('Open')
+        with menu_group(menu, 'Nothing'):
+            pass
+        with menu_group(menu, 'Tools'):
+            menu.addAction('Run')
+        self.assertEqual(action_titles(menu), ['Open', '---', '# Tools', 'Run'])
+        header = menu.actions()[2]
+        self.assertTrue(is_header(header))
+        self.assertFalse(header.isEnabled())
+        self.assertTrue(header.font().bold())
+        mirror = qt.QMenu(); self.addCleanup(mirror.deleteLater)
+        copy_actions(menu, mirror)
+        self.assertEqual(action_titles(mirror), action_titles(menu))
+        self.assertIsNot(mirror.actions()[2], header)
 
     def test_close_during_transfer_waits_for_current_item_and_cancels_remaining(self):
         from commonUtils.ui.file_browser import file_actions as module

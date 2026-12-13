@@ -307,48 +307,61 @@ class FileBrowser(BrowserIndexing, qt.QWidget):
                 action.setShortcut(qt.QKeySequence(key))
             action.triggered.connect(lambda checked=False: self._run(callback))
             return action
-        if item is not None:
-            single = len(context.selection) == 1
+        from ..menus import menu_group
+        from .link_actions import add_link_menu
+        paste_enabled = mutating and destination is not None and bool(clipboard_files()[0]) and destination.is_dir()
+        if item is None:
+            # Empty space acts on the folder being viewed.
+            with menu_group(menu):
+                standard('Paste', lambda: self.file_actions.paste(destination), enabled=paste_enabled,
+                         key=qt.QKeySequence.StandardKey.Paste)
+                add_link_menu(menu, self, (), destination, mutating)
+            with menu_group(menu):
+                standard('Refresh', self.refresh)
+                standard(desktop_actions.reveal_label(), lambda: desktop_actions.reveal(destination),
+                         enabled=destination is not None)
+            return menu
+        single = len(context.selection) == 1
+        files = all(not isinstance(selected, Directory) for selected in context.selection)
+        contributions = self._selection_actions(context)
+        def contributed(category):
+            return self._ordered_actions(entry for entry in contributions.values() if entry.category == category)
+        with menu_group(menu):
             if isinstance(item, Directory) or self.activation_handlers:
                 standard('Open', lambda: self._activate(current_index()), enabled=single)
-            if not isinstance(item, Directory):
+            for entry in contributed('open'):
+                self._add_contributed_action(menu, entry, context, enabled=not self.stopping)
+            if files:
                 standard('Open in Default App', lambda: [desktop_actions.open_default(selected.path)
-                         for selected in context.selection],
-                         enabled=all(not isinstance(selected, Directory) for selected in context.selection))
-            menu.addSeparator()
+                         for selected in context.selection])
+        with menu_group(menu):
             standard('Cut', lambda: self.file_actions.copy(context.selection, move=True), enabled=mutating,
                      key=qt.QKeySequence.StandardKey.Cut)
             standard('Copy', lambda: self.file_actions.copy(context.selection), key=qt.QKeySequence.StandardKey.Copy)
-        if destination is not None:
-            standard('Paste', lambda: self.file_actions.paste(destination),
-                     enabled=mutating and bool(clipboard_files()[0]) and destination.is_dir(),
-                     key=qt.QKeySequence.StandardKey.Paste)
-        from .link_actions import add_link_actions
-        add_link_actions(menu, self, context.selection, destination, mutating)
-        if item is None:
-            menu.addSeparator()
-            standard('Refresh', self.refresh)
-            standard(desktop_actions.reveal_label(), lambda: desktop_actions.reveal(destination),
-                     enabled=destination is not None)
-            return menu
-        menu.addSeparator()
-        standard('Rename', lambda: self.file_actions.rename(current_index()), enabled=mutating and single,
-                 key=qt.Qt.Key.Key_F2)
-        contributions = self._selection_actions(context)
-        for entry in self._ordered_actions(entry for entry in contributions.values() if entry.category == 'rename'):
-            self._add_contributed_action(menu, entry, context, enabled=mutating)
-        standard('Move to Trash / Recycle Bin…', lambda: self.file_actions.delete(context.selection),
-                 enabled=mutating, key=qt.QKeySequence.StandardKey.Delete)
+            if destination is not None:
+                standard('Paste', lambda: self.file_actions.paste(destination), enabled=paste_enabled,
+                         key=qt.QKeySequence.StandardKey.Paste)
+            standard('Copy Path', lambda: qt.QApplication.clipboard().setText(
+                '\n'.join(str(selected.path) for selected in context.selection)))
+        with menu_group(menu):
+            standard('Rename', lambda: self.file_actions.rename(current_index()), enabled=mutating and single,
+                     key=qt.Qt.Key.Key_F2)
+            for entry in contributed('rename'):
+                self._add_contributed_action(menu, entry, context, enabled=mutating)
+            add_link_menu(menu, self, context.selection, destination, mutating)
+            standard(desktop_actions.trash_label() + '…', lambda: self.file_actions.delete(context.selection),
+                     enabled=mutating, key=qt.QKeySequence.StandardKey.Delete)
         groups = {}
         for entry in contributions.values():
-            if entry.category != 'rename':
+            if entry.category not in ('open', 'rename'):
                 groups.setdefault(entry.source or 'Extensions', []).append(entry)
+        # Feature tools follow under their feature's name, in contribution order.
         for source, entries in sorted(groups.items(), key=lambda group: (min(entry.order for entry in group[1]), group[0].casefold())):
-            menu.addSection(source)
-            for entry in self._ordered_actions(entries):
-                self._add_contributed_action(menu, entry, context, enabled=mutating)
-        menu.addSeparator()
-        standard(desktop_actions.reveal_label(), lambda: desktop_actions.reveal(item.path))
+            with menu_group(menu, source):
+                for entry in self._ordered_actions(entries):
+                    self._add_contributed_action(menu, entry, context, enabled=mutating)
+        with menu_group(menu):
+            standard(desktop_actions.reveal_label(), lambda: desktop_actions.reveal(item.path))
         return menu
 
     def _selection_actions(self, context):

@@ -31,6 +31,11 @@ def reveal_label():
     return {OS.MAC: 'Reveal in Finder', OS.WIN: 'Reveal in Explorer'}.get(get_os(), 'Reveal in Linux File Explorer')
 
 
+def trash_label():
+    """The platform's own name for the recoverable delete command."""
+    return 'Move to Recycle Bin' if get_os() == OS.WIN else 'Move to Trash'
+
+
 def reveal(path):
     require_capability(Capability.EXTERNAL_APPLICATIONS, 'reveal')
     path = Path(path).absolute()

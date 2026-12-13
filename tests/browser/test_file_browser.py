@@ -34,6 +34,9 @@ from commonUtils.ui.file_browser import FileBrowser
 from commonUtils.ui.file_browser.tiles import CELL_PADDING, COVER_WIDTH
 
 
+from commonUtils.ui.desktop_actions import trash_label
+TRASH = trash_label() + '…'
+
 class CustomFile(File):
     def browser_panels(self):
         return (BrowserPanel('example', 'Example Information',
@@ -307,8 +310,10 @@ class BrowserTests(QtTestCase):
         self.assertIn('Modified:', text)
         self.assertNotIn('\\n', text)
         menu = self.browser.context_menu_for(index)
-        self.assertEqual([action.text() for action in menu.actions() if not action.isSeparator()],
-                         ['Open in Default App', 'Cut', 'Copy', 'Pick Link Source', 'Rename', 'Move to Trash / Recycle Bin…', menu.actions()[-1].text()])
+        from commonUtils.ui.menus import action_titles
+        self.assertEqual(action_titles(menu),
+                         ['Open in Default App', '---', 'Cut', 'Copy', 'Copy Path', '---',
+                          'Rename', 'Make Link ▸', TRASH, '---', menu.actions()[-1].text()])
         with patch('commonUtils.ui.desktop_actions.open_default') as opened:
             menu.actions()[0].trigger()
             opened.assert_called_once_with(self.path)
@@ -415,7 +420,7 @@ class BrowserTests(QtTestCase):
         self.assertEqual(self.browser.model.data(index.siblingAtColumn(1)), '6 B')
         menu = self.browser.context_menu_for(index)
         self.assertEqual([action.text() for action in menu.actions() if not action.isSeparator()][:-1],
-                         ['Open', 'Cut', 'Copy', 'Paste', 'Pick Link Source', 'Rename', 'Move to Trash / Recycle Bin…'])
+                         ['Open', 'Cut', 'Copy', 'Paste', 'Copy Path', 'Rename', 'Make Link', TRASH])
         self.assertTrue(menu.actions()[-1].text().startswith('Reveal in '))
         menu.deleteLater()
         self.browser._activate(index)

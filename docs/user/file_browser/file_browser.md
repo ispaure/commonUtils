@@ -113,11 +113,16 @@ whether this shared service is enabled.
 
 ## Copy, rename and remove
 
-Use the selection's context menu for available file operations. Application-added
+Use the selection's context menu for available file operations. It is grouped the
+same way everywhere: opening commands, then **Cut**, **Copy**, **Paste** and
+**Copy Path**, then **Rename**, **Make Link** and the move-to-trash command.
+Commands an application adds appear below, each under its feature's name, and
+**Reveal in Finder** (or Explorer) comes last. Right-click empty space for
+**Paste**, **Refresh** and revealing the current folder. Application-added
 actions may accept only some types in a mixed selection. Recheck the selection and
 destination before confirming an operation; there is no universal undo for disk changes.
 
-**Move to Trash / Recycle Bin…** asks for confirmation, with selected names and full
+**Move to Trash…** (**Move to Recycle Bin…** on Windows) asks for confirmation, with selected names and full
 paths in Details. Selecting a folder includes its contents. A failed trash operation
 leaves affected items in place and offers error details. Permanent deletion requires
 choosing **Review permanent deletion…** and confirming a second warning; it never
@@ -170,12 +175,12 @@ editors use their reading/code font settings.
 
 ## Pick and drop links
 
-Right-click one file or folder and choose **Pick Link Source**. In the destination
-folder, right-click empty space (or the destination folder) and choose
-**Drop Link As → Symbolic Link**. This creates a reference to the source without
+Right-click one file or folder and choose **Make Link → Use “name” as Link Source**.
+In the destination folder, right-click empty space (or the destination folder) and
+choose **Make Link → Symbolic Link**. This creates a reference to the source without
 copying its contents. The picked source is shared across browser views in the
 same application session, remains available for further drops, and does not change
-your Copy/Cut clipboard. **Cancel Link Creation** clears it.
+your Copy/Cut clipboard. **Make Link → Clear Link Source** clears it.
 
 For files, **Hard Link** is available on the same filesystem/volume: both names
 refer to the same file, so editing through either name changes that file. For

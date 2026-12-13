@@ -35,34 +35,39 @@ def cancel_source():
     qt.QApplication.instance().setProperty(SOURCE_PROPERTY, None)
 
 
-def add_link_actions(menu, browser, selection, directory, mutating):
+def add_link_menu(menu, browser, selection, directory, mutating):
+    """One Make Link submenu: pick a source, then create links to it elsewhere."""
+    from ..menus import menu_group
+    source = picked_source()
+    if len(selection) != 1 and source is None:
+        return None
+    links = qt.QMenu('Make Link', menu)
+    menu.addMenu(links)
+    menu._link_menu = links
+
     def action(title, callback, enabled=True):
-        item = menu.addAction(title)
+        item = links.addAction(title)
         item.setEnabled(enabled)
         item.triggered.connect(lambda checked=False: browser._run(callback))
         return item
     if len(selection) == 1:
-        action('Pick Link Source', lambda: pick_source(selection[0].path), not browser.stopping)
-    source = picked_source()
+        action(f'Use “{selection[0].path.name}” as Link Source',
+               lambda: pick_source(selection[0].path), not browser.stopping)
     if source is None:
-        return
+        return links
     if directory is not None:
         available = mutating and source.exists() and Path(directory).is_dir()
-        drop = qt.QMenu('Drop Link As', menu)
-        menu.addMenu(drop)
-        menu._link_drop_menu = drop
-        drop.setToolTip(str(source))
-        def add(title, kind, enabled):
-            item = drop.addAction(title)
-            item.setEnabled(enabled)
-            item.triggered.connect(lambda checked=False: browser.file_actions.drop_link(source, directory, kind))
-        add('Symbolic Link', 'symbolic', available)
         try:
             hard = available and source.is_file() and source.stat().st_dev == Path(directory).stat().st_dev
         except OSError:
             hard = False
-        if source.is_file():
-            add('Hard Link', 'hard', hard)
-        if os.name == 'nt' and source.is_dir():
-            add('Junction', 'junction', available)
-    action('Cancel Link Creation', cancel_source, not browser.stopping)
+        with menu_group(links, f'Link to “{source.name}” Here'):
+            action('Symbolic Link', lambda: browser.file_actions.drop_link(source, directory, 'symbolic'), available)
+            if source.is_file():
+                action('Hard Link', lambda: browser.file_actions.drop_link(source, directory, 'hard'), hard)
+            if os.name == 'nt' and source.is_dir():
+                action('Junction', lambda: browser.file_actions.drop_link(source, directory, 'junction'), available)
+        links.setToolTip(str(source))
+    with menu_group(links):
+        action('Clear Link Source', cancel_source, not browser.stopping)
+    return links
