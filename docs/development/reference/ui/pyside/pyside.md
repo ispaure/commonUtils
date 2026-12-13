@@ -96,6 +96,10 @@ follows it on show, resize, font, style and layout changes; the neighbour with
 the most stretch (or `opposite`, the dock across the separator) takes the rest.
 Dragging the divider pins the dragged logical pixels: they hold as the window
 grows or shrinks, with Qt clamping temporarily to neighbours' minimums.
+`fit_dock_side` switches both docks' layouts from Qt's `SetMinAndMaxSize` to the
+default constraint. Otherwise a row that is briefly wide (controls swapping
+visibility) becomes the dock's permanent minimum and the column cannot return to
+its natural width.
 Double-clicking the divider, or `reset()`, returns to automatic. With a `store`
 and `key`, the pinned width is saved once a drag settles and restored by the
 next instance. `PaneWidthStore(path)` keeps widths as a small JSON object and

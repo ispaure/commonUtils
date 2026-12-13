@@ -128,6 +128,37 @@ class SidePaneTests(QtTestCase):
         self.settle()
         self.assertEqual(sources.width(), 230)
 
+    def test_dock_side_returns_to_natural_width_after_a_momentarily_wide_row(self):
+        from commonUtils.ui.pyside.side_pane import fit_dock_side
+        window = qt.QMainWindow()
+        content = qt.QWidget()
+        layout = qt.QHBoxLayout(content)
+        narrow, wide = qt.QPushButton('Narrow'), qt.QPushButton('Wide')
+        wide.setMinimumWidth(420)
+        wide.hide()
+        layout.addWidget(narrow)
+        layout.addWidget(wide)
+        sources = qt.QDockWidget('Sources', window)
+        sources.setWidget(content)
+        sources.setMinimumWidth(160)
+        files = qt.QDockWidget('Files', window)
+        files.setWidget(qt.QLabel('Files'))
+        window.addDockWidget(qt.Qt.DockWidgetArea.LeftDockWidgetArea, sources)
+        window.addDockWidget(qt.Qt.DockWidgetArea.RightDockWidgetArea, files)
+        fit_dock_side(window, sources, files, lambda: 260)
+        window.resize(1200, 600)
+        window.show()
+        self.addCleanup(window.deleteLater)
+        self.settle()
+        self.assertEqual(sources.width(), 260)
+        # Like switching sources: one row's controls show before the other's hide.
+        wide.show()
+        self.settle()
+        self.assertGreater(sources.width(), 420)
+        wide.hide()
+        self.settle()
+        self.assertEqual(sources.width(), 260, 'The dock must not keep the wide row as its minimum')
+
     def test_store_ignores_damaged_or_hostile_files(self):
         from commonUtils.ui.pyside.side_pane import PaneWidthStore
         with self.temporary_directory() as directory:

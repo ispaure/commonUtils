@@ -95,6 +95,11 @@ class SlateStyle(qt.QProxyStyle):
             # Defer: touching ancestors while a widget is still being constructed
             # would make PySide cache a base-class wrapper for it.
             qt.QTimer.singleShot(0, target, lambda bar=target: self.reveal.track(bar))
+        elif isinstance(target, qt.QMenu):
+            # The stylesheet rounds menu frames; without a transparent popup window
+            # the square window background shows outside those corners on macOS.
+            # Polish runs before the popup's native window is created.
+            target.setAttribute(qt.Qt.WidgetAttribute.WA_TranslucentBackground)
         return super().polish(target)
 
     def subControlRect(self, control, option, sub, widget=None):

@@ -169,6 +169,26 @@ class ThemeTests(QtTestCase):
         finally:
             host.close(); host.deleteLater(); self.app.processEvents()
 
+    def test_menu_popups_leave_rounded_corners_transparent(self):
+        apply_theme(self.app, mode='light')
+        menu = qt.QMenu()
+        for title in ('Open', 'Copy', 'Rename'):
+            menu.addAction(title)
+        try:
+            menu.ensurePolished()
+            self.assertTrue(menu.testAttribute(qt.Qt.WidgetAttribute.WA_TranslucentBackground))
+            menu.resize(menu.sizeHint())
+            image = qt.QImage(menu.size(), qt.QImage.Format.Format_ARGB32_Premultiplied)
+            image.fill(qt.Qt.GlobalColor.transparent)
+            menu.render(image)
+            # Outside the 8px radius nothing paints; the frame itself is opaque.
+            for x, y in ((0, 0), (image.width() - 1, 0), (0, image.height() - 1),
+                         (image.width() - 1, image.height() - 1)):
+                self.assertEqual(image.pixelColor(x, y).alpha(), 0, (x, y))
+            self.assertEqual(image.pixelColor(image.width() // 2, image.height() // 2).alpha(), 255)
+        finally:
+            menu.deleteLater(); self.app.processEvents()
+
     def test_workspace_selected_tabs_keep_accent_in_both_modes(self):
         controller=apply_theme(self.app,mode='light')
         workspace=Workspace(lambda argument:qt.QWidget());workspace.resize(650,300)

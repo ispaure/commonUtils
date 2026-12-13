@@ -16,7 +16,7 @@ import json
 import logging
 from pathlib import Path
 
-from . import QEvent, QObject, QSplitter, Qt, QTimer
+from . import QEvent, QLayout, QObject, QSplitter, Qt, QTimer
 
 MAX_WIDTH = 4000
 
@@ -225,6 +225,15 @@ class _SplitterSide(SidePaneWidth):
 class _DockSide(SidePaneWidth):
     def __init__(self, window, dock, opposite, natural, **options):
         self.window, self.dock, self.opposite = window, dock, opposite
+        for pane in (dock, opposite):
+            # Qt gives dock layouts SetMinAndMaxSize, which writes the content's
+            # current minimum onto the dock as an explicit minimum, and the dock's
+            # next minimum includes it. A momentarily wide row (controls swapping
+            # visibility) then ratchets the column wider for good. The default
+            # constraint keeps the dock's minimum live from its content.
+            layout = pane.layout()
+            if layout is not None and layout.sizeConstraint() == QLayout.SizeConstraint.SetMinAndMaxSize:
+                layout.setSizeConstraint(QLayout.SizeConstraint.SetDefaultConstraint)
         super().__init__(dock, window, natural, **options)
 
     def current_width(self):

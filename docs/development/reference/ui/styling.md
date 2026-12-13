@@ -148,6 +148,10 @@ hairlines rather than nested frames:
   hover or scroll, hiding one second after; other platforms keep permanent bars.
   A widget-level scroll bar stylesheet (such as the ROG Ally touch width) opts
   that widget out of overlay mode.
+- Menus have rounded frames. `SlateStyle` polishes every `QMenu` with a
+  translucent background, so the popup window stays transparent outside the
+  frame's corners instead of showing a square backing on macOS. Custom menu
+  classes need nothing extra.
 - Group boxes render as cards with the title inside. A flat group box is a
   borderless section with a bottom hairline.
 - Flat push buttons (`setFlat(True)`) match icon tool buttons: no border and a
