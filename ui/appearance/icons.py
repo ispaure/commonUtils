@@ -15,12 +15,15 @@ __status__ = 'Production'
 from functools import lru_cache
 from .. import pyside as qt
 
+# Logical sizes rendered by default; a painter used at another size passes its own.
+ICON_SIZES = (16, 24, 32)
+
 
 @lru_cache(maxsize=128)
-def _render(painter_type, key, palette_key):
+def _render(painter_type, key, palette_key, sizes=ICON_SIZES):
     painter_source = painter_type(key)
     icon = qt.QIcon()
-    for size in (16, 24, 32):
+    for size in sizes:
         for ratio in (1, 2):
             for mode in (qt.QIcon.Mode.Normal, qt.QIcon.Mode.Disabled, qt.QIcon.Mode.Active, qt.QIcon.Mode.Selected):
                 for state in (qt.QIcon.State.Off, qt.QIcon.State.On):
@@ -36,28 +39,33 @@ def _render(painter_type, key, palette_key):
     return icon
 
 
-def painted_icon(painter_type, key):
+def painted_icon(painter_type, key, *, sizes=ICON_SIZES):
+    """Render ``painter_type(key)`` at ``sizes`` (logical pixels, 1x and 2x) for the current palette.
+
+    ``key`` must be hashable; painters that take extra options (a badge count,
+    a fixed colour name) receive them as a tuple key.
+    """
     # QIcon owns only its native pixmap engine, never a Python QIconEngine wrapper.
-    return qt.QIcon(_render(painter_type, key, qt.QApplication.palette().cacheKey()))
+    return qt.QIcon(_render(painter_type, key, qt.QApplication.palette().cacheKey(), tuple(sizes)))
 
 
 class _IconBinding(qt.QObject):
-    def __init__(self, target, painter_type, key):
+    def __init__(self, target, painter_type, key, sizes=ICON_SIZES):
         super().__init__(target)
         self.target = target
-        self.painter_type, self.key = painter_type, key
+        self.painter_type, self.key, self.sizes = painter_type, key, sizes
         qt.QApplication.instance().paletteChanged.connect(self.refresh)
         self.refresh()
 
     def refresh(self, *args):
-        self.target.setIcon(painted_icon(self.painter_type, self.key))
+        self.target.setIcon(painted_icon(self.painter_type, self.key, sizes=self.sizes))
 
 
-def set_painted_icon(target, painter_type, key):
+def set_painted_icon(target, painter_type, key, *, sizes=ICON_SIZES):
     """Set a native icon and refresh its palette when the application's theme changes."""
     binding = getattr(target, '_painted_icon_binding', None)
     if binding is None:
-        target._painted_icon_binding = _IconBinding(target, painter_type, key)
+        target._painted_icon_binding = _IconBinding(target, painter_type, key, tuple(sizes))
     else:
-        binding.painter_type, binding.key = painter_type, key
+        binding.painter_type, binding.key, binding.sizes = painter_type, key, tuple(sizes)
         binding.refresh()

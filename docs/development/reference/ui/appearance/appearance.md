@@ -52,6 +52,18 @@ name and tooltip. `formatting_icons.FormattingIcon` paints those same paths
 through the palette-aware `set_painted_icon()` adapter. Keep geometry in the
 shared module so desktop and mobile cannot drift into different icon sets.
 
+## Painted icons
+
+`ui.appearance.icons.painted_icon(painter_type, key, *, sizes=ICON_SIZES)`
+renders `painter_type(key).paint(...)` into a cached native `QIcon` at each
+logical size in `sizes` (16, 24 and 32 by default) at 1x and 2x, in every icon
+mode, for the current palette. `set_painted_icon(target, painter_type, key, *, sizes=...)`
+sets that icon on a button or action and repaints it when the theme changes.
+Painters usually subclass `ui.readers.reader_chrome.ReaderIcon`; the key must be
+hashable, so options such as a badge count or a fixed colour go in a tuple key.
+Pass `sizes` when a control shows the icon at another size (for example 20 or 28
+pixels) so it is drawn natively rather than scaled.
+
 ## Portable color calculations
 
 `ui.appearance.colors` provides `argb(hex_color)`, `contrast_ratio(first, second)`,
