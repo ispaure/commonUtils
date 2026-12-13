@@ -167,6 +167,30 @@ class PersistentIndexTests(unittest.TestCase):
         self.assertEqual(self.cache.forget([self.root]), 1)
         self.assertTrue(self.cache.get(child).reused, 'A nested root keeps its saved index')
 
+    def test_clear_all_removes_every_root_and_reports_rising_progress(self):
+        import sqlite3
+        self.cache.get(self.root)
+        self.cache.get(self.root / 'aaa')
+        reports = []
+        def size():  # WAL mode keeps recent pages beside the file.
+            return sum(path.stat().st_size for path in (self.cache.database,
+                       self.cache.database.with_name(self.cache.database.name + '-wal')) if path.exists())
+        before = size()
+        self.cache.clear_all(report=lambda done, total: reports.append((done, total)))
+        self.assertEqual(self.cache.roots(), [])
+        self.assertLess(size(), before, 'The emptied file is compacted')
+        self.assertGreater(len(reports), 2, 'Progress arrives in steps')
+        self.assertEqual(reports[0][0], 0)
+        self.assertEqual(reports[-1][0], reports[-1][1])
+        self.assertEqual([done for done, _ in reports], sorted(done for done, _ in reports))
+        connection = sqlite3.connect(self.cache.database)
+        try:
+            for table in ('scans', 'generation_entries', 'entry_records', 'entry_nodes', 'folder_paths', 'folders'):
+                self.assertEqual(connection.execute(f'SELECT count(*) FROM {table}').fetchone()[0], 0, table)
+        finally:
+            connection.close()
+        self.assertFalse(self.cache.get(self.root).reused, 'The next visit indexes again')
+
     def test_unreadable_folders_remain_partial_and_are_retried(self):
         original = __import__('os').scandir
         def unreadable(path):

@@ -657,10 +657,60 @@ class DirectoryCache:
                 self._exclusion_checked.clear()
         return removed
 
+    # Every table that holds index data. Tables not listed are kept.
+    _CLEAR_ORDER = ('folder_checks', 'folder_totals', 'errors', 'folders', 'generation_entries',
+                    'entry_allocations', 'entry_records', 'entry_nodes', 'folder_paths',
+                    'legacy_entries', 'entries', 'scans', 'roots')
+
+    def clear_all(self, *, report=lambda done, total: None):
+        """Remove every saved index quickly, reporting progress in steps.
+
+        The file stays in place: the indexer and open views may still hold it,
+        and replacing an open SQLite file can lose writes (Windows refuses
+        outright). Instead every table is emptied in one transaction with
+        reference checks off, so SQLite drops whole tables at once rather than
+        row by row, and the emptied file is compacted. Not cancellable: it
+        finishes or, if the process stops, rolls back. Existing displayed
+        snapshots remain readable.
+        """
+        if not self.database.exists():
+            return
+        with self._writer(lambda: False) as db:
+            if db.in_transaction:
+                db.commit()
+            # Only changeable outside a transaction; every row goes, so nothing dangles.
+            db.execute('PRAGMA foreign_keys=OFF')
+            try:
+                db.execute('BEGIN IMMEDIATE')
+                tables = {name for (name,) in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+                targets = [table for table in self._CLEAR_ORDER if table in tables]
+                total = len(targets) + 1
+                report(0, total)
+                for done, table in enumerate(targets, 1):
+                    db.execute(f'DELETE FROM "{table}"')
+                    report(done, total)
+                db.commit()
+            finally:
+                if db.in_transaction:
+                    db.rollback()
+                db.execute('PRAGMA foreign_keys=ON')
+            with self._state_lock:
+                self._session_checked.clear()
+                self._exclusion_checked.clear()
+            try:
+                # Give the space back; readers elsewhere may postpone this to a later time.
+                db.execute('PRAGMA wal_checkpoint(TRUNCATE)')
+                db.execute('VACUUM')
+            except sqlite3.OperationalError:
+                pass
+            report(total, total)
+
     def clear(self, root=None, *, cancelled=lambda: False):
         """Remove saved completed/partial indices; existing displayed snapshots remain readable."""
         if not self.database.exists():
             return
+        if root is None:
+            return self.clear_all()
         with self._writer(cancelled) as db:
             for text, recursive, completed, building in db.execute('SELECT * FROM roots').fetchall():
                 check_cancelled(cancelled)

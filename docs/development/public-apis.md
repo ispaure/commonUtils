@@ -110,6 +110,15 @@ Import `DirectoryCache`, `directory_cache`, `Entry` and `Snapshot` from
 `peek()` reads saved data and can return None. Neither belongs on the GUI thread.
 `invalidate()` requests future work rather than scanning immediately.
 
+To remove saved data, `forget(roots)` drops exactly those roots, keeping any
+scan another root still uses. `clear(root)` also drops roots above and below
+`root`, because a folder without its own root reads the nearest enclosing scan.
+`clear_all(report=...)` empties every index table in one transaction, with
+reference checks off so whole tables go at once, then compacts the file. It
+keeps the file in place for the indexer and open views, is not cancellable, and
+calls `report(done, total)` per step. `clear()` without a root uses it. Run it
+off the GUI thread.
+
 `Snapshot.search_page(query, offset=0, limit=500)` returns `(entries, total_matches)`;
 sorting applies before paging. `folder_stats()` returns path-keyed totals. Inspect
 `complete`, `errors` and validation metadata before treating totals as current.

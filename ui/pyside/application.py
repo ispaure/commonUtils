@@ -89,6 +89,8 @@ def initialize_q_app():
     # Qt loads its media backend lazily; give it the libraries it needs first.
     from .media_libraries import ensure_ffmpeg_libraries
     ensure_ffmpeg_libraries()
+    from .qt_messages import install_quiet_qt_messages
+    install_quiet_qt_messages()
     # Create QApplication, which is the PySide6 UI Application. One per project!
     q_app = _api.QApplication([])
     from .wheel_policy import install_value_wheel_policy
