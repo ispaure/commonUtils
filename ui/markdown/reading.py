@@ -34,7 +34,7 @@ class MarkdownReadingMixin:
         key = qt.QKeySequence.StandardKey
         self.text_larger_action = self._action('Larger text', lambda: self.set_reading_size(round(setting_size(self.browser.font())) + 1), key.ZoomIn)
         self.text_smaller_action = self._action('Smaller text', lambda: self.set_reading_size(round(setting_size(self.browser.font())) - 1), key.ZoomOut)
-        self.text_reset_action = self._action('Reset text size', lambda: self.set_reading_size(self._default_reading_size()))
+        self.text_reset_action = self._action('Reset text size', lambda: self.set_reading_size(self._default_reading_size()), extra=('Ctrl+0',))
 
     def _default_reading_size(self):
         from .presentation import _font_values
