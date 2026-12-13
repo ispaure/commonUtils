@@ -96,6 +96,19 @@ class StatusFooter(qt.QWidget):
         self.message = StatusLine(text, self)
         row.addWidget(self.message, 1)
 
+    def add_activity(self):
+        """Append the standard footer progress bar, hidden and indeterminate until shown."""
+        bar = qt.QProgressBar()
+        bar.setMaximumWidth(FOOTER_ACTIVITY_WIDTH)
+        bar.setSizePolicy(qt.QSizePolicy.Policy.Preferred, qt.QSizePolicy.Policy.Fixed)
+        bar.setRange(0, 0)
+        bar.hide()
+        self.layout().addWidget(bar)
+        return bar
+
+
+# Panel footers (StatusFooter, OperationProgress) share one progress-bar width.
+FOOTER_ACTIVITY_WIDTH = 140
 
 # One window footer for every view: the same row height, message font,
 # compact trailing controls and an activity bar inset from the window corner.

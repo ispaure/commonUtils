@@ -35,14 +35,14 @@ class OperationProgress(StatusFooter):
         self.operation = None
         self._worker = None
         self._result = (None, '')
-        self.bar = qt.QProgressBar()
-        self.bar.setMaximumWidth(140)
-        self.bar.setSizePolicy(qt.QSizePolicy.Policy.Preferred, qt.QSizePolicy.Policy.Fixed)
+        self.bar = self.add_activity()
+        self.bar.setRange(0, 100)
+        self.bar.reset()
+        self.bar.show()
         self.cancel_button = qt.QPushButton('Cancel')
         self.cancel_button.setEnabled(False)
         self.cancel_button.clicked.connect(self.request_cancel)
-        for widget in (self.bar, self.cancel_button):
-            self.layout().addWidget(widget)
+        self.layout().addWidget(self.cancel_button)
         self.progress_changed.connect(self._progress)
         self.hide()
 

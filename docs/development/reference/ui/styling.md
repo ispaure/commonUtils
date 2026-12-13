@@ -10,7 +10,9 @@ Newlines display as separators and do not increase the footer height.
 For messages with trailing controls, use `StatusFooter(text='', parent=None)`
 from the same module. Its `message` is a `StatusLine`; append progress meters,
 Cancel buttons or other controls with `footer.layout().addWidget(control)`.
-Place the footer after the panel content in its vertical layout. It keeps its
+`footer.add_activity()` appends the standard progress meter (at most
+`FOOTER_ACTIVITY_WIDTH`, 140 pixels, wide), hidden and indeterminate; show it
+while the owner's own worker runs. Place the footer after the panel content in its vertical layout. It keeps its
 natural row height as the panel grows, leaving the extra space to the content.
 Plain message footers can use `StatusLine` directly. Native `QStatusBar` hosts
 use `style_status_bar(bar)` to share typography while preserving timed messages
