@@ -15,6 +15,7 @@ modules have been removed; update imports and mock patch targets to this package
 - `formatting_glyphs`: shared vector geometry and inline SVG, without GUI imports
 - `formatting_icons`: palette-aware Qt adapter for the same geometry
 - `status_line`: compact, muted, UI-font footers and native status-bar styling
+- `spacing`: named layout gaps and margins for desktop panels
 
 `StatusLine(text='', parent=None)` matches File Browser's italic, muted footer.
 It stays one line and elides visible text; `text()`, tooltip and accessible
@@ -51,6 +52,15 @@ using the control's current color; the containing button supplies its accessible
 name and tooltip. `formatting_icons.FormattingIcon` paints those same paths
 through the palette-aware `set_painted_icon()` adapter. Keep geometry in the
 shared module so desktop and mobile cannot drift into different icon sets.
+
+## Named spacing
+
+`ui.appearance.spacing` names the desktop layout scale: `NONE` (0), `HAIRLINE`
+(2), `TIGHT` (4), `NORMAL` (6), `RELAXED` (8), `GROUP` (12) and `SECTION` (16)
+pixels. Use them in `setSpacing` and, through `margins(all)`,
+`margins(horizontal, vertical)` or `margins(left, top, right, bottom)`, in
+`setContentsMargins(*...)`; `NO_MARGINS` is `(0, 0, 0, 0)`. Values off the scale
+stay literal until a design decision moves them onto it.
 
 ## Painted icons
 
