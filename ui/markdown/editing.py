@@ -296,7 +296,15 @@ class MarkdownEditingMixin:
         return self._finish_save(destination, data)
 
     def _finish_save(self, destination, data):
+        # Typing that continued while a host wrote in the background (an
+        # autosave) is not in ``data``: the draft stays modified and untouched.
+        current = self.capture_save()
         self.document_state.source_bytes = data
+        if current != data:
+            self.document_state.loaded_path = destination
+            self.status.setText('Saved.')
+            self._update_buttons()
+            return True
         self.document_state.loaded_path = destination
         self.formatted_editor.document().setBaseUrl(qt.QUrl.fromLocalFile(str(destination.parent) + '/'))
         if self.history_index < 0:

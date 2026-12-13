@@ -72,6 +72,38 @@ class FormattedOwnershipTests(QtTestCase):
         self.assertTrue(changes)
         self.assertFalse(changes[-1])
 
+    def test_typing_during_a_host_write_stays_unsaved(self):
+        import tempfile
+        pending = []
+
+        class Storage:
+            def submit_write(self, destination, data, expected, completed):
+                pending.append((data, completed))
+
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'note.md'
+            path.write_text('# Note\n')
+            viewer = MarkdownViewer(allow_edit=True)
+            self.addCleanup(viewer.deleteLater)
+            viewer.open_document(path)
+            viewer.storage = Storage()
+            viewer.set_editing(True)
+            viewer.set_edit_mode('source')
+            viewer.editor.insertPlainText('First ')
+            viewer.save_document()
+            viewer.editor.insertPlainText('Second ')
+            data, completed = pending.pop()
+            completed(None)
+            self.assertIn(b'First', data)
+            self.assertNotIn(b'Second', data)
+            self.assertTrue(viewer.is_modified, 'Text typed during the write still needs saving')
+            self.assertEqual(viewer.document_state.source_bytes, data)
+            viewer.save_document()
+            data, completed = pending.pop()
+            completed(None)
+            self.assertIn(b'Second', data)
+            self.assertFalse(viewer.is_modified)
+
     def component(self, text):
         # Construct just the synchronization component. It must not require a
         # viewer, a wiki, toolbar fields, reading state or a storage provider.
