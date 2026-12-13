@@ -609,6 +609,54 @@ class DirectoryCache:
             entries = db.execute(f'SELECT count(*) FROM {table} WHERE generation=?', (generation,)).fetchone()[0]
             return {'folders_done': done, 'folders_remaining': pending, 'entries': entries}
 
+    def roots(self):
+        """Every saved root folder, read without the writer lock."""
+        if not self.database.exists():
+            return []
+        try:
+            connection = sqlite3.connect(f'file:{self.database}?mode=ro', uri=True, timeout=2)
+            try:
+                return sorted({row[0] for row in connection.execute('SELECT root FROM roots')})
+            finally:
+                connection.close()
+        except sqlite3.Error:
+            return []
+
+    def forget(self, roots, *, cancelled=lambda: False):
+        """Remove exactly these saved roots; enclosing and nested roots stay.
+
+        ``clear`` also drops roots above or below a folder, because their
+        saved trees overlap it. Forgetting a folder that no longer exists
+        must not cost the index of the disk or home folder that held it.
+        """
+        wanted = {str(Path(root).absolute()) for root in roots}
+        if not wanted or not self.database.exists():
+            return 0
+        removed = 0
+        with self._writer(cancelled) as db:
+            for text, recursive, completed, building in db.execute('SELECT * FROM roots').fetchall():
+                check_cancelled(cancelled)
+                if text not in wanted:
+                    continue
+                db.execute('DELETE FROM roots WHERE root=? AND recursive=?', (text, recursive))
+                for generation in (completed, building):
+                    # A nested root can share its parent's scan: keep a scan
+                    # another root still reads.
+                    if generation and not db.execute(
+                            'SELECT 1 FROM roots WHERE completed=? OR building=? LIMIT 1',
+                            (generation, generation)).fetchone():
+                        retire_generation(db, generation)
+                removed += 1
+            check_cancelled(cancelled)
+            if not db.execute('SELECT 1 FROM generation_entries LIMIT 1').fetchone():
+                db.execute('DELETE FROM entry_nodes')
+                db.execute('DELETE FROM folder_paths')
+            db.commit()
+            with self._state_lock:
+                self._session_checked.clear()
+                self._exclusion_checked.clear()
+        return removed
+
     def clear(self, root=None, *, cancelled=lambda: False):
         """Remove saved completed/partial indices; existing displayed snapshots remain readable."""
         if not self.database.exists():

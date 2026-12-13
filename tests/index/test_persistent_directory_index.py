@@ -154,6 +154,19 @@ class PersistentIndexTests(unittest.TestCase):
         self.assertFalse(result.reused)
         self.assertFalse(result.resumed)
 
+    def test_forget_removes_only_the_named_root(self):
+        child = self.root / 'aaa'
+        self.cache.get(self.root)
+        self.cache.get(child)
+        self.assertEqual(self.cache.roots(), sorted({str(self.root.absolute()), str(child.absolute())}))
+        self.assertEqual(self.cache.forget([child]), 1)
+        self.assertEqual(self.cache.roots(), [str(self.root.absolute())])
+        self.assertTrue(self.cache.get(self.root).reused, 'The enclosing root keeps its saved index')
+        self.assertEqual(self.cache.forget([child]), 0)
+        self.cache.get(child)
+        self.assertEqual(self.cache.forget([self.root]), 1)
+        self.assertTrue(self.cache.get(child).reused, 'A nested root keeps its saved index')
+
     def test_unreadable_folders_remain_partial_and_are_retried(self):
         original = __import__('os').scandir
         def unreadable(path):
