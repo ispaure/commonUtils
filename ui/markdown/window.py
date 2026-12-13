@@ -27,6 +27,12 @@ class MarkdownWindow(qt.QMainWindow):
         self.viewer.document_window = self
         self.workspace_controls = self.viewer.workspace_controls
         self.setCentralWidget(self.viewer)
+        if self.viewer.allow_edit:
+            # Editors in their own window save with an icon at the right end of
+            # the top toolbar (embedded hosts such as a notes library save themselves).
+            from ..readers.reader_chrome import reader_button
+            self.save_button = reader_button(self.viewer, 'Save', action=self.viewer.save_action, icon='save')
+            self.viewer.toolbar.addWidget(self.save_button)
         self.viewer.path_changed.connect(lambda path: self._update_title())
         self.viewer.modified_changed.connect(lambda modified: self._update_title())
         self._file_menu = file_menu = self.menuBar().addMenu('File')

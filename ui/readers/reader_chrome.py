@@ -110,6 +110,12 @@ class ReaderIcon(qt.QIconEngine):
             painter.drawPolygon([qt.QPointF(4, 16), qt.QPointF(16, 4), qt.QPointF(20, 8),
                                  qt.QPointF(8, 20), qt.QPointF(3, 21)])
             painter.drawLine(qt.QLineF(13, 7, 17, 11))
+        elif self.name == 'save':
+            # The same floppy outline as the canvas and notebook toolbars.
+            painter.drawPolygon([qt.QPointF(3, 3), qt.QPointF(17, 3), qt.QPointF(21, 7),
+                                 qt.QPointF(21, 21), qt.QPointF(3, 21)])
+            painter.drawPolyline([qt.QPointF(7, 3), qt.QPointF(7, 10), qt.QPointF(17, 10), qt.QPointF(17, 3)])
+            painter.drawPolyline([qt.QPointF(7, 21), qt.QPointF(7, 14), qt.QPointF(17, 14), qt.QPointF(17, 21)])
         elif self.name == 'read':
             painter.drawRoundedRect(qt.QRectF(5, 3, 14, 18), 1, 1)
             for y in (8, 12, 16):

@@ -129,7 +129,7 @@ class MarkdownViewer(MarkdownReadingMixin, MarkdownEditingMixin, qt.QWidget):
                 self.status.setText(error)
 
     def _build_navigation_toolbar(self, layout):
-        toolbar = qt.QHBoxLayout()
+        toolbar = self.toolbar = qt.QHBoxLayout()
         self.navigation_toolbar = toolbar
         self.workspace_controls = toolbar
         toolbar.setSpacing(READER_SPACING)
