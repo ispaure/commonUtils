@@ -14,6 +14,17 @@ modules have been removed; update imports and mock patch targets to this package
 - `settings_sections`
 - `navigation`
 - `font_preview`
+- `forms`
+
+## Settings forms
+
+`forms.settings_form(parent=None, *, fields=None, margins=None)` returns the
+`QFormLayout` that desktop settings panels and option dialogs use for
+label-beside-control rows. `fields` is `GROW` (fields fill the width),
+`NATURAL` (fields keep their size hint) or `None` for the platform default;
+`margins` is an optional `(left, top, right, bottom)`. With no options it
+matches a plain `QFormLayout`, so adopting it moves nothing; change it here to
+adjust every desktop settings row at once.
 
 ## Layered field construction
 
