@@ -26,6 +26,7 @@ import unicodedata
 import uuid
 
 from ...runtime.operations import OperationCancelled
+from ..names import filename_error
 from ..traversal import natural_path_key
 
 
@@ -235,21 +236,6 @@ def _key(path, case_sensitive):
     return text if case_sensitive else text.casefold()
 
 
-def _name_error(name):
-    if not name or name in ('.', '..'):
-        return 'Name is empty or reserved'
-    if any(ord(char) < 32 or char in '<>:"/\\|?*' for char in name):
-        return 'Name contains a path separator or a character unsupported on Windows'
-    if name.endswith((' ', '.')):
-        return 'Names cannot end with a space or dot'
-    stem = name.split('.')[0].upper()
-    if stem in {'CON', 'PRN', 'AUX', 'NUL', *(f'COM{i}' for i in range(1, 10)), *(f'LPT{i}' for i in range(1, 10))}:
-        return 'Name is a reserved Windows device name'
-    if len(os.fsencode(name)) > 255:
-        return 'Name exceeds 255 encoded bytes'
-    return ''
-
-
 @dataclass(frozen=True)
 class RenameEntry:
     source: Path
@@ -286,7 +272,7 @@ def _validate_entries(entries, case_sensitive=False):
         occupied_by_parent[parent] = Counter(_key(path, case_sensitive) for path in parent.iterdir())
     result = []
     for entry in entries:
-        error = entry.error or _name_error(entry.target.name)
+        error = entry.error or filename_error(entry.target.name)
         source_key, target_key = _key(entry.source, case_sensitive), _key(entry.target, case_sensitive)
         if not error and (sources[source_key] > 1 or targets[target_key] > 1):
             error = 'Duplicate source or destination name (including case/Unicode equivalents)'
@@ -340,7 +326,7 @@ def plan_named_renames(items, *, case_sensitive=False):
         stamp = ()
         try:
             stamp = _stamp(source)
-            error = _name_error(name)
+            error = filename_error(name)
             target = source if error else source.with_name(name)
             entries.append(RenameEntry(source, target, stamp, error))
         except (OSError, ValueError) as error:

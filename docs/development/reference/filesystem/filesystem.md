@@ -12,6 +12,7 @@ see the [developer API guide](../../public-apis.md#files-types-and-directories).
 | Plain paths, masks and cancellable traversal | `filesystem.traversal.scan_directory`; skips nested directory links |
 | Symlinks, junctions and platform shortcuts | [Links](links/links.md) |
 | Batch filename changes | [Rename](rename/rename.md) |
+| Validate or sanitize one portable filename | `filesystem.names` ([below](#portable-filenames)) |
 | Persistent filename search and recursive sizes | [Directory index](index/index.md) |
 | Cache paths and private temporary workspaces | [Storage](storage/storage.md) |
 | Planned copy/move operations | `filesystem.transfers` |
@@ -59,6 +60,23 @@ The fallback does not resolve looping ancestors or grant access through a loop.
 untrusted or growing file. Oversized input raises `ValueError` instead of returning
 a prefix digest; the default remains unbounded. Stream chunk lookahead and
 cancellation are documented under [streams](../runtime/streams/streams.md).
+
+## Portable filenames
+
+`filesystem.names.filename_error(name)` returns `''` for a portable single filename,
+or a short reason otherwise. It applies Windows rules on every platform: no empty,
+`.` or `..` name, no path separators, control characters or `<>:"|?*`, no
+trailing space or dot, no device name (`CON`, `nul.txt`, `COM1 .log`, `CONIN$`,
+`LPT¹`…) and at most 255 encoded bytes. Bulk rename and callers that check a user's
+folder or preset name use it, adding their own extra policy (for example rejecting
+a leading dot). `is_windows_reserved_name(name)` exposes the device-name rule on its
+own; `filesystem.transfers.validate_name` uses it for its Windows-only checks.
+
+`sanitize_filename(text, fallback='file', replacement='_', max_bytes=255)` turns a
+title into such a name: forbidden and Unicode control/format characters become
+`replacement`, surrounding spaces and dots are stripped, a device name gets a leading
+underscore and the result is cut to `max_bytes` UTF-8 bytes. Callers normalize
+Unicode first and own collision handling.
 
 ## Verified content snapshots
 

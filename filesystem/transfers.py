@@ -17,6 +17,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import os
 import shutil
+from .names import WINDOWS_FORBIDDEN_CHARACTERS, is_windows_reserved_name
 from .rename import rename_path
 from .snapshots import copy_content_state
 from ..persistence.publication import save_transaction
@@ -36,11 +37,9 @@ def validate_name(name):
         raise ValueError('Enter a file or folder name.')
     if '\x00' in name or '/' in name or (os.name == 'nt' and '\\' in name):
         raise ValueError('A name cannot contain a path separator.')
-    if os.name == 'nt':
-        stem = name.split('.')[0].upper()
-        reserved = {'CON', 'PRN', 'AUX', 'NUL', *(f'COM{i}' for i in range(1, 10)), *(f'LPT{i}' for i in range(1, 10))}
-        if any(ord(char) < 32 or char in '<>:"|?*' for char in name) or name.endswith((' ', '.')) or stem in reserved:
-            raise ValueError('This name is not supported by Windows.')
+    if os.name == 'nt' and (any(ord(char) < 32 or char in WINDOWS_FORBIDDEN_CHARACTERS for char in name)
+                            or name.endswith((' ', '.')) or is_windows_reserved_name(name)):
+        raise ValueError('This name is not supported by Windows.')
 
 
 def _path(path):
