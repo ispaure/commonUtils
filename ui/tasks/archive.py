@@ -17,9 +17,9 @@ from .. import pyside as qt
 
 
 def extract_zip_with_progress(source, destination, password=None):
-    from ...archives.legacy.compatibility import unzip_file
+    from ...formats.zipType import ZIPFile
     window = qt.display_progress_bar(f'Extracting {Path(source).name}')
     try:
-        return unzip_file(source, destination, password, progress=window.update_progress)
+        return ZIPFile(Path(source)).extract(destination, password=password, progress=window.update_progress)
     finally:
         window.dlg.close()

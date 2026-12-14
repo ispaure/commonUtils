@@ -24,7 +24,7 @@ from unittest.mock import patch
 import zipfile
 import pyzipper
 
-from commonUtils.archives import legacy as zipUtils
+from commonUtils.archives.zip_access import write_directory
 from commonUtils.archives import zip_access as access
 from commonUtils.formats.zipType import ZIPFile
 
@@ -44,7 +44,7 @@ class ZipAccessTests(unittest.TestCase):
 
     def write(self, name, password=None):
         path = self.root / name
-        zipUtils.zip_file(self.source, path, keep_root=False, password=password)
+        write_directory(self.source, path, keep_root=False, password=password)
         return path
 
     def test_encrypted_and_plain_archives_have_identical_entries_and_bytes(self):
@@ -72,7 +72,7 @@ class ZipAccessTests(unittest.TestCase):
         destination = self.root / 'output'
         destination.mkdir()
         (destination / 'small.txt').write_bytes(b'original')
-        self.assertFalse(zipUtils.unzip_file(path, destination, pwd='wrong'))
+        self.assertFalse(ZIPFile(path).extract(destination, password='wrong'))
         self.assertEqual((destination / 'small.txt').read_bytes(), b'original')
         self.assertFalse(list(destination.rglob('.part_*')))
 
@@ -97,7 +97,7 @@ class ZipAccessTests(unittest.TestCase):
                 archive.writestr('good.txt', b'good')
                 archive.writestr('../bad.txt', b'bad')
             destination = self.root / 'unsafe-output'
-            self.assertFalse(zipUtils.unzip_file(path, destination, pwd=password))
+            self.assertFalse(ZIPFile(path).extract(destination, password=password))
             self.assertFalse((destination / 'good.txt').exists())
 
     def test_symlink_entries_rejected_for_plain_and_aes(self):
@@ -108,7 +108,7 @@ class ZipAccessTests(unittest.TestCase):
                 info = cls('link')
                 info.external_attr = (stat.S_IFLNK | 0o777) << 16
                 archive.writestr(info, b'outside')
-            self.assertFalse(zipUtils.unzip_file(path, self.root / 'link-out', pwd=password))
+            self.assertFalse(ZIPFile(path).extract(self.root / 'link-out', password=password))
 
     def test_empty_password_is_never_written_unencrypted(self):
         with self.assertRaisesRegex(ValueError, 'nonempty'):

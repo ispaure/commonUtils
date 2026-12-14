@@ -142,7 +142,7 @@ archive.extract(Path("output"))
 root_files = archive.get_root_file_lst()
 ```
 
-`extract()` uses the shared archive extraction functionality in `commonUtils.archives.legacy` and optionally supports progress display.
+`extract(destination, show_progress=False, *, password=None, progress=None)` extracts through `archives.zip_access.extract_archive`, logs an error and returns `False` on failure, and either shows a Qt progress window (`show_progress=True`, through `ui.tasks.archive`) or reports `(done, total)` to `progress`.
 
 `get_root_file_lst()` returns files located directly at the root of the ZIP archive.
 

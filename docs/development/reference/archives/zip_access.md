@@ -20,8 +20,9 @@ create_archive([folder, other_file], 'separate.zip', password=password)
 
 `ZIPFile.open_archive(password=...)`, `ZIPFile.is_encrypted()` and
 `ZIPFile.extract(destination, password=...)` expose these basics on the file type.
-`commonUtils.archives.legacy.unzip_file(..., pwd=...)` returns a boolean;
-`extract_archive` raises errors. Neither prompts. Plain and encrypted extraction
+`ZIPFile.extract` logs a failure and returns `False`;
+`extract_archive` raises errors. `write_directory(source, destination, keep_root=..., password=...)`
+writes a verified directory ZIP (AES-256 when a password is given). Neither prompts. Plain and encrypted extraction
 use the same layout and streaming code. All names are checked before extraction;
 traversal, symbolic links and ambiguous/colliding names are rejected, including
 case and Unicode-normalization collisions. Directory entries carrying file data

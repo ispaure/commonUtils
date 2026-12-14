@@ -23,10 +23,22 @@ class ZIPFile(ArchiveFile):
         # Call the parent (File) initializer
         super().__init__(path)
 
-    def extract(self, dest_path: Path, show_progress: bool = False, *, password=None) -> bool:
-        """Extract the ZIP File"""
-        from ..archives.legacy import unzip_file
-        return unzip_file(self.path, dest_path, pwd=password, show_progress=show_progress)
+    def extract(self, dest_path: Path, show_progress: bool = False, *, password=None, progress=None) -> bool:
+        """Extract with validated paths; return False after logging an extraction error.
+
+        ``show_progress`` shows a Qt progress window through ``ui.tasks.archive``; ``progress`` receives
+        ``(done, total)`` otherwise.
+        """
+        if show_progress:
+            from ..ui.tasks.archive import extract_zip_with_progress
+            return extract_zip_with_progress(self.path, dest_path, password)
+        from ..archives.zip_access import extract_archive
+        try:
+            extract_archive(self.path, dest_path, password=password, progress=progress)
+            return True
+        except Exception as error:
+            log(Severity.ERROR, 'Extract ZIP File', f'Could not extract "{self.path}": {error}')
+            return False
 
     def open_archive(self, *, password=None):
         """Open for reading with an explicit password; no prompts or configuration."""

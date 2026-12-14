@@ -191,6 +191,3 @@ Retained-member streaming completes each output buffer before including its
 bytes in the returned content manifest. Short writes are retried; blocked or
 nonprogress writes raise through the shared stream contract.
 
-## Pages
-
-- [Archive convenience functions](legacy/legacy.md)

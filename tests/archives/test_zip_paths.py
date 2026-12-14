@@ -24,7 +24,8 @@ import zipfile
 
 import pyzipper
 
-from commonUtils.archives import legacy as zipUtils
+from commonUtils.archives.zip_access import write_directory
+from commonUtils.formats.zipType import ZIPFile
 
 
 class ZipPathTests(unittest.TestCase):
@@ -34,7 +35,7 @@ class ZipPathTests(unittest.TestCase):
         self.root = Path(self.temp.name)
         self.dest = self.root / 'output'
         self.archive = self.root / 'archive.zip'
-        logger = patch('commonUtils.archives.legacy.compatibility.log')
+        logger = patch('commonUtils.formats.zipType.log')
         logger.start()
         self.addCleanup(logger.stop)
 
@@ -57,7 +58,7 @@ class ZipPathTests(unittest.TestCase):
         destination.write_bytes(b'original archive')
         with patch('commonUtils.archives.zip_access.os.replace', side_effect=PermissionError('locked')):
             with self.assertRaises(PermissionError):
-                zipUtils.zip_file(source, destination, keep_root=False)
+                write_directory(source, destination, keep_root=False)
         self.assertEqual(destination.read_bytes(), b'original archive')
         self.assertFalse(destination.with_suffix('.zip').exists())
         self.assertFalse(list(self.root.glob('.commonutils-zip-*')))
@@ -65,25 +66,25 @@ class ZipPathTests(unittest.TestCase):
 
     def test_parent_directory_entries_are_rejected(self):
         self.make_archive([('../outside/', '')])
-        self.assertFalse(zipUtils.unzip_file(self.archive, self.dest))
+        self.assertFalse(ZIPFile(self.archive).extract(self.dest))
         self.assertFalse((self.root / 'outside').exists())
 
     def test_parent_file_entries_are_rejected_without_overwriting(self):
         outside = self.root / 'outside.txt'
         outside.write_text('original')
         self.make_archive([('../outside.txt', 'replacement')])
-        self.assertFalse(zipUtils.unzip_file(self.archive, self.dest))
+        self.assertFalse(ZIPFile(self.archive).extract(self.dest))
         self.assertEqual(outside.read_text(), 'original')
 
     def test_absolute_directory_entries_are_rejected(self):
         outside = self.root / 'absolute'
         self.make_archive([(outside.as_posix() + '/', '')])
-        self.assertFalse(zipUtils.unzip_file(self.archive, self.dest))
+        self.assertFalse(ZIPFile(self.archive).extract(self.dest))
         self.assertFalse(outside.exists())
 
     def test_sibling_with_same_prefix_is_rejected(self):
         self.make_archive([('../output-other/', '')])
-        self.assertFalse(zipUtils.unzip_file(self.archive, self.dest))
+        self.assertFalse(ZIPFile(self.archive).extract(self.dest))
         self.assertFalse((self.root / 'output-other').exists())
 
     def test_existing_directory_symlink_cannot_escape_destination(self):
@@ -95,23 +96,23 @@ class ZipPathTests(unittest.TestCase):
         except OSError:
             self.skipTest('Directory symlinks unavailable')
         self.make_archive([('link/created/', '')])
-        self.assertFalse(zipUtils.unzip_file(self.archive, self.dest))
+        self.assertFalse(ZIPFile(self.archive).extract(self.dest))
         self.assertFalse((outside / 'created').exists())
 
     def test_normal_directories_and_files_extract(self):
         self.make_archive([('empty/', ''), ('nested/', ''), ('nested/file.txt', 'contents')])
-        self.assertTrue(zipUtils.unzip_file(self.archive, self.dest))
+        self.assertTrue(ZIPFile(self.archive).extract(self.dest))
         self.assertTrue((self.dest / 'empty').is_dir())
         self.assertEqual((self.dest / 'nested' / 'file.txt').read_text(), 'contents')
 
     def test_encrypted_archives_also_reject_escaping_directories(self):
         self.make_archive([('../outside/', '')], password='test-password')
-        self.assertFalse(zipUtils.unzip_file(self.archive, self.dest, pwd='test-password'))
+        self.assertFalse(ZIPFile(self.archive).extract(self.dest, password='test-password'))
         self.assertFalse((self.root / 'outside').exists())
 
     def test_normal_encrypted_archive_extracts(self):
         self.make_archive([('nested/file.txt', 'contents')], password='test-password')
-        self.assertTrue(zipUtils.unzip_file(self.archive, self.dest, pwd='test-password'))
+        self.assertTrue(ZIPFile(self.archive).extract(self.dest, password='test-password'))
         self.assertEqual((self.dest / 'nested' / 'file.txt').read_text(), 'contents')
 
 
