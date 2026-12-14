@@ -47,7 +47,7 @@ class MarkdownEditingMixin:
             self.document_title.setText((path.name if path else 'Untitled') + (' *' if modified else ''))
         self.modified_changed.emit(modified)
 
-    def _action(self, title, callback, command):
+    def _action(self, title, callback, command=None):
         action = qt.QAction(title, self)
         action.setShortcuts(markdown_shortcuts(command))
         action.setShortcutContext(qt.Qt.ShortcutContext.WidgetWithChildrenShortcut)
