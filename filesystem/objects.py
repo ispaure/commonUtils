@@ -148,6 +148,20 @@ def format_size(size, *, binary_units=False):
         size /= 1024
 
 
+def format_relative_time(timestamp, *, now=None):
+    """Describe a past POSIX timestamp as 'Just now', 'N minutes/hours/days/weeks ago' or a local date."""
+    import time
+    seconds = max(0, (time.time() if now is None else now) - timestamp)
+    for limit, size, unit in ((60, 1, None), (3600, 60, 'minute'), (86400, 3600, 'hour'),
+                              (86400 * 7, 86400, 'day'), (86400 * 30, 86400 * 7, 'week')):
+        if seconds < limit:
+            if unit is None:
+                return 'Just now'
+            count = int(seconds // size)
+            return f'{count} {unit}{"" if count == 1 else "s"} ago'
+    return time.strftime('%b %d, %Y', time.localtime(timestamp))
+
+
 def format_datetime(value):
     """Human-readable local date/time, independent of platform strftime flags."""
     if value is None:

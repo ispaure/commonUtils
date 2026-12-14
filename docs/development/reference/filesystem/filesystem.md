@@ -20,7 +20,8 @@ see the [developer API guide](../../public-apis.md#files-types-and-directories).
 | Network-location detection | `filesystem.network` |
 
 `commonUtils.filesystem` exports FilesystemObject, BrowserDetails, BrowserPanel,
-BrowserAction, FolderStats, scan_folders, format_size and format_datetime. These
+BrowserAction, FolderStats, scan_folders, format_size, format_datetime and
+format_relative_time (`'Just now'`, `'3 days ago'`, then a local date after 30 days). These
 information/provider records do not require Qt widgets. File classes can supply
 read-only details and encoded thumbnails; see [metadata extension contracts](../../extension-points.md#supply-metadata-and-thumbnails).
 

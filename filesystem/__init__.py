@@ -12,6 +12,7 @@ __status__ = 'Production'
 
 # ----------------------------------------------------------------------------------------------------------------------
 
-from .objects import (BrowserDetails, BrowserPanel, BrowserAction, FilesystemObject, FolderStats, scan_folders, format_size, format_datetime)
+from .objects import (BrowserDetails, BrowserPanel, BrowserAction, FilesystemObject, FolderStats, scan_folders, format_size, format_datetime,
+                      format_relative_time)
 
-__all__ = ['BrowserDetails', 'BrowserPanel', 'BrowserAction', 'FilesystemObject', 'FolderStats', 'scan_folders', 'format_size', 'format_datetime']
+__all__ = ['BrowserDetails', 'BrowserPanel', 'BrowserAction', 'FilesystemObject', 'FolderStats', 'scan_folders', 'format_size', 'format_datetime', 'format_relative_time']
