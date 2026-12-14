@@ -44,7 +44,7 @@ class MarkdownSpeechQtTests(QtTestCase):
                      '<!-- literal -->', 'Unresolved note'):
             self.assertIn(text, prepared.text)
         for hidden in ('Frontmatter secret', 'snoopy-died', 'image-target.jpg', 'Collapsed secret',
-                       'Hidden HTML', 'hidden Obsidian', r'\frac', 'hidden query', 'dv.io'):
+                       'Hidden HTML', 'hidden comment', r'\frac', 'hidden query', 'dv.io'):
             self.assertNotIn(hidden, prepared.text)
         selection = viewer.browser.document().find('😀 Heading')
         viewer.browser.setTextCursor(selection)

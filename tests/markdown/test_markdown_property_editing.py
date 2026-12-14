@@ -41,7 +41,7 @@ class PropertyEditingTests(unittest.TestCase):
         self.assertEqual(rows['tags'].items, ['flight-simulator', 'setup'])
         self.assertEqual(type_assignments(TYPES), {'metascore': 'number', 'release_date': 'date'})
 
-    def test_edits_patch_only_frontmatter_in_obsidian_style(self):
+    def test_edits_patch_only_frontmatter(self):
         text = apply_edit(NOTE, {'op': 'set', 'name': 'tags', 'kind': 'tags', 'value': ['setup', '#New Tag']})
         text = apply_edit(text, {'op': 'set', 'name': 'release_date', 'kind': 'date', 'value': '2022-08-19'})
         text = apply_edit(text, {'op': 'rename', 'name': 'Sex/Gender', 'to': 'gender'})

@@ -1,9 +1,9 @@
 """Typed property editing over the basic frontmatter subset.
 
 Property types are text, multitext, number, checkbox, date,
-datetime, tags and aliases. A vault can assign types in ``.obsidian/types.json``;
-hosts read and write that file and pass its text here. Everything is pure: no
-filesystem, vault or UI state.
+datetime, tags and aliases. A host can keep type assignments in a JSON
+document (``{"types": {name: kind}}``); it reads and writes that document and
+passes its text here. Everything is pure: no filesystem, library or UI state.
 """
 
 # ----------------------------------------------------------------------------------------------------------------------
@@ -79,7 +79,7 @@ def display_text(value):
     return str(value)
 
 
-# -- Vault type assignments (.obsidian/types.json) -------------------------------------------------------------------
+# -- Type assignment documents ({"types": {name: kind}}) ------------------------------------------------------------
 
 def type_assignments(text):
     """Read ``{"types": {name: kind}}``; unknown kinds and malformed JSON are ignored."""
@@ -96,15 +96,15 @@ def type_assignments(text):
 
 
 def assign_type(text, name, kind):
-    """Return types.json text with one assignment changed; keep every other key."""
+    """Return the type assignment document with one assignment changed; keep every other key."""
     if kind not in TYPE_LABELS or kind == YAML_TYPE:
         raise ValueError(f'Unknown property type: {kind}')
     try:
         data = json.loads(text) if text else {}
     except ValueError as error:
-        raise ValueError('The vault property types file is not valid JSON.') from error
+        raise ValueError('The property types file is not valid JSON.') from error
     if not isinstance(data, dict):
-        raise ValueError('The vault property types file is not a JSON object.')
+        raise ValueError('The property types file is not a JSON object.')
     types = data.get('types')
     if not isinstance(types, dict):
         types = data['types'] = {}
@@ -116,8 +116,8 @@ class PropertyTypes:
     """Type assignments shared by a document host.
 
     ``save(name, kind)`` persists one assignment (for example by merging it into
-    the vault's current types.json with :func:`assign_type`) and may return the
-    file's new text. Without ``save`` assignments last for the session, which
+    the host's current type assignment document with :func:`assign_type`) and
+    may return the document's new text. Without ``save`` assignments last for the session, which
     keeps a chosen type even while the value is still empty.
     """
 
@@ -177,7 +177,7 @@ def infer_type(name, value):
 
 
 def property_kind(name, value, types=None):
-    """An assigned vault type wins unless the value is complex YAML."""
+    """An assigned type wins unless the value is complex YAML."""
     inferred = infer_type(name, value)
     if inferred == YAML_TYPE:
         return inferred

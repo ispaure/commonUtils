@@ -541,11 +541,11 @@ class MarkdownTests(QtTestCase):
 
     def test_live_preview_navigation_is_noop_and_fenced_code_save_preserves_yaml(self):
         from PySide6.QtTest import QTest
-        self.first.write_text('---\ntitle: Kept\n---\n\nBefore **obsidian** after\n', encoding='utf-8')
+        self.first.write_text('---\ntitle: Kept\n---\n\nBefore **volcanic** after\n', encoding='utf-8')
         viewer = MarkdownViewer(self.first, allow_edit=True)
         self.addCleanup(viewer.deleteLater)
         original = self.first.read_bytes()
-        cursor = viewer.formatted_editor.document().find('obsidian')
+        cursor = viewer.formatted_editor.document().find('volcanic')
         cursor.setPosition(cursor.selectionStart() + 3)
         viewer.formatted_editor.setTextCursor(cursor)
         self.assertFalse(viewer.is_modified)

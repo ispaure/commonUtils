@@ -37,21 +37,21 @@ class OpenUrlTests(unittest.TestCase):
 
 class ProcessProbeTests(unittest.TestCase):
     def test_windows_matches_image_name_case_insensitively(self):
-        result = subprocess.CompletedProcess([], 0, stdout='"OBSIDIAN.EXE","42"\n')
+        result = subprocess.CompletedProcess([], 0, stdout='"NOTEPAD.EXE","42"\n')
         with patch.object(applications, 'get_os', return_value=OS.WIN), \
                 patch.object(applications.subprocess, 'run', return_value=result) as run:
-            self.assertTrue(applications.is_process_running('Obsidian'))
-        self.assertIn('IMAGENAME eq Obsidian.exe', run.call_args.args[0])
+            self.assertTrue(applications.is_process_running('Notepad'))
+        self.assertIn('IMAGENAME eq Notepad.exe', run.call_args.args[0])
 
     def test_macos_uses_exact_process_name_and_reports_probe_failure_as_not_running(self):
         with patch.object(applications, 'get_os', return_value=OS.MAC), \
                 patch.object(applications.subprocess, 'run',
                              return_value=subprocess.CompletedProcess([], 1)) as run:
-            self.assertFalse(applications.is_process_running('Obsidian'))
-        self.assertEqual(run.call_args.args[0], ['pgrep', '-x', 'Obsidian'])
+            self.assertFalse(applications.is_process_running('Notepad'))
+        self.assertEqual(run.call_args.args[0], ['pgrep', '-x', 'Notepad'])
         with patch.object(applications, 'get_os', return_value=OS.MAC), \
                 patch.object(applications.subprocess, 'run', side_effect=OSError):
-            self.assertFalse(applications.is_process_running('Obsidian'))
+            self.assertFalse(applications.is_process_running('Notepad'))
 
     def test_linux_matches_command_name_or_command_line_marker(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -60,10 +60,10 @@ class ProcessProbeTests(unittest.TestCase):
             sandboxed = proc / '17'
             sandboxed.mkdir()
             (sandboxed / 'comm').write_text('bwrap\n')
-            (sandboxed / 'cmdline').write_bytes(b'bwrap\x00--app\x00md.obsidian.Obsidian\x00')
+            (sandboxed / 'cmdline').write_bytes(b'bwrap\x00--app\x00org.example.Notepad\x00')
             with patch.object(applications, 'Path', side_effect=lambda value: proc if value == '/proc' else Path(value)):
-                self.assertFalse(applications._linux_process_running('obsidian', ()))
-                self.assertTrue(applications._linux_process_running('obsidian', ('md.obsidian.obsidian',)))
+                self.assertFalse(applications._linux_process_running('notepad', ()))
+                self.assertTrue(applications._linux_process_running('notepad', ('org.example.notepad',)))
                 self.assertTrue(applications._linux_process_running('bwrap', ()))
 
 

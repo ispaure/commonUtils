@@ -19,7 +19,7 @@ and presenters without importing UI. Some file activation hooks still lazily ope
 a UI. The optional PCRE search backend imports QtCore without widgets; portable
 name/provider/literal queries need no toolkit. See [search owners](reference/search/search.md).
 
-commonUtils does not own Logistics' feature registry, Obsidian vault workflows,
+commonUtils does not own Logistics' feature registry, note library workflows,
 comic/book application features or full text-editor workspace. Its Markdown reader
 owns local document presentation, supported wiki links, callouts and properties.
 Its code editor owns editing mechanics, while hosts own files/tabs/sessions.

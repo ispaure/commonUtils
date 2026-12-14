@@ -162,13 +162,14 @@ object construction. An unclosed frontmatter block selects Source mode; YAML
 values never make Formatted editing unavailable.
 
 `formats.markdown.property_editing` is the typed property model shared by Qt and
-native hosts: Obsidian type names (`text`, `multitext`, `number`, `checkbox`,
+native hosts: property types (`text`, `multitext`, `number`, `checkbox`,
 `date`, `datetime`, `tags`, `aliases`), `property_rows()`, value conversion on a
 type change, `rename_property()` and `apply_edit()` for structured
 `set`/`add`/`rename`/`type`/`remove` edits. Plain text is written unquoted when it
 round-trips, and an empty value is written as a bare `name:`. `PropertyTypes`
-holds a host's type assignments; its optional `save(name, kind)` persists one,
-for example by merging it into a vault's `types.json` with `assign_type()`.
+holds a host's type assignments, read from a `{"types": {name: kind}}` JSON
+document with `type_assignments()`; its optional `save(name, kind)` persists one,
+for example by merging it into the host's current document with `assign_type()`.
 `MarkdownProperties.set_types()` installs one in the Qt panel, which emits
 `link_activated` and `tag_activated` for its hosts.
 `ui.native.markdown_properties` renders the same rows as HTML: the read-only form

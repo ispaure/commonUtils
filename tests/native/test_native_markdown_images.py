@@ -167,9 +167,9 @@ class NativeMarkdownImageTests(unittest.TestCase):
             self.assertIn('<img', markdown_preview(source, image_source=load))
         (self.root / 'Vault/Notes/photo.GIF').write_bytes(GIF + b'local')
         self.assertEqual(load('photo.GIF'), ('image/gif', GIF + b'local'))
-        (self.root / 'Vault/.obsidian').mkdir()
-        (self.root / 'Vault/.obsidian/secret.gif').write_bytes(GIF)
-        for target in ('../../colors%20%231%20%25.GIF', '../.obsidian/secret.gif'):
+        (self.root / 'Vault/.settings').mkdir()
+        (self.root / 'Vault/.settings/secret.gif').write_bytes(GIF)
+        for target in ('../../colors%20%231%20%25.GIF', '../.settings/secret.gif'):
             self.assertIsNone(load(target))
         with patch.object(self.provider, 'list', side_effect=AssertionError('recursive scan')):
             self.assertIsNone(load('absent.gif'))

@@ -60,7 +60,7 @@ f("<tag>") # code comment
 
 <!-- Hidden HTML -->
 
-Before %% hidden Obsidian %% and `<!-- literal -->`.
+Before %% hidden comment %% and `<!-- literal -->`.
 Escaped \* and \[literal\] and \$4.
 This math $\frac{x}{2}$ is silent.
 
@@ -101,7 +101,7 @@ class MarkdownSpeechTests(unittest.TestCase):
             offset = output.index(phrase, offset) + len(phrase)
         for hidden in ('Frontmatter secret', 'snoopy-died', 'Image secret', 'image-target.jpg',
                        'hidden-reference', 'Hidden title', 'Collapsed secret', 'secret-link',
-                       'Hidden HTML', 'hidden Obsidian', r'\frac', 'hidden query', 'dv.io', 'Cycle'):
+                       'Hidden HTML', 'hidden comment', r'\frac', 'hidden query', 'dv.io', 'Cycle'):
             self.assertNotIn(hidden, output)
         self.assertEqual(output.count('One footnote only.'), 1)
         spoken = [text.strip() for text, _, _ in utterances(output, breaks=prepared.breaks)]

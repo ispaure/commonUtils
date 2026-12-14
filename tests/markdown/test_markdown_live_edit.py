@@ -267,7 +267,7 @@ class LiveMarkdownTests(QtTestCase):
                 self.assertEqual(self.marker_size(), 1)
 
     def test_cursor_and_selection_reveal_markers_without_mutation_or_dirty_undo(self):
-        self.editor.setMarkdown('Before **obsidian** after')
+        self.editor.setMarkdown('Before **volcanic** after')
         self.editor.document().setModified(False)
         source = self.editor.document().toMarkdown()
         before = self.editor.toPlainText()
@@ -279,7 +279,7 @@ class LiveMarkdownTests(QtTestCase):
         self.editor.setTextCursor(cursor)
         self.assertEqual(self.marker_size(7), 0)
         self.assertEqual(self.editor.textCursor().position(), 12)
-        cursor.setPosition(7 + 2 + len('obsidian'))
+        cursor.setPosition(7 + 2 + len('volcanic'))
         self.editor.setTextCursor(cursor)
         self.assertEqual(self.marker_size(7), 0)
         cursor.setPosition(0)
@@ -296,20 +296,20 @@ class LiveMarkdownTests(QtTestCase):
         self.assertFalse(self.editor.document().isUndoAvailable())
 
     def test_cursor_reveal_and_backspace_remove_format_without_repositioning(self):
-        self.type('__obsidian__')
+        self.type('__volcanic__')
         cursor = self.editor.textCursor()
-        cursor.setPosition(5)  # __obs|idian__
+        cursor.setPosition(5)  # __vol|canic__
         self.editor.setTextCursor(cursor)
         self.assertEqual(self.marker_size(), 0)
         self.assertEqual(self.editor.textCursor().position(), 5)
-        cursor.setPosition(len('__obsidian_'))
+        cursor.setPosition(len('__volcanic_'))
         self.editor.setTextCursor(cursor)
         QTest.keyClick(self.editor, qt.Qt.Key.Key_Backspace)
-        self.assertEqual(self.editor.toPlainText(), '__obsidian_')
+        self.assertEqual(self.editor.toPlainText(), '__volcanic_')
         self.assertEqual(self.marker_size(), 0)
         self.editor.undo()
-        self.assertEqual(self.editor.toPlainText(), '__obsidian__')
-        self.assertEqual(self.editor.document().toMarkdown().strip(), '__obsidian__')
+        self.assertEqual(self.editor.toPlainText(), '__volcanic__')
+        self.assertEqual(self.editor.document().toMarkdown().strip(), '__volcanic__')
 
     def test_multiline_fences_keep_literal_code_and_language_on_export(self):
         self.type('```python')

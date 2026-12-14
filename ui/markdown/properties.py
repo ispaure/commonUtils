@@ -1,9 +1,9 @@
-"""Properties panel for Markdown YAML frontmatter; no vault state.
+"""Properties panel for Markdown YAML frontmatter; no library state.
 
 Each property shows a type icon, its name and an inline value editor. Lists and
 tags appear as removable pills, wiki links and URLs stay clickable, and the type
 icon menu changes a property's type, renames or removes it. Hosts can supply a
-:class:`PropertyTypes` registry backed by a vault's ``.obsidian/types.json``.
+:class:`PropertyTypes` registry backed by their own stored type assignments.
 """
 
 # ----------------------------------------------------------------------------------------------------------------------
