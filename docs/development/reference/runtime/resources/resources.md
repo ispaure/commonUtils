@@ -8,7 +8,7 @@ names and test patch targets together. No global module aliases are installed.
 | --- | --- |
 | Directory/archive protocols, capabilities and revision-bearing rows | `runtime.resources.provider` |
 | Rooted ordinary local storage | `runtime.resources.local.LocalFiles` |
-| Complete verified save, move, rename, folder creation and deletion | `runtime.resources.mutations` |
+| Complete verified save, copy, move, rename, folder creation and deletion | `runtime.resources.mutations` |
 | Open/Save As selection, provider leases and text baselines | `runtime.resources.selection` |
 | Portable slash-delimited identifier validation | `runtime.resources.paths` |
 | Recursive provider queries | `search.providers` |
@@ -108,6 +108,20 @@ physical output bytes. These must not be presented as a logical-byte percentage.
 Callbacks execute on the worker thread; UI callers coalesce them onto their loop
 and discard late updates after completion or cancellation. Measured streams retain
 native descriptor/rewrap hooks, avoiding plaintext buffers for large crypt moves.
+
+`copy_resource(source, path, destination, target, rows=None, cancelled=...,
+progress=None, staging_prefix='.copy-')` copies a file or folder tree between any
+two providers without touching the source. It stages every entry beside `target`
+under `staging_prefix` plus a random suffix, compares each file's streamed SHA-256
+with its source, confirms the source inventory is unchanged, and publishes the stage
+with one provider rename that refuses an existing destination. Any failure removes
+the stage. Callers that must check a selected revision capture `inventory(...)`
+under `persistence.publication.mutation_lock` (a re-entrant lock) and pass it as
+`rows`; overlap, naming and permission policy stay with the caller. Its progress
+callback receives `phase`, `done` and `total`: `Copying` bytes of the current file,
+then `Verifying`. `resource_digest(provider, path, cancelled=..., progress=None)`
+returns the SHA-256 of a provider file's logical bytes, the same check used by
+move, copy and save verification.
 
 Local file creation and mutation verification use the shared bounded stream
 helpers. A read returning `None` raises `BlockingIOError` rather than completing

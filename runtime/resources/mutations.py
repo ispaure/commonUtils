@@ -75,7 +75,11 @@ def delete_resource(provider: WritableDirectoryProvider, path, *, cancelled=lamb
         return MutationResult(source_state='removed', removed_paths=tuple(removed))
 
 
-def _digest(provider, path, cancelled, progress=None):
+def resource_digest(provider, path, *, cancelled=lambda: False, progress=None):
+    """Return the SHA-256 digest of a provider file's streamed logical bytes.
+
+    ``progress`` receives the length of each chunk read; cancellation is checked between chunks.
+    """
     digest = sha256()
     with provider.open(path) as stream:
         for chunk in iter_chunks(stream, cancelled=cancelled):
@@ -83,6 +87,55 @@ def _digest(provider, path, cancelled, progress=None):
             if progress is not None:
                 progress(len(chunk))
     return digest.digest()
+
+
+def copy_resource(source, path, destination, target, *, rows=None, cancelled=lambda: False, progress=None,
+                  staging_prefix='.copy-'):
+    """Copy a captured file or folder to a new path without changing the source.
+
+    Entries are staged beside ``target`` in ``staging_prefix`` plus a random suffix; each file's
+    streamed SHA-256 must match its source. After the source inventory is confirmed unchanged, one
+    provider rename publishes the staged tree, refusing an existing destination. Any failure removes
+    the staged tree. Pass ``rows`` (from ``inventory``, captured under ``mutation_lock``) to validate
+    revisions before copying. ``progress`` receives ``phase``, ``done`` and ``total`` keywords:
+    ``Copying`` bytes of the current file, then ``Verifying``. Paths are provider-relative.
+    """
+    def report(phase, done=0, total=0):
+        if progress is not None:
+            progress(phase=phase, done=done, total=total)
+
+    with mutation_lock:
+        rows = inventory(source, path, cancelled=cancelled) if rows is None else rows
+        temporary = '/'.join(p for p in (target.rpartition('/')[0], staging_prefix + uuid4().hex) if p)
+        created = False
+        try:
+            for relative, row in rows.items():
+                check_cancelled(cancelled)
+                staged = '/'.join(p for p in (temporary, relative) if p)
+                if row['directory']:
+                    destination.mkdir(staged)
+                else:
+                    with source.open(row['path']) as stream:
+                        if progress is not None:
+                            from ..streams.progress import ReadingStream
+                            stream = ReadingStream(stream, lambda done, total: report('Copying', done, total),
+                                                   getattr(stream, 'size', row['size']))
+                        destination.create_file(staged, stream, cancelled=cancelled)
+                created = True
+                if not row['directory']:
+                    report('Verifying')
+                    if (resource_digest(source, row['path'], cancelled=cancelled)
+                            != resource_digest(destination, staged, cancelled=cancelled)):
+                        raise ValueError('Copy verification failed; the source is unchanged.')
+            verify_unchanged(rows, lambda: inventory(source, path, cancelled=cancelled),
+                             message='Source changed while copying; try again.')
+            check_cancelled(cancelled)
+            destination.rename(temporary, target)
+            created = False
+        finally:
+            if created:
+                delete_resource(destination, temporary)
+    return MutationResult(destination_published=True)
 
 
 def move_resource(source: WritableDirectoryProvider, path, destination: WritableDirectoryProvider, target, *, cancelled=lambda: False, progress=None):
@@ -186,7 +239,8 @@ def move_resource(source: WritableDirectoryProvider, path, destination: Writable
                             destination.create_file(output, measured, cancelled=cancelled)
                     created = True
                     report('Verifying', verified, size * 2, completed_files, files)
-                    if _digest(source, row['path'], cancelled, verifying) != _digest(destination, output, cancelled, verifying):
+                    if (resource_digest(source, row['path'], cancelled=cancelled, progress=verifying)
+                            != resource_digest(destination, output, cancelled=cancelled, progress=verifying)):
                         raise ValueError('Destination verification failed; source preserved.')
                     completed_files += 1
                     copied = before_file + logical_size
@@ -229,7 +283,7 @@ def save_resource_bytes(provider: WritableDirectoryProvider, path, data, *, expe
             provider.create_file(temporary, BytesIO(data), cancelled=cancelled)
             created = True
         def verify():
-            if _digest(provider, temporary, cancelled) != sha256(data).digest():
+            if resource_digest(provider, temporary, cancelled=cancelled) != sha256(data).digest():
                 raise ValueError('Saved content verification failed; original preserved.')
         def validate():
             if expected_revision is not None and provider.entry(path)['revision'] != expected_revision:

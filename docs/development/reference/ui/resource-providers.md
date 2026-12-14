@@ -232,7 +232,7 @@ state. Hosts retain their own archive readers, size limits and UI policy.
 ## Complete folder actions and raw-path boundaries
 
 UI callers use `create_resource_folder` and `rename_resource` from
-`runtime.resources.mutations`, alongside save/move/delete. These check capabilities
+`runtime.resources.mutations`, alongside save/copy/move/delete. These check capabilities
 and cancellation before invoking backend primitives; controllers should not call
 `mkdir` or `rename` directly.
 

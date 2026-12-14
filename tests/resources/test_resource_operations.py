@@ -22,7 +22,8 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 from commonUtils.runtime.resources.local import LocalFiles
-from commonUtils.runtime.resources.mutations import move_resource, delete_resource, inventory
+from commonUtils.runtime.resources.mutations import (copy_resource, delete_resource, inventory, move_resource,
+                                                    resource_digest)
 
 
 class ResourceOperationsTests(unittest.TestCase):
@@ -261,6 +262,51 @@ class ResourceOperationsTests(unittest.TestCase):
             (a.root / 'note').write_bytes(b'changed')
             with self.assertRaises(ValueError):
                 delete_resource(a, 'note', expected=before)
+
+    def test_copy_publishes_verified_tree_and_keeps_source(self):
+        from hashlib import sha256
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / 'a' / 'folder' / 'inner').mkdir(parents=True); (root / 'b').mkdir()
+            a, b = LocalFiles(root / 'a'), LocalFiles(root / 'b')
+            (a.root / 'folder' / 'one.txt').write_bytes(b'one')
+            (a.root / 'folder' / 'inner' / 'two.txt').write_bytes(b'two' * 1000)
+            values = []
+            result = copy_resource(a, 'folder', b, 'copy', progress=lambda **value: values.append(value),
+                                   staging_prefix='.stage-')
+            self.assertTrue(result.destination_published)
+            self.assertEqual(result.source_state, 'unchanged')
+            self.assertEqual((b.root / 'copy' / 'inner' / 'two.txt').read_bytes(), b'two' * 1000)
+            self.assertEqual((a.root / 'folder' / 'one.txt').read_bytes(), b'one')
+            self.assertEqual(sorted(path.name for path in b.root.iterdir()), ['copy'])
+            self.assertEqual({value['phase'] for value in values}, {'Copying', 'Verifying'})
+            self.assertEqual(resource_digest(b, 'copy/one.txt'), sha256(b'one').digest())
+            with self.assertRaises(FileExistsError):
+                copy_resource(a, 'folder', b, 'copy', staging_prefix='.stage-')
+            self.assertEqual(sorted(path.name for path in b.root.iterdir()), ['copy'])
+
+    def test_copy_verification_failure_and_source_change_leave_no_stage(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / 'a').mkdir(); (root / 'b').mkdir()
+            a, b = LocalFiles(root / 'a'), LocalFiles(root / 'b')
+            (a.root / 'note').write_bytes(b'original')
+            original_create = b.create_file
+            def corrupt(path, stream, **kwargs):
+                original_create(path, stream, **kwargs)
+                (b.root / path).write_bytes(b'bad')
+            with patch.object(b, 'create_file', side_effect=corrupt):
+                with self.assertRaisesRegex(ValueError, 'verification'):
+                    copy_resource(a, 'note', b, 'copy')
+            self.assertFalse(list(b.root.iterdir()))
+            stale = inventory(a, 'note')
+            (a.root / 'note').write_bytes(b'changed')
+            with self.assertRaisesRegex(ValueError, 'Source changed'):
+                copy_resource(a, 'note', b, 'copy', rows=stale)
+            self.assertFalse(list(b.root.iterdir()))
+            with self.assertRaises(Exception):
+                copy_resource(a, 'note', b, 'copy', cancelled=lambda: True)
+            self.assertFalse(list(b.root.iterdir()))
 
     def test_roots_links_and_traversal_rejected(self):
         with TemporaryDirectory() as directory:
