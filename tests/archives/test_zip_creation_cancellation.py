@@ -48,7 +48,7 @@ class ZipCreationCancellationTests(unittest.TestCase):
                                    progress=progress, cancelled=cancel.is_set)
                 self.assertTrue(cancel.is_set())
                 self.assertFalse(output.exists())
-                self.assertFalse(list(self.root.glob('.logistics-zip-*')))
+                self.assertFalse(list(self.root.glob('.zip-write-*')))
                 self.assertEqual(source.read_bytes(), original)
 
     def test_zip_cancel_before_start_does_not_create_workspace(self):

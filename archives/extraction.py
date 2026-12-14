@@ -37,7 +37,7 @@ def extract(path, destination, *, selected=None, password=None,
         raise FileExistsError('Choose a new destination folder; existing folders are never overwritten.')
     selection = tuple(selected) if selected is not None else None
     destination.parent.mkdir(parents=True, exist_ok=True)
-    with TemporaryDirectory(prefix='.logistics-extract-', dir=destination.parent) as temp:
+    with TemporaryDirectory(prefix='.archive-extract-', dir=destination.parent) as temp:
         stage = Path(temp) / 'contents'
         stage.mkdir()
         with reader(path, password) as (archive, is_zip):

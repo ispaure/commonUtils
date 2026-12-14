@@ -131,7 +131,7 @@ class ArchiveWorkspaceTests(unittest.TestCase):
             with self.assertRaises(error):
                 backend.extract(path, self.root / 'out', **options)
             self.assertFalse((self.root / 'out').exists())
-        self.assertFalse(list(self.root.glob('.logistics-extract-*')))
+        self.assertFalse(list(self.root.glob('.archive-extract-*')))
 
     def test_mid_stream_cancellation_discards_staging(self):
         path = self.make_zip()
@@ -174,7 +174,7 @@ class ArchiveWorkspaceTests(unittest.TestCase):
         publication.assert_called_once()
         self.assertEqual(observed, [False], 'A partial extraction was publicly visible')
         self.assertEqual((out / 'source/hello.txt').read_text(), 'Hello, archive!')
-        self.assertFalse(list(self.root.glob('.logistics-extract-*')))
+        self.assertFalse(list(self.root.glob('.archive-extract-*')))
 
     def test_racing_destination_at_extraction_publication_is_preserved(self):
         from commonUtils.archives import extraction
@@ -200,7 +200,7 @@ class ArchiveWorkspaceTests(unittest.TestCase):
             backend.extract(path, out)
         self.assertEqual((out / 'external').read_bytes(), b'keep')
         self.assertFalse((out / 'source').exists())
-        self.assertFalse(list(self.root.glob('.logistics-extract-*')))
+        self.assertFalse(list(self.root.glob('.archive-extract-*')))
 
     def test_zip_and_tar_reject_traversal_links_and_collisions(self):
         for name in ('../escape', '/absolute', 'C:/escape', 'folder/../../escape'):
@@ -255,7 +255,7 @@ class ArchiveWorkspaceTests(unittest.TestCase):
             with self.assertRaises(exception):
                 backend.update_zip(path, **options)
             self.assertEqual(path.read_bytes(), before)
-        self.assertFalse(list(self.root.glob('.logistics-edit-*')))
+        self.assertFalse(list(self.root.glob('.archive-edit-*')))
 
     def test_mixed_protection_cannot_be_silently_changed_by_edit(self):
         path = self.root / 'mixed.zip'
@@ -409,7 +409,7 @@ class ArchiveWorkspaceTests(unittest.TestCase):
                     with self.assertRaisesRegex(ValueError, 'changed during editing'):
                         editing.update_zip(path, remove=['original.txt'], cancelled=cancelled)
                 self.assertEqual(path.read_bytes(), changed[0])
-                self.assertFalse(list(path.parent.glob('.logistics-edit-*')))
+                self.assertFalse(list(path.parent.glob('.archive-edit-*')))
 
     def test_edit_detects_archive_changed_before_publication(self):
         path = self.make_zip()

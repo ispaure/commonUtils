@@ -1,4 +1,4 @@
-"""Utilities shared by Logistics and Blue Hole, organized by responsibility."""
+"""Reusable application utilities, organized by responsibility."""
 
 # ----------------------------------------------------------------------------------------------------------------------
 # AUTHORSHIP INFORMATION - THIS FILE BELONGS TO MARC-ANDRE VOYER HELPER FUNCTIONS CODEBASE

@@ -149,7 +149,7 @@ class ZipAccessTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'verification'):
                 access.create_archive([self.source], output, password=self.password)
         self.assertFalse(output.exists())
-        self.assertFalse(list(self.root.glob('.logistics-zip-*')))
+        self.assertFalse(list(self.root.glob('.zip-write-*')))
 
     def test_member_info_copy_preserves_names_and_permissions_but_not_crypto_headers(self):
         encrypted = self.write('encrypted.zip', self.password)
@@ -185,7 +185,7 @@ class ZipAccessTests(unittest.TestCase):
         alias.symlink_to(self.source, target_is_directory=True)
         with self.assertRaisesRegex(ValueError, 'outside'):
             access.create_archive([self.source], alias / 'new.zip', password=self.password)
-        self.assertFalse(list(self.source.glob('.logistics-zip-*')))
+        self.assertFalse(list(self.source.glob('.zip-write-*')))
         self.assertFalse((self.source / 'new.zip').exists())
 
     def test_source_change_during_verification_prevents_publication(self):
@@ -200,7 +200,7 @@ class ZipAccessTests(unittest.TestCase):
                 access.create_archive([self.source], output, password=self.password)
         self.assertFalse(output.exists())
         self.assertEqual((self.source / 'small.txt').read_bytes(), b'externally changed')
-        self.assertFalse(list(self.root.glob('.logistics-zip-*')))
+        self.assertFalse(list(self.root.glob('.zip-write-*')))
 
     def test_competing_output_is_never_overwritten(self):
         output = self.root / 'competing.zip'
@@ -213,7 +213,7 @@ class ZipAccessTests(unittest.TestCase):
             with self.assertRaises(FileExistsError):
                 access.create_archive([self.source], output, password=self.password)
         self.assertEqual(output.read_bytes(), b'other operation')
-        self.assertFalse(list(self.root.glob('.logistics-zip-*')))
+        self.assertFalse(list(self.root.glob('.zip-write-*')))
 
     def test_unicode_equivalent_selected_names_are_rejected_before_output(self):
         first_folder, second_folder = self.root / 'first', self.root / 'second'

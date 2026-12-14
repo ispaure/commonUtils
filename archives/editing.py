@@ -41,7 +41,7 @@ def update_zip(path, *, sources=(), remove=(), password=None,
     retained = {name: digest for name, digest in original.items()
                 if not any(name.replace('\\', '/').rstrip('/') == target.rstrip('/')
                            or name.replace('\\', '/').startswith(target.rstrip('/') + '/') for target in remove)}
-    with TemporaryDirectory(prefix='.logistics-edit-', dir=path.parent) as temp:
+    with TemporaryDirectory(prefix='.archive-edit-', dir=path.parent) as temp:
         extra = Path(temp) / 'additions.zip'
         if sources:
             create_archive(sources, extra, progress=progress, cancelled=cancelled)

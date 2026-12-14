@@ -51,7 +51,7 @@ def create(sources, destination, *, format='zip', password=None, level=6,
             continue
         plan.extend(directory_entries(source, cancelled=cancelled) if source.is_dir() else [(source, source.name)])
     destination.parent.mkdir(parents=True, exist_ok=True)
-    with TemporaryDirectory(prefix='.logistics-archive-', dir=destination.parent) as temp:
+    with TemporaryDirectory(prefix='.archive-create-', dir=destination.parent) as temp:
         staged = Path(temp) / 'archive'
         expected = {}
         signatures = {source: source.stat() for source, name in plan}

@@ -298,7 +298,7 @@ def create_archive(sources, destination, *, password=None, keep_root=True,
         return stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns
     destination.parent.mkdir(parents=True, exist_ok=True)
     from tempfile import TemporaryDirectory
-    with TemporaryDirectory(prefix='.logistics-zip-', dir=destination.parent) as temp:
+    with TemporaryDirectory(prefix='.zip-write-', dir=destination.parent) as temp:
         staged = Path(temp) / 'result.zip'
         with open_archive(staged, 'w', password=password, compression=compression, compresslevel=compresslevel) as archive:
             for path, name in entries:
