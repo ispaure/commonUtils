@@ -332,8 +332,63 @@ def open_uri(uri: str):
                 ['xdg-open', uri],
                 stdin=subprocess.DEVNULL,
                 stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL
+                stderr=subprocess.DEVNULL,
+                start_new_session=True
             )
 
         case _:
             log(Severity.ERROR, 'App Launcher', f'Unable to open URI on unsupported operating system: "{uri}"')
+
+
+def _quiet_command_succeeds(command: list[str]) -> bool:
+    try:
+        result = subprocess.run(command, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
+    except OSError:
+        return False
+    return result.returncode == 0
+
+
+def is_process_running(name: str, command_line_markers: Iterable[str] = ()) -> bool:
+    """
+    Return whether a process whose executable is called ``name`` is running.
+
+    Windows asks ``tasklist`` for ``<name>.exe``; macOS uses an exact ``pgrep -x``. Linux compares
+    ``/proc/<pid>/comm`` case-insensitively and also matches any process whose command line contains one of
+    ``command_line_markers`` (for example a Flatpak application ID), falling back to ``pgrep -ix`` without ``/proc``.
+    Probe failures report ``False``.
+    """
+    match get_os():
+        case OS.WIN:
+            image = f'{name}.exe'
+            try:
+                result = subprocess.run(['tasklist', '/FI', f'IMAGENAME eq {image}', '/FO', 'CSV', '/NH'],
+                                        capture_output=True, text=True, check=False)
+            except OSError:
+                return False
+            return image.lower() in result.stdout.lower()
+        case OS.MAC:
+            return _quiet_command_succeeds(['pgrep', '-x', name])
+        case OS.LINUX:
+            return _linux_process_running(name.lower(), tuple(marker.lower() for marker in command_line_markers))
+        case _:
+            return False
+
+
+def _linux_process_running(name: str, markers: tuple[str, ...]) -> bool:
+    proc_path = Path('/proc')
+    if not proc_path.is_dir():
+        return _quiet_command_succeeds(['pgrep', '-i', '-x', name])
+    for process_path in proc_path.iterdir():
+        if not process_path.name.isdigit():
+            continue
+        try:
+            if (process_path / 'comm').read_text(encoding='utf-8', errors='ignore').strip().lower() == name:
+                return True
+            if markers:
+                command_line = (process_path / 'cmdline').read_bytes().replace(b'\x00', b' ').decode(
+                    'utf-8', errors='ignore').lower()
+                if any(marker in command_line for marker in markers):
+                    return True
+        except OSError:
+            continue
+    return False

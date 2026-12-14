@@ -14,8 +14,8 @@ __status__ = 'Production'
 import webbrowser
 
 
-def open_url(url: str):
+def open_url(url: str) -> bool:
     """
-    Opens a URL in the Default Web Browser
+    Open a URL in the default web browser and return whether a browser accepted it.
     """
-    webbrowser.open(url)
+    return bool(webbrowser.open(url))

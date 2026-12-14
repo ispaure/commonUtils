@@ -3,9 +3,10 @@
 ```python
 from commonUtils.integrations.web import open_url
 
-open_url('https://example.com')
+opened = open_url('https://example.com')
 ```
 
-The operating system opens the default browser. Callers own URL configuration
+The operating system opens the default browser. `open_url` returns `True` when a
+browser accepted the link and `False` otherwise. Callers own URL configuration
 and validation; opening a browser does not prove the remote page loaded.
 [Library overview](../../../overview.md).
