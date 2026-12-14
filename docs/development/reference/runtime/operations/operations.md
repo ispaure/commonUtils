@@ -5,7 +5,7 @@ Cooperative cancellation and per-item batch results without a UI dependency.
 Import from `commonUtils.runtime.operations`. Implementation and public exports live in
 [`__init__.py`](../../../../../runtime/operations/__init__.py).
 
-Public entry points: `OperationCancelled`, `check_cancelled`, `BatchResult`, `run_batch`
+Public entry points: `OperationCancelled`, `check_cancelled`, `BatchResult`, `run_batch`, `MutationResult`, `MutationIncomplete`, `drain_worker`
 
 [Library overview](../../../overview.md).
 
@@ -15,6 +15,7 @@ Public entry points: `OperationCancelled`, `check_cancelled`, `BatchResult`, `ru
 | --- | --- |
 | `OperationCancelled` | Work stopped before publication; temporary work may be discarded. |
 | `run_batch` | Finish each item before honouring cancellation, and retain per-item errors. |
+| `drain_worker` | `await drain_worker(task)` waits for an asyncio task to finish even while the awaiting coroutine is cancelled again, then retrieves (without raising) the task's exception. The caller re-raises its own cancellation. |
 
 ## Finish the current item before cancelling a batch
 

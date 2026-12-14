@@ -77,3 +77,23 @@ class MutationIncomplete(OSError):
     def __init__(self, message, result):
         super().__init__(message)
         self.result = result
+
+
+async def drain_worker(worker):
+    """Wait for an asyncio task to finish, through repeated caller cancellation, and retrieve its error.
+
+    Use it when retiring a worker: the caller's own cancellation must not abandon a task that is
+    still releasing resources. The caller owns cancellation signals, the worker's outcome and
+    re-raising its original cancellation. A worker exception is retrieved (so asyncio does not log
+    it as unretrieved) but not raised.
+    """
+    import asyncio
+    while not worker.done():
+        try:
+            await asyncio.shield(worker)
+        except asyncio.CancelledError:
+            continue
+        except Exception:
+            break
+    if not worker.cancelled():
+        worker.exception()
