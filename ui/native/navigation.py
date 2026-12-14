@@ -900,11 +900,14 @@ class AndroidNavigation:
         visible, own = Rect(), Rect()
         self.impl.native.getWindowVisibleDisplayFrame(visible)
         self.impl.native.getGlobalVisibleRect(own)
-        overlap = max(0, own.bottom - visible.bottom)
-        if self.impl.native.getPaddingBottom() != overlap:
-            self.impl.native.setPadding(0, 0, 0, overlap)
         insets = jclass('androidx.core.view.ViewCompat').getRootWindowInsets(self.impl.native)
         keyboard = bool(insets and insets.isVisible(jclass('androidx.core.view.WindowInsetsCompat$Type').ime()))
+        # The visible frame also excludes the system navigation bar. A host may
+        # deliberately draw beneath that bar (an edge-to-edge document), so only
+        # the keyboard's overlap is reserved here.
+        overlap = max(0, own.bottom - visible.bottom) if keyboard or insets is None else 0
+        if self.impl.native.getPaddingBottom() != overlap:
+            self.impl.native.setPadding(0, 0, 0, overlap)
         if self.host.chrome.context is not None:
             # Immersive readers own their restoration snapshot independently.
             self.restore_keyboard_chrome()

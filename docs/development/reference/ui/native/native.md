@@ -262,6 +262,10 @@ iOS 18 and later; older systems use native view visibility. Floating keyboards
 hide the tabs without claiming a full-width keyboard inset. Immersive reader
 chrome keeps independent restoration ownership; leaving a reader while typing
 reapplies temporary keyboard suppression.
+On Android, `update_keyboard_inset()` pads the navigation root by the software
+keyboard's overlap only. The window's visible frame also excludes the system
+navigation bar. A host that draws a document beneath that bar keeps the space
+while no keyboard is shown.
 `set_keyboard_tabs_hidden(modern, hidden)` owns both Apple destination surfaces.
 When the adapter uses the iPad sidebar, hiding snapshots its mode and visibility,
 collapses the sidebar and uses tab-only mode to remove the sidebar toggle before

@@ -61,6 +61,18 @@ class KeyboardLayoutTests(unittest.TestCase):
         with patch.dict(sys.modules, modules):
             adapter.update_keyboard_inset()
 
+    def test_reserves_only_the_keyboard_not_the_navigation_bar(self):
+        adapter, state, modules = self.adapter(height=600)
+        own = Rect()
+        own.bottom = 700  # The host draws beneath a 100 px navigation bar.
+        adapter.impl.native.getGlobalVisibleRect = lambda rect: setattr(rect, 'bottom', own.bottom)
+        state.keyboard = False
+        self.update(adapter, modules)
+        self.assertEqual(state.padding, 0)
+        state.keyboard, state.height = True, 400
+        self.update(adapter, modules)
+        self.assertEqual(state.padding, 300)
+
     def test_hides_once_and_stays_latched_through_resize_until_dismissal(self):
         adapter, state, modules = self.adapter()
         self.update(adapter, modules)
