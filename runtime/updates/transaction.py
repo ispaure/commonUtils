@@ -59,6 +59,7 @@ def contained(root, name):
 
 
 def digest(path):
+    # Stays stdlib-only (this file runs detached); library code uses runtime.streams.file_sha256.
     with path.open('rb') as stream:
         return hashlib.file_digest(stream, 'sha256').hexdigest()
 

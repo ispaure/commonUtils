@@ -23,6 +23,9 @@ Large-file consumers should use
 reading a complete file just to hash it. It reads bounded chunks and checks
 cancellation. `copy_stream` handles short writes; `read_up_to` makes input bounds
 explicit. The consumer chooses limits, destinations, approval and error display.
+The one exception is `runtime.updates.transaction.digest`: the update runner is
+copied outside the installation and must stay standard-library-only, so it keeps
+its own `hashlib.file_digest` call.
 
 ```python
 from hashlib import sha256
