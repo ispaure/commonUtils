@@ -2,7 +2,7 @@
 
 Atomic byte/JSON publication, text decoding and session recovery. Atomic staging belongs beside the destination; transient workspaces belong to storage utilities.
 
-`atomic_write_bytes` and `atomic_write_json` are exported here. `text` owns encoding/newline handling; `session.SessionStore` owns recovery metadata.
+`atomic_write_bytes`, `atomic_write_json` and `retry_sharing_violations` are exported here. `text` owns encoding/newline handling; `session.SessionStore` owns recovery metadata.
 
 ## Files
 
@@ -33,6 +33,13 @@ Every permitted replacement retry repeats validation after the wait, so a
 concurrent writer cannot be overwritten using a pre-wait conflict check. Text
 publication opts into a two-second Windows sharing wait; a persistent lock still
 fails, while changed original bytes still raise a conflict and remain untouched.
+
+`persistence.retry_sharing_violations(operation, timeout=..., before_retry=None)`
+is the same retry loop for callers that publish with their own `os.replace` or
+rename (for example a verified archive rewrite). It returns the operation's result,
+retries only Windows errors 5, 32 and 33 until `timeout` seconds pass, and calls
+`before_retry` after each wait so the caller can revalidate the destination or
+raise on cancellation. Other platforms and errors raise immediately.
 
 `persistence.locking.file_lock(path, timeout=0)` yields a boolean indicating
 exclusive advisory ownership. The parent must already exist. Contention yields

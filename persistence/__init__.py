@@ -12,6 +12,6 @@ __status__ = 'Production'
 
 # ----------------------------------------------------------------------------------------------------------------------
 
-from .atomic import (promote_path, atomic_write_bytes, atomic_write_json)
+from .atomic import (promote_path, atomic_write_bytes, atomic_write_json, retry_sharing_violations)
 
-__all__ = ['promote_path', 'atomic_write_bytes', 'atomic_write_json']
+__all__ = ['promote_path', 'atomic_write_bytes', 'atomic_write_json', 'retry_sharing_violations']

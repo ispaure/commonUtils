@@ -21,8 +21,58 @@ from tempfile import TemporaryDirectory
 import unittest
 from commonUtils.persistence import atomic_write_bytes
 from commonUtils.persistence import promote_path
+from commonUtils.persistence import retry_sharing_violations
 from unittest.mock import patch
 from commonUtils.persistence import publication
+
+
+class SharingRetryTests(unittest.TestCase):
+    @staticmethod
+    def locked(code):
+        error = PermissionError(13, 'Access is denied')
+        error.winerror = code
+        return error
+
+    def test_retries_only_brief_windows_sharing_errors_and_checks_before_each_retry(self):
+        attempts, checks = [], []
+
+        def operation():
+            attempts.append(1)
+            if len(attempts) < 3:
+                raise self.locked(5)
+            return 'published'
+        self.assertEqual(retry_sharing_violations(operation, timeout=2, before_retry=lambda: checks.append(1),
+                                                  windows=True), 'published')
+        self.assertEqual((len(attempts), len(checks)), (3, 2))
+
+        def always(code):
+            def operation():
+                raise self.locked(code)
+            return operation
+        with self.assertRaises(PermissionError):
+            retry_sharing_violations(always(5), timeout=2, windows=False)
+        with self.assertRaises(PermissionError):
+            retry_sharing_violations(always(2), timeout=2, windows=True)
+        with self.assertRaises(PermissionError):
+            retry_sharing_violations(always(32), timeout=.1, windows=True)
+        with self.assertRaises(ValueError):
+            retry_sharing_violations(always(32), timeout=-1, windows=True)
+
+    def test_before_retry_can_stop_the_operation(self):
+        class Cancelled(Exception):
+            pass
+
+        def cancelled():
+            raise Cancelled
+        with TemporaryDirectory() as folder:
+            target = Path(folder) / 'book'
+            target.write_bytes(b'old')
+
+            def publish():
+                raise self.locked(32)
+            with self.assertRaises(Cancelled):
+                retry_sharing_violations(publish, timeout=2, before_retry=cancelled, windows=True)
+            self.assertEqual(target.read_bytes(), b'old')
 
 
 class PersistenceTests(unittest.TestCase):

@@ -58,6 +58,34 @@ def promote_path(staged, destination):
     return backup
 
 
+WINDOWS_SHARING_ERRORS = (5, 32, 33)
+
+
+def retry_sharing_violations(operation, *, timeout, before_retry=None, windows=None):
+    """Run ``operation``, retrying Windows access/sharing violations until ``timeout`` seconds pass.
+
+    Antivirus, indexing or sync tools can briefly hold a file that was just written. Only
+    ``winerror`` 5, 32 and 33 are retried, and only on Windows (``windows`` overrides detection for
+    tests). ``before_retry`` runs after each wait and before the next attempt, so callers can
+    revalidate a destination or honour cancellation. Returns the operation's result; the last error
+    propagates once the deadline passes.
+    """
+    if timeout < 0:
+        raise ValueError('Replacement timeout cannot be negative.')
+    windows = os.name == 'nt' if windows is None else windows
+    deadline = time.monotonic() + timeout
+    while True:
+        try:
+            return operation()
+        except OSError as error:
+            if (not windows or getattr(error, 'winerror', None) not in WINDOWS_SHARING_ERRORS
+                    or time.monotonic() >= deadline):
+                raise
+            time.sleep(.02)
+            if before_retry is not None:
+                before_retry()
+
+
 def atomic_write_bytes(path, content, *, validate=None, overwrite=True,
                        file_mode=None, replace_timeout=0):
     """Validate before staging and publication, preserve mode, clean failed staging.
@@ -95,20 +123,11 @@ def atomic_write_bytes(path, content, *, validate=None, overwrite=True,
             raise OSError('Staged content verification failed.')
     def publish():
         if overwrite:
-            deadline = time.monotonic() + replace_timeout
-            while True:
-                try:
-                    os.replace(staged, path)
-                    break
-                except OSError as error:
-                    if (os.name != 'nt' or getattr(error, 'winerror', None) not in (5, 32, 33)
-                            or time.monotonic() >= deadline):
-                        raise
-                    time.sleep(.02)
-                    # A reader can release the sharing lock after another
-                    # writer changed the destination. Never retry publication
-                    # against the validation performed before that wait.
-                    validate()
+            # A reader can release the sharing lock after another writer
+            # changed the destination. Never retry publication against the
+            # validation performed before that wait.
+            retry_sharing_violations(lambda: os.replace(staged, path), timeout=replace_timeout,
+                                     before_retry=validate)
         else:
             rename_exclusive(staged, path)
     def cleanup():
