@@ -1,4 +1,4 @@
-# Shared text and INI editors
+# Shared editors and tool dialogs
 
 These embedded editors edit a file chosen by their host application. The plain text
 editor handles UTF-8 text; the INI editor adds section fields and an optional typed
@@ -133,3 +133,13 @@ saving over them.
 Password and token controls start hidden. Use the eye button to show or hide the
 current value. Clearing the field hides it again. The application decides when
 credentials are submitted, retained or cleared.
+
+## Tool dialogs
+
+Some tools open a dialog with a short description, a few fields and an action button
+such as Convert or Export. A tool that may modify files asks for confirmation first.
+While it runs, its fields are disabled and progress appears in the dialog. Cancel (or
+closing the window) asks the tool to stop after the item it is working on; the dialog
+stays open until that item finishes, then the button reads Close. An error is shown
+in the dialog and the fields become editable again.
+

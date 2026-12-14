@@ -79,7 +79,7 @@ choose which components to expose.
 - [Markdown: reading, editing, properties and diagrams](../user/markdown/markdown.md)
 - [Code editing and diff/merge review](../user/code_editor/code_editor.md)
 - [Archive contents and previews](../user/archive_view/archive_view.md)
-- [Shared text and INI editors](../user/components/components.md)
+- [Shared editors and tool dialogs](../user/components/components.md)
 - [Native list/tile browsing](../user/native_browser/native_browser.md)
 - [Native component workflows](../user/native/native.md)
 

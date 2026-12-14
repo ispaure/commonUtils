@@ -15,6 +15,12 @@ modules have been removed; update imports and mock patch targets to this package
 - `process_progress`
 - `process_host`
 - `download`
+- `tool_dialog`: `ToolDialog`, a form dialog with an action button, optional
+  destructive confirmation and an embedded `OperationProgress`. Subclasses add form
+  rows (`_add_directory_field` adds a folder field with Browse…) and implement
+  `_execute`; `_run_background(work, completed)` disables the form while the work
+  runs, and Cancel or closing the window first requests cancellation of the current
+  item. `coerce_initial_path` turns an optional path into field text.
 - `archive`: optional progress adapter for the legacy ZIP extraction entry point
 
 [Operation progress](../operation_progress.md) and [runtime operations](../../runtime/operations/operations.md).
