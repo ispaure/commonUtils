@@ -57,6 +57,12 @@ so an unrelated provider does not prevent unlinking that ordinary link. Links
 inside a protected root remain denied; resolvable aliases retain target checks.
 The fallback does not resolve looping ancestors or grant access through a loop.
 
+`pinned.pin_local_directory(path)` keeps a local directory's identity while it is
+read: an open descriptor on POSIX, a handle that forbids renaming or replacing it
+on Windows. `read_pinned_file` reads a regular file inside it up to a byte limit,
+refusing links, replaced entries and protected roots; `directory_identity` and
+`is_filesystem_link` check `stat` results the same way.
+
 `snapshots.verified_file_snapshot(path, max_bytes=N)` can bound hashing of an
 untrusted or growing file. Oversized input raises `ValueError` instead of returning
 a prefix digest; the default remains unbounded. Stream chunk lookahead and
