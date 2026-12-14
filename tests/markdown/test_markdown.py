@@ -51,6 +51,15 @@ class MarkdownTests(QtTestCase):
         self.addCleanup(self.viewer.deleteLater)
         self.app.processEvents()
 
+    def test_row_menus_and_mode_picker_are_plain(self):
+        # Row commands show only hover and pressed states; menus drop the extra arrow.
+        for button in (self.viewer.editor_toolbar, self.viewer.properties_button):
+            self.assertTrue(button.autoRaise(), button.accessibleName())
+            self.assertIn('menu-indicator', button.styleSheet())
+        # The mode picker reads as text and its chevron, without a field frame.
+        self.assertFalse(self.viewer.edit_mode.hasFrame())
+        self.assertIn('border: 0', self.viewer.edit_mode.styleSheet())
+
     def test_editing_guidance_does_not_replace_status_messages(self):
         self.viewer.status.clear()
         self.viewer.set_edit_mode('formatted')

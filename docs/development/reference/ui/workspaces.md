@@ -129,7 +129,10 @@ custom history object/path for an isolated application or tests. The history
 stores paths only, and a read/write failure does not prevent reading a file.
 
 `commonUtils.ui.readers.reader_chrome` provides presentation shared by separate readers:
-`reader_button` builds consistently sized, keyboard-accessible controls;
+`reader_button` builds consistently sized, keyboard-accessible controls that
+show only hover and pressed states; `plain_menu_button` gives a row's menu
+button the same plain look without a drop-down arrow; `plain_picker` draws a
+row's mode picker as text and its chevron, without a field frame;
 `ReaderLabel` elides long titles/status visually while retaining full text and a
 tooltip; `ReaderFullscreen(owner, action)` synchronizes the checked action and
 icon with native window state and restores previous maximization. Call `toggle`

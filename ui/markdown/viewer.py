@@ -17,7 +17,8 @@ from ..outline import OutlineEntry, OutlineList
 
 from .. import pyside as qt
 from ..appearance.status_line import StatusLine
-from ..readers.reader_chrome import READER_MARGINS, READER_SPACING, ReaderLabel, ReaderFullscreen, reader_button, show_reader_popup
+from ..readers.reader_chrome import (READER_MARGINS, READER_SPACING, ReaderLabel, ReaderFullscreen, plain_menu_button,
+                                     plain_picker, reader_button, show_reader_popup)
 from .editing import MarkdownEditingMixin
 from .session import MarkdownDocumentState
 from .search import SearchHighlights
@@ -162,6 +163,7 @@ class MarkdownViewer(MarkdownReadingMixin, MarkdownEditingMixin, qt.QWidget):
         self.edit_mode.setToolTip(guidance)
         self.edit_mode.setAccessibleDescription(guidance)
         self.edit_mode.currentIndexChanged.connect(self._change_edit_mode)
+        plain_picker(self.edit_mode)
         self.edit_mode.hide()
         toolbar.addWidget(self.edit_mode)
         self.toc_button = qt.QPushButton('Contents')
@@ -247,6 +249,7 @@ class MarkdownViewer(MarkdownReadingMixin, MarkdownEditingMixin, qt.QWidget):
         self.properties_button.setAccessibleName('Markdown document options')
         self.properties_button.setToolTip('Document properties')
         self.properties_button.setPopupMode(qt.QToolButton.ToolButtonPopupMode.InstantPopup)
+        plain_menu_button(self.properties_button)
         self.properties_menu = qt.QMenu(self.properties_button)
         self.add_property_action = self.properties_menu.addAction('Add property', lambda: self.properties.edit_property())
         self.edit_yaml_action = self.properties_menu.addAction('Edit YAML…', self.properties.edit_yaml)

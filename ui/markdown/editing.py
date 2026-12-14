@@ -13,7 +13,7 @@ __status__ = 'Production'
 # ----------------------------------------------------------------------------------------------------------------------
 
 from ..appearance.icons import set_painted_icon
-from ..readers.reader_chrome import ReaderIcon, reader_button
+from ..readers.reader_chrome import ReaderIcon, plain_menu_button, reader_button
 from ..appearance.formatting_icons import FormattingIcon
 from pathlib import Path
 
@@ -75,6 +75,7 @@ class MarkdownEditingMixin:
         self.editor_toolbar.setMinimumSize(32, 32)
         self.editor_toolbar.setAccessibleName('Markdown formatting')
         self.editor_toolbar.setPopupMode(qt.QToolButton.ToolButtonPopupMode.InstantPopup)
+        plain_menu_button(self.editor_toolbar)
         self.format_menu = qt.QMenu(self.editor_toolbar)
         self.editor_toolbar.setMenu(self.format_menu)
         for action in (self.undo_action, self.redo_action, self.bold_action, self.italic_action,

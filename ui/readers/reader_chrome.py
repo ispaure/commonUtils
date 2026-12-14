@@ -138,6 +138,25 @@ def reader_icon(name):
     return painted_icon(ReaderIcon, name)
 
 
+def plain_menu_button(button):
+    """Draw a row's menu button as a plain glyph: no frame and no drop-down arrow.
+
+    Row commands show only hover and pressed states, like ``reader_button``.
+    """
+    button.setAutoRaise(True)
+    button.setStyleSheet('QToolButton::menu-indicator { image: none; width: 0; }')
+    return button
+
+
+def plain_picker(combo):
+    """Draw a row's mode picker as plain text and its chevron, without a field frame."""
+    combo.setFrame(False)
+    combo.setSizeAdjustPolicy(qt.QComboBox.SizeAdjustPolicy.AdjustToContents)
+    combo.setStyleSheet('QComboBox { border: 0; border-radius: 4px; background: transparent; padding: 2px 6px; }'
+                        ' QComboBox:hover { background: palette(midlight); }')
+    return combo
+
+
 def reader_button(parent, name, *, action=None, icon=None, text=None):
     """Consistent 32-pixel controls; clicks leave reading-pane keyboard focus alone."""
     button = qt.QToolButton(parent)
