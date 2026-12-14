@@ -42,7 +42,8 @@ class MarkdownWindow(qt.QMainWindow):
             file_menu.addAction(action)
         file_menu.addSeparator()
         from ..document_host import close_document
-        file_menu.addAction('Close', lambda: close_document(self), qt.QKeySequence(qt.QKeySequence.StandardKey.Close))
+        from .editing import markdown_shortcuts
+        file_menu.addAction('Close', lambda: close_document(self)).setShortcuts(markdown_shortcuts('close'))
         self._edit_menu = edit_menu = self.menuBar().addMenu('Edit')
         for action in (self.viewer.undo_action, self.viewer.redo_action, self.viewer.cut_action,
                        self.viewer.copy_action, self.viewer.paste_action, self.viewer.select_all_action,

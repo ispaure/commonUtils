@@ -31,10 +31,9 @@ class MarkdownReadingMixin:
         self.appearance_button = reader_button(self, 'Reading appearance', icon='appearance')
         self.appearance_button.clicked.connect(self.show_reading_appearance)
         toolbar.addWidget(self.appearance_button)
-        key = qt.QKeySequence.StandardKey
-        self.text_larger_action = self._action('Larger text', lambda: self.set_reading_size(round(setting_size(self.browser.font())) + 1), key.ZoomIn)
-        self.text_smaller_action = self._action('Smaller text', lambda: self.set_reading_size(round(setting_size(self.browser.font())) - 1), key.ZoomOut)
-        self.text_reset_action = self._action('Reset text size', lambda: self.set_reading_size(self._default_reading_size()), extra=('Ctrl+0',))
+        self.text_larger_action = self._action('Larger text', lambda: self.set_reading_size(round(setting_size(self.browser.font())) + 1), 'zoom-in')
+        self.text_smaller_action = self._action('Smaller text', lambda: self.set_reading_size(round(setting_size(self.browser.font())) - 1), 'zoom-out')
+        self.text_reset_action = self._action('Reset text size', lambda: self.set_reading_size(self._default_reading_size()), 'zoom-reset')
 
     def _default_reading_size(self):
         from .presentation import _font_values

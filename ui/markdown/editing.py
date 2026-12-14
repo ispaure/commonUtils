@@ -17,9 +17,21 @@ from ..readers.reader_chrome import ReaderIcon, plain_menu_button, reader_button
 from ..appearance.formatting_icons import FormattingIcon
 from pathlib import Path
 
+from ...configuration.keymap import read_keymap
 from .. import pyside as qt
 from .io import _write_markdown
 from .extensions import mermaid_blocks
+
+
+def markdown_shortcuts(command):
+    sequences = []
+    for binding in read_keymap(__package__, 'qt').get(command, '').split('|'):
+        binding = binding.strip()
+        if binding.startswith('@'):
+            sequences.extend(qt.QKeySequence.keyBindings(getattr(qt.QKeySequence.StandardKey, binding[1:])))
+        elif binding:
+            sequences.append(qt.QKeySequence(binding))
+    return list(dict.fromkeys(sequences))
 
 
 class MarkdownEditingMixin:
@@ -35,37 +47,34 @@ class MarkdownEditingMixin:
             self.document_title.setText((path.name if path else 'Untitled') + (' *' if modified else ''))
         self.modified_changed.emit(modified)
 
-    def _action(self, title, callback, standard=None, extra=()):
+    def _action(self, title, callback, command):
         action = qt.QAction(title, self)
-        shortcuts = qt.QKeySequence.keyBindings(standard) if standard is not None else []
-        unique = {sequence.toString(): sequence for sequence in shortcuts + [qt.QKeySequence(value) for value in extra]}
-        action.setShortcuts(list(unique.values()))
+        action.setShortcuts(markdown_shortcuts(command))
         action.setShortcutContext(qt.Qt.ShortcutContext.WidgetWithChildrenShortcut)
         action.triggered.connect(lambda checked=False: callback())
         self.addAction(action)
         return action
 
     def _build_editor_actions(self, layout):
-        key = qt.QKeySequence.StandardKey
-        self.new_action = self._action('New', self.new_document, key.New, ('Ctrl+N',))
-        self.open_action = self._action('Open…', self.open_dialog, key.Open, ('Ctrl+O',))
-        self.save_action = self._action('Save', self.save_document, key.Save, ('Ctrl+S',))
-        self.save_as_action = self._action('Save As…', self.save_as_dialog, key.SaveAs, ('Ctrl+Shift+S',))
-        self.undo_action = self._action('Undo', lambda: self.active_editor().undo() if self.edit_button.isChecked() else None, key.Undo)
-        self.redo_action = self._action('Redo', lambda: self.active_editor().redo() if self.edit_button.isChecked() else None, key.Redo)
+        self.new_action = self._action('New', self.new_document, 'new')
+        self.open_action = self._action('Open…', self.open_dialog, 'open')
+        self.save_action = self._action('Save', self.save_document, 'save')
+        self.save_as_action = self._action('Save As…', self.save_as_dialog, 'save-as')
+        self.undo_action = self._action('Undo', lambda: self.active_editor().undo() if self.edit_button.isChecked() else None, 'undo')
+        self.redo_action = self._action('Redo', lambda: self.active_editor().redo() if self.edit_button.isChecked() else None, 'redo')
         self.undo_action.setEnabled(False)
         self.redo_action.setEnabled(False)
         self.editor.undoAvailable.connect(lambda available: self._update_edit_actions())
         self.editor.redoAvailable.connect(lambda available: self._update_edit_actions())
-        self.cut_action = self._action('Cut', lambda: self.active_editor().cut(), key.Cut)
-        self.copy_action = self._action('Copy', lambda: (self.active_editor() if self.edit_button.isChecked() else self.browser).copy(), key.Copy)
-        self.paste_action = self._action('Paste', lambda: self.active_editor().paste(), key.Paste)
-        self.select_all_action = self._action('Select All', lambda: (self.active_editor() if self.edit_button.isChecked() else self.browser).selectAll(), key.SelectAll)
-        self.find_action = self._action('Find / Replace in this page…' if self.allow_edit else 'Find in this page…', self.show_find, key.Find, ('Ctrl+F',))
-        self.bold_action = self._action('Bold', lambda: self.wrap_selection('**', 'text'), key.Bold, ('Ctrl+B',))
-        self.italic_action = self._action('Italic', lambda: self.wrap_selection('*', 'text'), key.Italic, ('Ctrl+I',))
-        self.code_action = self._action('Inline code', lambda: self.wrap_selection('`', 'code'))
-        self.link_action = self._action('Insert link', self.insert_link, extra=('Ctrl+K',))
+        self.cut_action = self._action('Cut', lambda: self.active_editor().cut(), 'cut')
+        self.copy_action = self._action('Copy', lambda: (self.active_editor() if self.edit_button.isChecked() else self.browser).copy(), 'copy')
+        self.paste_action = self._action('Paste', lambda: self.active_editor().paste(), 'paste')
+        self.select_all_action = self._action('Select All', lambda: (self.active_editor() if self.edit_button.isChecked() else self.browser).selectAll(), 'select-all')
+        self.find_action = self._action('Find / Replace in this page…' if self.allow_edit else 'Find in this page…', self.show_find, 'find')
+        self.bold_action = self._action('Bold', lambda: self.wrap_selection('**', 'text'), 'bold')
+        self.italic_action = self._action('Italic', lambda: self.wrap_selection('*', 'text'), 'italic')
+        self.code_action = self._action('Inline code', lambda: self.wrap_selection('`', 'code'), 'code')
+        self.link_action = self._action('Insert link', self.insert_link, 'link')
         self.editor_toolbar = qt.QToolButton(self)
         self.editor_toolbar.setText('Format')
         set_painted_icon(self.editor_toolbar, FormattingIcon, 'format')

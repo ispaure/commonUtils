@@ -23,6 +23,9 @@ commonUtils does not own Logistics' feature registry, Obsidian vault workflows,
 comic/book application features or full text-editor workspace. Its Markdown reader
 owns local document presentation, supported wiki links, callouts and properties.
 Its code editor owns editing mechanics, while hosts own files/tabs/sessions.
+The Markdown editor and viewer load their Qt command bindings from
+`ui/markdown/keymaps.ini`. The configuration reader exposes named, immutable
+sections to owners so their binding declarations can ship beside the widgets.
 
 ## From a path to a browser action
 

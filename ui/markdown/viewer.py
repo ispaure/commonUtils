@@ -281,7 +281,7 @@ class MarkdownViewer(MarkdownReadingMixin, MarkdownEditingMixin, qt.QWidget):
         toolbar.addWidget(self.speech.anchor)
         self.browser.textChanged.connect(self.speech.stop)
         self.edit_button.toggled.connect(self.speech.stop)
-        self.fullscreen_action = self._action('Full screen', lambda: self.fullscreen.toggle(), extra=('F11',))
+        self.fullscreen_action = self._action('Full screen', lambda: self.fullscreen.toggle(), 'full-screen')
         self.fullscreen_action.setCheckable(True)
         self.fullscreen = ReaderFullscreen(self, self.fullscreen_action)
         toolbar.addWidget(reader_button(self, 'Full screen', action=self.fullscreen_action, icon='fullscreen'))
