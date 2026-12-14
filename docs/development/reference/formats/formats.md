@@ -20,6 +20,15 @@ See [public API contracts](../../public-apis.md) and
 | `DMGFile` | `dmgType.py` | Mount and extract directories from macOS DMG files |
 | `AppImageFile` | `appimageType.py` | AppImage file representation |
 
+## Format helpers without a File class
+
+`formats.unified_diff` parses unified-diff hunk headers (`@@ -3,4 +5,6 @@`).
+`parse_hunk_header(line)` returns a `HunkHeader(old_start, old_count, new_start,
+new_count)` or `None`; an omitted count means one line and text after the closing
+`@@` is ignored. `iter_hunk_headers(patch)` yields the headers found at line starts
+of a whole patch, and `HUNK_HEADER` is the multi-line pattern behind both. Callers
+own patch validation, context matching and application.
+
 ## Modules
 
 ### 📄 `txtType.py`
