@@ -18,6 +18,7 @@ from datetime import datetime
 import os
 import stat as stat_module
 from .paths import resource_path
+from ...filesystem.names import is_hidden_entry
 from .provider import ResourceCapabilities
 from ..operations import check_cancelled
 from ..streams import copy_stream
@@ -80,9 +81,7 @@ class LocalFiles:
         info = target.stat()
         directory = target.is_dir()
         revision = (info.st_dev, info.st_ino) if directory else (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns)
-        hidden = (Path(path).name.startswith('.')
-                  or bool(getattr(info, 'st_file_attributes', 0) & getattr(stat_module, 'FILE_ATTRIBUTE_HIDDEN', 0))
-                  or bool(getattr(info, 'st_flags', 0) & getattr(stat_module, 'UF_HIDDEN', 0)))
+        hidden = is_hidden_entry(Path(path).name, info)
         return dict(name=Path(path).name, path=path, directory=directory, size=info.st_size, hidden=hidden,
                     modified=datetime.fromtimestamp(info.st_mtime).astimezone().isoformat(sep=' ', timespec='seconds'), revision=revision)
 

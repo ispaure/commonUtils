@@ -78,6 +78,11 @@ title into such a name: forbidden and Unicode control/format characters become
 underscore and the result is cut to `max_bytes` UTF-8 bytes. Callers normalize
 Unicode first and own collision handling.
 
+`is_hidden_entry(name, info)` reports a hidden directory entry from its name and
+`os.stat_result`: a leading dot, the Windows hidden attribute or the macOS
+`UF_HIDDEN` flag. `traversal.scan_directory`, `LocalFiles` rows and consumer
+listings share it.
+
 ## Verified content snapshots
 
 `snapshots.file_revision(path, follow_symlinks=True)` returns

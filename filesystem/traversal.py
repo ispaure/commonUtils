@@ -21,7 +21,7 @@ from pathlib import Path
 import fnmatch
 import os
 import re
-import stat
+from .names import is_hidden_entry
 from ..runtime.operations import OperationCancelled
 from ..search.names import natural_name_parts
 
@@ -49,10 +49,7 @@ def scan_directory(directory, *, mask='*', files=True, folders=False, hidden=Fal
                 if cancelled():
                     raise OperationCancelled('Folder scan cancelled')
                 if not hidden:
-                    info = entry.stat(follow_symlinks=False)
-                    hidden_flags = (getattr(info, 'st_file_attributes', 0) & getattr(stat, 'FILE_ATTRIBUTE_HIDDEN', 0)
-                                    or getattr(info, 'st_flags', 0) & getattr(stat, 'UF_HIDDEN', 0))
-                    if entry.name.startswith('.') or hidden_flags:
+                    if entry.name.startswith('.') or is_hidden_entry(entry.name, entry.stat(follow_symlinks=False)):
                         continue
                 directory = entry.is_dir(follow_symlinks=False)
                 accepted = bool(pattern.search(entry.name)) if pattern else fnmatch.fnmatchcase(

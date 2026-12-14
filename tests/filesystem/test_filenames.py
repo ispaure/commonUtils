@@ -17,7 +17,10 @@ from commonUtils.testing.stages import TestStage
 TEST_STAGE = TestStage.REGRESSION
 import unittest
 
-from commonUtils.filesystem.names import filename_error, is_windows_reserved_name, sanitize_filename
+import stat
+from types import SimpleNamespace
+
+from commonUtils.filesystem.names import filename_error, is_hidden_entry, is_windows_reserved_name, sanitize_filename
 
 
 class FilenameTests(unittest.TestCase):
@@ -47,6 +50,16 @@ class FilenameTests(unittest.TestCase):
         for title in ('A/B', 'nul', 'x' * 400, '\x00', 'tail. '):
             with self.subTest(title=title):
                 self.assertEqual(filename_error(sanitize_filename(title)), '')
+
+
+    def test_hidden_entries_use_dot_names_and_native_flags(self):
+        plain = SimpleNamespace()
+        self.assertTrue(is_hidden_entry('.config', plain))
+        self.assertFalse(is_hidden_entry('notes.md', plain))
+        if hasattr(stat, 'UF_HIDDEN'):
+            self.assertTrue(is_hidden_entry('notes.md', SimpleNamespace(st_flags=stat.UF_HIDDEN)))
+        if hasattr(stat, 'FILE_ATTRIBUTE_HIDDEN'):
+            self.assertTrue(is_hidden_entry('notes.md', SimpleNamespace(st_file_attributes=stat.FILE_ATTRIBUTE_HIDDEN)))
 
 
 if __name__ == '__main__':

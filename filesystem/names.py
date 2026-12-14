@@ -13,6 +13,7 @@ __status__ = 'Production'
 # ----------------------------------------------------------------------------------------------------------------------
 
 import os
+import stat
 import unicodedata
 
 # Device names Windows reserves in any folder, with or without an extension (the set ntpath.isreserved uses).
@@ -61,3 +62,13 @@ def sanitize_filename(name, *, fallback='file', replacement='_', max_bytes=MAX_N
     if is_windows_reserved_name(text):
         text = '_' + text
     return text.encode('utf-8')[:max_bytes].decode('utf-8', errors='ignore').rstrip(' .') or fallback
+
+
+def is_hidden_entry(name, info):
+    """Return whether a directory entry is hidden: a leading dot, the Windows hidden attribute or macOS ``UF_HIDDEN``.
+
+    ``info`` is the entry's ``os.stat_result`` (normally from ``lstat``/``DirEntry.stat(follow_symlinks=False)``).
+    """
+    return (name.startswith('.')
+            or bool(getattr(info, 'st_file_attributes', 0) & getattr(stat, 'FILE_ATTRIBUTE_HIDDEN', 0))
+            or bool(getattr(info, 'st_flags', 0) & getattr(stat, 'UF_HIDDEN', 0)))
