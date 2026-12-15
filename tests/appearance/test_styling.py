@@ -338,10 +338,10 @@ class StylingTests(QtTestCase):
             self.addCleanup(widget.deleteLater)
         identity = 'Styling', 'code_font_size_int'
         self.assertEqual(len(personal.fields), len(STYLE_FIELDS))
-        self.assertEqual(personal.indicators[identity].text(), 'Override')
+        self.assertFalse(personal.resets[identity].isHidden(), 'A stored choice offers its reset')
         personal.resets[identity].click()
         self.assertEqual(personal.fields[identity].value(), 9)
-        self.assertEqual(personal.indicators[identity].text(), 'Inherited')
+        self.assertTrue(personal.resets[identity].isHidden(), 'A default has nothing to reset')
         self.assertTrue(personal.save())
         self.assertNotIn(identity, self.store.overrides())
         defaults.fields[identity].setValue(12)
