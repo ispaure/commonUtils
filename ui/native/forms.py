@@ -173,6 +173,7 @@ def group_rows(rows, *, surface, icon_inset=False, background='surface', separat
         row.style.margin_right = 12
         row.style.margin_top = 4 if index == 0 else 0
         row.style.margin_bottom = 4 if index == len(rows) - 1 else 0
+        borderless_fields(row)
         group.add(row)
     return group
 
@@ -188,6 +189,19 @@ def borderless_field(widget):
         impl.native.borderStyle = 0  # UITextBorderStyleNone
     widget._form_borderless = True
     return widget
+
+
+def borderless_fields(root):
+    """Apply ``borderless_field`` to every text, number and choice field in ``root``.
+
+    ``group_rows`` calls it for each row, so a field anywhere in a grouped form
+    row has no outline of its own. Multi-line text keeps its frame.
+    """
+    if isinstance(root, (toga.TextInput, toga.NumberInput, toga.Selection)):
+        borderless_field(root)
+    for child in getattr(root, 'children', None) or ():
+        borderless_fields(child)
+    return root
 
 
 def show_reset(button, stored):

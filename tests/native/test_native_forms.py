@@ -23,7 +23,7 @@ HAS_TOGA = find_spec('toga') is not None
 if HAS_TOGA:
     import toga
     from commonUtils.ui.native.forms import (wrap_text, fit_text, FittedLabel, collapsible,
-                                              borderless_field, show_reset)
+                                              borderless_field, show_reset, group_rows)
 
 
 @unittest.skipUnless(HAS_TOGA, 'Native form tests require Toga')
@@ -81,3 +81,12 @@ class FormFieldTests(unittest.TestCase):
     def test_borderless_field_marks_the_field(self):
         field = borderless_field(toga.NumberInput())
         self.assertTrue(field._form_borderless)
+
+    def test_every_field_in_a_grouped_row_loses_its_outline(self):
+        text, secret, choice = toga.TextInput(), toga.PasswordInput(), toga.Selection(items=['A'])
+        notes = toga.MultilineTextInput()
+        nested = toga.Box(children=[toga.Label('Name'), toga.Box(children=[text, secret])])
+        group_rows([nested, choice, notes], surface=lambda widget, **kwargs: widget)
+        for field in (text, secret, choice):
+            self.assertTrue(getattr(field, '_form_borderless', False), field)
+        self.assertFalse(getattr(notes, '_form_borderless', False), 'multi-line text keeps its frame')

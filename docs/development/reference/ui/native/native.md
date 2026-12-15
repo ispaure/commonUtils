@@ -877,7 +877,9 @@ Collapsed controls stay alive and retain their values.
 
 `borderless_field(widget)` removes the iOS rounded outline from a text, number
 or choice field that sits in a grouped form row; the group's surface already
-frames it. `show_reset(button, stored)` shows a reset-to-default control only
+frames it; `group_rows` applies it through `borderless_fields(row)` to every
+text, number and choice field in each row, nested ones included, so a grouped
+settings form has no outlined field. `show_reset(button, stored)` shows a reset-to-default control only
 while its value is stored (see
 [sparse preference files](../../configuration/configuration.md#sparse-preference-files)).
 The hidden control keeps its space, so the row does not shift.
