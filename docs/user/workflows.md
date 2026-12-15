@@ -8,7 +8,7 @@ explains shared behavior; the host's guide supplies its buttons and account setu
 
 The live file list shows the current folder. Indexed search and folder sizes use
 saved metadata and may lag behind it. If a visible file is absent from search,
-check whether indexing has unfinished folders. Where offered, **Index details…**
+check whether indexing has unfinished folders. Where offered, **Index details**
 explains errors and **Refresh index** checks the current subtree. Name search
 does not search document contents.
 

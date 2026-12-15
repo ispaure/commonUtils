@@ -132,7 +132,7 @@ class ToolDialog(pyside.QDialog):
 
     def _add_directory_field(self, label: str, default: str = '') -> pyside.QLineEdit:
         line_edit = pyside.QLineEdit(default)
-        browse = pyside.QPushButton('Browse...')
+        browse = pyside.QPushButton('Browse…')
 
         row_widget = pyside.QWidget()
         row_layout = pyside.QHBoxLayout(row_widget)

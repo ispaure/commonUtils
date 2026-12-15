@@ -1,7 +1,7 @@
 # Inspecting and editing SQLite databases
 
 In a Qt file browser, right-click a local `.db`, `.db3`, `.sqlite` or `.sqlite3`
-file and choose **Inspect SQLite…**. The inspector opens read-only. The host
+file and choose **Inspect SQLite**. The inspector opens read-only. The host
 decides which resources it can open and whether it can offer editing.
 
 1. Choose a table or view. Open **Schema** to see its columns, declared types,

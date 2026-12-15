@@ -58,7 +58,7 @@ class SQLiteController(qt.QObject):
         from ...filesystem import BrowserAction
         from ...filesystem.files import File
         if isinstance(item, File) and len(context.selection) == 1 and self.available(item.path):
-            return (BrowserAction('commonutils.sqlite.inspect', 'Inspect SQLite…',
+            return (BrowserAction('commonutils.sqlite.inspect', 'Inspect SQLite',
                     lambda captured: self.open(captured.selection[0].path), source='SQLite'),)
         return ()
 

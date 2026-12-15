@@ -497,7 +497,7 @@ class ResourceBrowser(qt.QWidget):
         with menu_group(menu):
             menu.addAction('Open', lambda: self._activate(index))
             if not row['directory'] and self.sqlite_browser.available(path):
-                menu.addAction('Inspect SQLite…', lambda: self.sqlite_browser.open(path))
+                menu.addAction('Inspect SQLite', lambda: self.sqlite_browser.open(path))
         with menu_group(menu):
             for label, available, callback in self.actions:
                 if available(row):

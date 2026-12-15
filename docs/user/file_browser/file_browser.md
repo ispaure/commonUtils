@@ -23,7 +23,7 @@ installed decoder supports their format, including supported texture formats on
 desktop. Network mounts and virtual/cloud locations do not receive automatic
 image previews. Unsupported, unreadable or oversized images keep their file icon.
 
-For a local database file, choose **Inspect SQLite…** from its context menu to
+For a local database file, choose **Inspect SQLite** from its context menu to
 inspect schema and browse bounded pages. The [SQLite guide](../sqlite_browser/sqlite_browser.md)
 explains filters, typed values and explicit saves where the host allows editing.
 Opening the inspector does not change the file's normal double-click action.
@@ -53,7 +53,7 @@ and locates the result. Escape or the search close control returns to normal bro
 
 An incomplete index means incomplete results. The ordinary file list can show a
 new file before search knows about it. Use **Refresh index** to check the current
-subtree, and **Index details…** to inspect errors or unfinished work. Search itself
+subtree, and **Index details** to inspect errors or unfinished work. Search itself
 does not start a separate scan.
 
 ## Understand folder sizes
@@ -85,7 +85,7 @@ Pause/Resume control in the current browser.
 After initial work, filesystem notifications and explicit refresh drive updates;
 there is no periodic full-tree validation. Changes in an unwatched folder can stay
 cached. **Refresh index** validates the current subtree; it is different from simply
-redrawing a view. The control is available when indexing is idle. **Index details…**
+redrawing a view. The control is available when indexing is idle. **Index details**
 shows up to 500 diagnostic rows, while counts cover the whole current subtree.
 
 Network locations deliberately disable indexing, size maps, indexed search and

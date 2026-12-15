@@ -167,7 +167,7 @@ class WorkspaceIndexStatus(qt.QObject):
         self.refresh_button = qt.QPushButton('Refresh index')
         self.refresh_button.setToolTip('Check all files and saved sizes below the current folder')
         self.refresh_button.clicked.connect(self._refresh_index)
-        self.details_button = qt.QPushButton('Index details…')
+        self.details_button = qt.QPushButton('Index details')
         self.details_button.setToolTip('Show saved scan errors and unfinished folders for the active tab')
         self.details_button.clicked.connect(self._index_details)
         self.activity = self.row.add_activity(IndexActivityBar())
