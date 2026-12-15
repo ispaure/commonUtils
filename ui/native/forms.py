@@ -177,6 +177,32 @@ def group_rows(rows, *, surface, icon_inset=False, background='surface', separat
     return group
 
 
+def borderless_field(widget):
+    """Drop the iOS rounded outline from a text, number or choice field in a form row.
+
+    The row's grouped surface already frames the field. Android draws no
+    outline for these fields, and other backends are left unchanged.
+    """
+    impl = widget._impl
+    if type(impl).__module__.startswith('toga_iOS.') and hasattr(impl.native, 'borderStyle'):
+        impl.native.borderStyle = 0  # UITextBorderStyleNone
+    widget._form_borderless = True
+    return widget
+
+
+def show_reset(button, stored):
+    """Show a reset-to-default control only while its value is stored.
+
+    A value the person chose stays resettable even when it equals the default;
+    a value that follows the default has nothing to reset. The hidden control
+    keeps its space so the row does not shift.
+    """
+    stored = bool(stored)
+    button.style.visibility = 'visible' if stored else 'hidden'
+    button.enabled = stored
+    return button
+
+
 class FittedLabel(toga.Label):
     """Refit asynchronous status messages as soon as their text changes."""
     @toga.Label.text.setter

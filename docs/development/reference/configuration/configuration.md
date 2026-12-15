@@ -213,6 +213,42 @@ Mobile hosts must register an explicit personal settings path before calling
 `layered.shared_settings()`. Automatic desktop paths are rejected on iOS/Android;
 registration and reads do not create a settings file or grant sandbox access.
 
+## Sparse preference files
+
+`configuration.preferences` keeps an app's own preference file sparse: a stored
+value is a choice the person made, and anything not stored follows its default.
+Describe each preference once with a typed default:
+
+```python
+from commonUtils.configuration.preferences import INIPreferenceFile, Preference
+
+store = INIPreferenceFile(path, (Preference('font_size', 16, minimum=12, maximum=32),
+                                 Preference('justify', False)), section='Mobile')
+store.value('font_size')   # 16 until someone chooses a size
+store.set(font_size=16)    # stored: a chosen 16 is still a choice
+store.is_set('font_size')  # True, so show the reset-to-default control
+store.reset('font_size')   # removes the stored value; the default applies again
+```
+
+| Class | Keeps |
+| --- | --- |
+| `INIPreferenceFile(path, schema, section=...)` | One INI section; other sections, comments, BOM and line endings stay as written |
+| `JSONPreferenceFile(path, schema)` | One JSON object; keys outside the schema (such as a profile name) stay, and `other(key)` reads them |
+
+`Preference(key, default, choices=(), minimum=None, maximum=None)` decodes a
+stored value into the default's type (`bool`, `int`, `float` or `str`) and
+validates it; an invalid stored value reads as the default without rewriting
+the file. `write(changes, remove=(), validate=None)` stores and removes in one
+atomic save. Saves refuse a symbolic link, a file over `max_bytes` (64 KiB by
+default) and a file changed on disk since it was read. The schema accepts
+`Preference` entries or a plain `{key: default}` mapping.
+
+Settings screens use `is_set` for their reset-to-default control: show it while
+a value is stored, including a chosen value equal to the default, and hide it
+when the setting follows its default. The Toga helper `ui.native.forms.show_reset`
+applies that rule to a control. The caller owns migrations, change
+notifications and writers in other processes.
+
 ## Migration completion
 
 `configuration.migrations.MigrationLedger(path)` keeps host-supplied versioned

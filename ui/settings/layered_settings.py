@@ -223,6 +223,9 @@ class LayeredSettingsEditor(qt.QWidget):
         reset.setToolTip('Use software default' if self.scope == 'personal' else 'Revert this unsaved field')
         reset.setAccessibleName(f'Reset {label} to default')
         reset.clicked.connect(lambda checked=False, i=identity: self._reset(i))
+        policy = reset.sizePolicy()
+        policy.setRetainSizeWhenHidden(True)
+        reset.setSizePolicy(policy)
         content.addWidget(reset)
         self.fields[identity], self.resets[identity], self.indicators[identity] = control, reset, indicator
         form.addRow(label, row)
@@ -297,7 +300,11 @@ class LayeredSettingsEditor(qt.QWidget):
         if identity in self.pending:
             override = self.pending[identity] is not None
         self.indicators[identity].setText(('Override' if override else 'Inherited') if self.scope == 'personal' else '')
-        self.resets[identity].setEnabled(override if self.scope == 'personal' else identity in self.pending)
+        # A stored choice stays resettable even when it equals the default;
+        # a field that follows the default has nothing to reset.
+        resettable = override if self.scope == 'personal' else identity in self.pending
+        self.resets[identity].setEnabled(resettable)
+        self.resets[identity].setVisible(resettable)
 
     def _edit(self, identity, value):
         if self.building:
