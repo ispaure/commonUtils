@@ -246,8 +246,13 @@ default) and a file changed on disk since it was read. The schema accepts
 Settings screens use `is_set` for their reset-to-default control: show it while
 a value is stored, including a chosen value equal to the default, and hide it
 when the setting follows its default. The Toga helper `ui.native.forms.show_reset`
-applies that rule to a control. The caller owns migrations, change
-notifications and writers in other processes.
+applies that rule to a control. `default(key)` gives the value that applies
+while nothing is stored. `observe(callback)` calls `callback(keys)` after each
+save that stores or removes keys, including a stored value equal to the one
+before, and returns a function that stops it; bound methods are held weakly, so
+a settings row can register its own `refresh`. `PreferenceObservers` is the
+same list for a host that layers its own store on top. The caller owns
+migrations and writers in other processes.
 
 ## Migration completion
 
