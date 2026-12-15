@@ -16,6 +16,8 @@ from rubicon.objc import objc_method, ObjCInstance, ObjCBlock
 from toga_iOS.widgets.detailedlist import DetailedList, TogaTableViewController
 from toga_iOS.libs import UITableViewCell, UITableViewCellStyleSubtitle, UIView
 
+from .objc_properties import is_hidden, set_hidden
+
 _row_action_type = None
 _file_cell_type = None
 _ACCESSORY_CAPTION_TAG = 9183
@@ -123,7 +125,7 @@ def _bind_accessory_caption(interface, button, row):
     caption, role = getattr(row, 'accessory_caption', ('', 'muted'))
     label = button.viewWithTag(_ACCESSORY_CAPTION_TAG)
     label.text = caption
-    label.hidden = not caption
+    set_hidden(label, not caption)
     if caption:
         label.textColor = interface.appearance.apple_color(role)
     name = interface._primary_action + ' ' + row.title
@@ -156,7 +158,7 @@ def _bind_actions(interface, cell, row):
                 if label is None:
                     return
                 middle = float(self.bounds.size.height) / 2
-                offset = 8 if not label.hidden else 0
+                offset = 8 if not is_hidden(label) else 0
                 if offset:
                     height = 16
                     label.frame = CGRect((0, middle - offset - height / 2), (self.bounds.size.width, height))
@@ -242,7 +244,7 @@ def _clear_actions(cell):
         button.accessibilityLabel = ''
         caption = button.viewWithTag(_ACCESSORY_CAPTION_TAG)
         caption.text = ''
-        caption.hidden = True
+        set_hidden(caption)
 
 
 def _bind_separator(cell, *, last, color):

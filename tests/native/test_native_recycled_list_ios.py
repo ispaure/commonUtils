@@ -33,6 +33,19 @@ class Separator:
         return self._hidden
 
 
+class RubiconLabel:
+    """A UILabel as Rubicon sees it: `label.hidden = x` only sets a Python attribute."""
+
+    def __init__(self):
+        self.text, self._native_hidden = '', False
+
+    def setHidden_(self, value):
+        self._native_hidden = bool(value)
+
+    def isHidden(self):
+        return self._native_hidden
+
+
 class IOSFileListLifecycleTests(unittest.TestCase):
     def setUp(self):
         # Run the production delegate methods; only the Objective-C bridge and
@@ -116,6 +129,23 @@ class IOSFileListLifecycleTests(unittest.TestCase):
         self.bind()
         self.assertEqual(self.cell.textLabel.textColor, 'text')
         self.assertEqual(self.cell.textLabel.highlightedTextColor, 'text')
+
+    def test_accessory_caption_is_hidden_in_uikit_while_empty(self):
+        namespace = self.controller.tableView_cellForRowAtIndexPath_.__globals__
+        bind, clear = namespace['_bind_accessory_caption'], namespace['_clear_actions']
+        label = RubiconLabel()
+        button = SimpleNamespace(viewWithTag=lambda tag: label, setNeedsLayout=Mock(), accessibilityLabel='')
+        interface = SimpleNamespace(_primary_action='Actions',
+                                    appearance=SimpleNamespace(apple_color=lambda role: role))
+        bind(interface, button, SimpleNamespace(title='Book.epub', accessory_caption=('42%', 'accent')))
+        self.assertFalse(label.isHidden())
+        self.assertEqual((label.text, label.textColor), ('42%', 'accent'))
+        bind(interface, button, SimpleNamespace(title='Notes.md'))
+        self.assertTrue(label.isHidden(), 'an empty caption is hidden in UIKit, not only in Python')
+        bind(interface, button, SimpleNamespace(title='Book.epub', accessory_caption=('42%', 'accent')))
+        clear(SimpleNamespace(accessoryView=button))
+        self.assertEqual(label.text, '')
+        self.assertTrue(label.isHidden(), 'a recycled accessory hides its caption in UIKit')
 
     def test_tree_selection_rejects_retired_cell_before_dispatch(self):
         self.interface.tree_actions = object()
