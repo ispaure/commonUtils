@@ -882,6 +882,20 @@ while its value is stored (see
 [sparse preference files](../../configuration/configuration.md#sparse-preference-files)).
 The hidden control keeps its space, so the row does not shift.
 
+`preference_reset.PreferenceReset(control, store, *keys, value=None, is_set=None,
+reset=None, on_error=None)` is the reset-to-default control of one setting, for
+every kind of field (switch, choice, number, slider, text). `store` has
+`is_set`, `reset`, `default` and `observe`, like a `PreferenceFile`; the control
+refreshes after each save through `observe`. `attach(button)` takes the app's
+own icon button and applies `show_reset`. Pressing it shows the default on the
+control through the control's own `on_change` handler (`set_through_handler`),
+so the side effects of a tap run once, then removes the stored keys; if the
+handler refuses the value, the stored choice stays. `value(default)` converts a
+default the control shows differently (a label for a stored key, say);
+`control_value` covers the plain cases. Settings stored another way pass
+`is_set()` and `reset()` instead. `bind_preference(control, store, *keys, ...)`
+records the binding on the control for the app's settings row to lay out.
+
 ## Multi-pane navigation
 
 `ui.native.multi_pane` serves list/detail screens such as Settings that keep a

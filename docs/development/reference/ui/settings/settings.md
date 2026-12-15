@@ -26,6 +26,13 @@ label-beside-control rows. `fields` is `GROW` (fields fill the width),
 matches a plain `QFormLayout`, so adopting it moves nothing; change it here to
 adjust every desktop settings row at once.
 
+`forms.reset_button(label, *, stored, reset, on_error=None, parent=None)` is the
+↶ button of one setting that saves as soon as it changes. It shows while
+`stored()` is true (a chosen value, even one equal to the default) and is
+hidden with its space kept otherwise; clicking calls `reset()` and refreshes.
+Add it to a layout, then call its `refresh()`, and again after other saves.
+`LayeredSettingsEditor` fields follow the same rule for explicit-save forms.
+
 ## Layered field construction
 
 `LayeredSettingsEditor._build` retains section filtering, tab replacement and the

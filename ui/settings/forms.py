@@ -41,3 +41,44 @@ def settings_form(parent=None, *, fields=None, margins=None):
     if margins is not None:
         form.setContentsMargins(*margins)
     return form
+
+
+def reset_button(label, *, stored, reset, on_error=None, parent=None):
+    """The ↶ reset-to-default button of one instantly saved setting.
+
+    It shows while ``stored()`` is true, a value the person chose, even one
+    equal to the default, and is hidden with its space kept while the setting
+    follows its default, so the row never shifts. Clicking calls ``reset()``,
+    which removes the stored value and shows the default, then refreshes;
+    ``OSError``/``ValueError`` go to ``on_error`` when given. Call the
+    returned button's ``refresh()`` after adding it to a layout and after
+    other saves.
+    """
+    button = qt.QToolButton(parent)
+    button.setText('↶')
+    button.setToolTip('Use the default')
+    button.setAccessibleName(f'Reset {label} to default')
+    policy = button.sizePolicy()
+    policy.setRetainSizeWhenHidden(True)
+    button.setSizePolicy(policy)
+
+    def refresh():
+        chosen = bool(stored())
+        button.setEnabled(chosen)
+        # A parentless widget made visible opens as a window; place it first.
+        if button.parentWidget() is not None:
+            button.setVisible(chosen)
+
+    def clicked(checked=False):
+        try:
+            reset()
+        except (OSError, ValueError) as error:
+            if on_error is None:
+                raise
+            on_error(error)
+        refresh()
+
+    button.clicked.connect(clicked)
+    button.refresh = refresh
+    refresh()
+    return button
