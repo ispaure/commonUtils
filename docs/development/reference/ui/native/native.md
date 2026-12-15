@@ -779,6 +779,23 @@ must recheck route, document and privacy lifetime after awaiting it.
 Android hosts compile `ui/native/android`, including `DrawReady.java`. UIKit uses
 a temporary noninteractive view. No file-opening or application state is inspected.
 
+## UIKit property setters
+
+Rubicon treats `native.name = value` as a property only when the class
+publishes the property or a getter named `name`. On iOS, UIView's `hidden`,
+`opaque`, `multipleTouchEnabled` and `exclusiveTouch` have neither (their
+getters are `isHidden` and so on), so the assignment silently becomes a Python
+attribute and UIKit never sees it; reading `native.hidden` back returns that
+Python value or raises. Simulator read-backs showed this for UIView and
+UILabel, while `userInteractionEnabled`, `enabled`, `scrollEnabled`, CALayer
+`hidden` and scroll-edge-effect `hidden` were applied.
+
+`ui.native.objc_properties.set_native(native, name, value)` calls `setName:`
+instead. `set_hidden(native, hidden=True)` and `is_hidden(native)` (through
+`isHidden`) cover visibility, and `hide_scroll_edge_effects(scroll_view)` hides
+the iOS 26 top and bottom scroll-edge effects where UIKit has them. Host tests
+use fakes that, like Rubicon, ignore a plain `hidden` assignment.
+
 ## Keyboard dismissal
 
 `ui.native.keyboard.install(window)` installs an iOS observer gesture and returns

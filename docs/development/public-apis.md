@@ -302,6 +302,10 @@ Both start masked and hide again on clear. Hosts own credentials and workflows.
 `ui.native.draw_ready.wait_for_draw` supplies bounded native draw acknowledgement;
 see [draw lifecycle](reference/ui/native/native.md#native-draw-acknowledgement).
 
+`ui.native.objc_properties` sets UIKit properties through their Objective-C
+setters (`set_native`, `set_hidden`, `is_hidden`, `hide_scroll_edge_effects`);
+see [UIKit property setters](reference/ui/native/native.md#uikit-property-setters).
+
 `ui.native.keyboard` supplies window-scoped iOS and subtree-bound Android
 [keyboard dismissal](reference/ui/native/native.md#keyboard-dismissal).
 
