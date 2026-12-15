@@ -30,6 +30,12 @@ from ..appearance.font_families import supported_font_family
 from .font_preview import FontPreview
 
 
+def human_label(name):
+    """'line_spacing' → 'Line spacing': a stored name read as a sentence-case label."""
+    text = str(name).replace('_', ' ').strip()
+    return text[:1].upper() + text[1:]
+
+
 class LayeredSettingsEditor(qt.QWidget):
     saved = qt.Signal(object)
 
@@ -39,7 +45,7 @@ class LayeredSettingsEditor(qt.QWidget):
         self.store, self.scope = store, scope
         self.only_sections, self.labels = sections, labels or {}
         self.validator = validator
-        self.fields, self.resets, self.indicators = {}, {}, {}
+        self.fields, self.resets = {}, {}
         self.font_previews = {}
         self.pending = {}
         self.building = False
@@ -77,12 +83,14 @@ class LayeredSettingsEditor(qt.QWidget):
         if not self._read_snapshot():
             return False
         self.pending.clear()
+        # Personal settings read like any other settings page: the file behind
+        # them is an implementation detail. Software defaults name their file.
         self.path_label.setText(str(self.path))
-        self.path_label.setToolTip('Repository defaults shipped in releases' if self.scope == 'application'
-                                   else 'Personal overrides; inherited values are not written to this file')
+        self.path_label.setToolTip('Repository defaults shipped in releases' if self.scope == 'application' else '')
+        self.path_label.setVisible(self.scope == 'application')
         self._build()
         self.status.setText('Software defaults: edits change this installation’s repository INI.'
-                            if self.scope == 'application' else 'Inherited values follow software defaults. ↶ removes a personal override.')
+                            if self.scope == 'application' else '')
         self.save_button.setEnabled(False)
         return True
 
@@ -107,7 +115,7 @@ class LayeredSettingsEditor(qt.QWidget):
             widget = self.sections.widget(0)
             self.sections.removeTab(0)
             widget.deleteLater()
-        self.fields.clear(); self.resets.clear(); self.indicators.clear()
+        self.fields.clear(); self.resets.clear()
         self.font_previews.clear()
         font_families = None
         forms = {}
@@ -161,11 +169,10 @@ class LayeredSettingsEditor(qt.QWidget):
             control.toggled.connect(lambda v, i=identity: self._edit(i, 'true' if v else 'false'))
         elif control is None and choices:
             control = qt.QComboBox()
-            control.addItems(choices)
-            if value not in choices:
-                control.addItem(value)
-            control.setCurrentText(value)
-            control.currentTextChanged.connect(lambda v, i=identity: self._edit(i, v))
+            for choice in (*choices, *(() if value in choices else (value,))):
+                control.addItem(human_label(choice), choice)
+            control.setCurrentIndex(control.findData(value))
+            control.currentIndexChanged.connect(lambda index, c=control, i=identity: self._edit(i, c.itemData(index)))
         elif control is None and section == 'Styling' and key.endswith('font_family_str'):
             control = qt.QComboBox()
             control.setEditable(True)
@@ -201,9 +208,8 @@ class LayeredSettingsEditor(qt.QWidget):
     def _add_field_row(self, form, identity, value, label, control):
         """Mount the field with its color action, reset state and optional font preview."""
         section, key = identity
-        label = self.labels.get(identity, label.replace('_', ' '))
+        label = self.labels.get(identity, human_label(label))
         control.setAccessibleName(f'{section}: {label}')
-        control.setToolTip(key)
         row = qt.QWidget()
         content = qt.QHBoxLayout(row)
         content.setContentsMargins(0, 0, 0, 0)
@@ -215,19 +221,16 @@ class LayeredSettingsEditor(qt.QWidget):
             choose.setText('…'); choose.setToolTip('Choose color')
             choose.clicked.connect(lambda checked=False, c=control: self._color(c))
             content.addWidget(choose)
-        indicator = qt.QLabel()
-        indicator.setMinimumWidth(65)
-        content.addWidget(indicator)
         reset = qt.QToolButton()
         reset.setText('↶')
-        reset.setToolTip('Use software default' if self.scope == 'personal' else 'Revert this unsaved field')
+        reset.setToolTip('Use the default' if self.scope == 'personal' else 'Undo this change')
         reset.setAccessibleName(f'Reset {label} to default')
         reset.clicked.connect(lambda checked=False, i=identity: self._reset(i))
         policy = reset.sizePolicy()
         policy.setRetainSizeWhenHidden(True)
         reset.setSizePolicy(policy)
         content.addWidget(reset)
-        self.fields[identity], self.resets[identity], self.indicators[identity] = control, reset, indicator
+        self.fields[identity], self.resets[identity] = control, reset
         form.addRow(label, row)
         if section == 'Styling' and key.endswith('font_family_str'):
             role = key.removesuffix('_font_family_str')
@@ -299,7 +302,6 @@ class LayeredSettingsEditor(qt.QWidget):
         override = identity in self.overrides
         if identity in self.pending:
             override = self.pending[identity] is not None
-        self.indicators[identity].setText(('Override' if override else 'Inherited') if self.scope == 'personal' else '')
         # A stored choice stays resettable even when it equals the default;
         # a field that follows the default has nothing to reset.
         resettable = override if self.scope == 'personal' else identity in self.pending
@@ -332,6 +334,8 @@ class LayeredSettingsEditor(qt.QWidget):
             elif isinstance(control, qt.QComboBox):
                 if identity[0] == 'Styling' and identity[1].endswith('font_family_str'):
                     self._select_font(control, value)
+                elif control.findData(value) >= 0:
+                    control.setCurrentIndex(control.findData(value))
                 else:
                     control.setCurrentText(value)
             elif isinstance(control, qt.QPlainTextEdit):

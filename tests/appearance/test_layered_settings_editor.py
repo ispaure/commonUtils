@@ -68,7 +68,7 @@ class LayeredSettingsEditorTests(QtTestCase):
                     self.assertTrue(editor.save())
                     self.assertNotIn(('Other', 'name_str'), read_values(personal))
                     self.assertEqual(field.text(), 'Second')
-                    self.assertEqual(editor.indicators['Other', 'name_str'].text(), 'Inherited')
+                    self.assertTrue(editor.resets['Other', 'name_str'].isHidden())
                 field.setText('Must not overwrite external edit')
                 editor.path.write_text(editor.path.read_text() + '\n[External]\nname_str = external\n')
                 self.assertFalse(editor.save())
@@ -90,6 +90,22 @@ class LayeredSettingsEditorTests(QtTestCase):
             self.assertEqual(field.text(), '  trim outer whitespace  ')
             self.assertTrue(editor.pending)
             self.assertFalse(personal.exists())
+
+    def test_personal_settings_read_as_plain_labels_without_their_file(self):
+        app = qt.QApplication.instance() or qt.QApplication([])
+        with self.temporary_directory() as directory:
+            defaults, personal = (Path(directory) / name for name in ('defaults.ini', 'personal.ini'))
+            defaults.write_text('[Reader]\nline_spacing_int = 150\nremember_position_bool = true\n')
+            editor = LayeredSettingsEditor(LayeredSettings(defaults, personal))
+            form = editor.sections.currentWidget().widget().layout()
+            labels = [form.itemAt(row, qt.QFormLayout.ItemRole.LabelRole).widget().text()
+                      for row in range(form.rowCount())]
+            self.assertEqual(labels, ['Line spacing', 'Remember position'])
+            self.assertTrue(editor.path_label.isHidden(), 'No file path on a personal settings page')
+            self.assertEqual(editor.fields['Reader', 'line_spacing_int'].toolTip(), '', 'No stored key names')
+            self.assertNotIn('Inherited', editor.status.text())
+            software = LayeredSettingsEditor(LayeredSettings(defaults, personal), scope='application')
+            self.assertFalse(software.path_label.isHidden(), 'Software defaults still name their file')
 
     def test_reset_shows_only_for_a_stored_choice(self):
         app = qt.QApplication.instance() or qt.QApplication([])
@@ -123,7 +139,10 @@ class LayeredSettingsEditorTests(QtTestCase):
             self.assertNotIn(('Options', 'choice_choices_list-str'), editor.fields)
             editor.fields['Options', 'name_str'].setText('Options edit')
             editor.fields['Other', 'name_str'].setText('Other edit')
-            editor.fields['Options', 'choice_mode'].setCurrentText('two')
+            choice = editor.fields['Options', 'choice_mode']
+            self.assertEqual([choice.itemText(index) for index in range(choice.count())], ['One', 'Two'],
+                             'Choices read as words, not stored values')
+            choice.setCurrentIndex(choice.findData('two'))
             editor.fields['Options', 'note_str'].setPlainText('Multiple\nlines')
             editor.fields['Options', 'enabled_bool'].setChecked(True)
             editor.resets['Options', 'enabled_bool'].click()
