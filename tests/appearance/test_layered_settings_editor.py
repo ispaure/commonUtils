@@ -91,6 +91,24 @@ class LayeredSettingsEditorTests(QtTestCase):
             self.assertTrue(editor.pending)
             self.assertFalse(personal.exists())
 
+    def test_reset_shows_only_for_a_stored_choice(self):
+        app = qt.QApplication.instance() or qt.QApplication([])
+        with self.temporary_directory() as directory:
+            defaults, personal = (Path(directory) / name for name in ('defaults.ini', 'personal.ini'))
+            defaults.write_text('[Options]\nsize_int = 16\n')
+            editor = LayeredSettingsEditor(LayeredSettings(defaults, personal))
+            identity = 'Options', 'size_int'
+            self.assertTrue(editor.resets[identity].isHidden(), 'a field that follows its default has no reset')
+            editor.fields[identity].setText('12')
+            editor.fields[identity].setText('16')
+            self.assertTrue(editor.save(), editor.status.text())
+            self.assertEqual(read_values(personal)[identity], '16')
+            self.assertFalse(editor.resets[identity].isHidden(), 'a chosen default is still a stored choice')
+            editor.resets[identity].click()
+            self.assertTrue(editor.save(), editor.status.text())
+            self.assertTrue(editor.resets[identity].isHidden())
+            self.assertNotIn(identity, read_values(personal))
+
     def test_mixed_controls_and_resets_keep_their_section_and_field(self):
         app = qt.QApplication.instance() or qt.QApplication([])
         with self.temporary_directory() as directory:

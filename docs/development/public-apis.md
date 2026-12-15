@@ -86,6 +86,7 @@ checks the link object itself; its default remains unchanged. See the
 | INI documents | `INIFile.read/get/set/save`; string values, formatting preservation, parse/I/O errors propagate |
 | Typed INI fields | `configuration.ini_schema`; explicit opt-in suffix validation, separate from INI storage |
 | Shared preferences | `configuration.settings.get_setting`; default's type determines conversion, bad/missing values fall back without rewriting |
+| Sparse preference files | `configuration.preferences.INIPreferenceFile/JSONPreferenceFile`; typed defaults, `is_set` for chosen values (even equal to the default) and `reset` to remove them |
 | Migration completion | `configuration.migrations.MigrationLedger`; host-owned IDs/callbacks, explicit pending/done state outside resettable overrides |
 | Preference changes | `configuration.monitor.SettingsMonitor`; explicit paths, weak subscriptions, publication notifications and external polling; Qt adapter under `ui.settings.monitor` |
 | Raw atomic saves | `persistence.atomic_write_bytes/atomic_write_json`; caller supplies policy, directory and validation |

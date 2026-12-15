@@ -22,7 +22,8 @@ from importlib.util import find_spec
 HAS_TOGA = find_spec('toga') is not None
 if HAS_TOGA:
     import toga
-    from commonUtils.ui.native.forms import wrap_text, fit_text, FittedLabel, collapsible
+    from commonUtils.ui.native.forms import (wrap_text, fit_text, FittedLabel, collapsible,
+                                              borderless_field, show_reset)
 
 
 @unittest.skipUnless(HAS_TOGA, 'Native form tests require Toga')
@@ -60,3 +61,23 @@ class NativeFormTests(unittest.TestCase):
         self.assertIs(box.children[1], body)
         self.assertEqual(field.value, 'Changed value')
         self.assertEqual(mounted, [2, 1, 2])
+
+
+@unittest.skipUnless(HAS_TOGA, 'Form field tests require Toga')
+class FormFieldTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.app = toga.App('Fields', 'org.example.fields')
+
+    def test_reset_control_shows_only_for_a_stored_value(self):
+        button = toga.Button('↺')
+        show_reset(button, False)
+        self.assertEqual(button.style.visibility, 'hidden')
+        self.assertFalse(button.enabled)
+        show_reset(button, True)
+        self.assertEqual(button.style.visibility, 'visible')
+        self.assertTrue(button.enabled)
+
+    def test_borderless_field_marks_the_field(self):
+        field = borderless_field(toga.NumberInput())
+        self.assertTrue(field._form_borderless)

@@ -93,9 +93,10 @@ browse their options without another click. Press Escape to dismiss the menu.
 ## Shared appearance
 
 Hosts can expose software defaults and personal settings using the shared settings
-editor. Personal fields show Inherited or Override; **↶** removes an override, then
-Save applies it. Software mode edits the defaults INI and ↶ reverts an unsaved
-field. Font sizes range from 7 to 24 pt. Appearance has four font roles: interface/dialogs, browsers, reading, code.
+editor. Personal fields show Inherited or Override. **↶** appears only on a field
+you set, even one set to its default value; it removes your choice, then Save
+applies it. Software mode edits the defaults INI and ↶ appears on an unsaved
+field to revert it. Font sizes range from 7 to 24 pt. Appearance has four font roles: interface/dialogs, browsers, reading, code.
 Ordinary buttons, including Save and Reload, follow the interface font. Buttons
 inside browser panels follow the browser font; sample buttons use the preview font.
 Font dropdowns display each family name in its own typeface so you can preview

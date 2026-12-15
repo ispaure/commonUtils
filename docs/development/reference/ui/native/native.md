@@ -875,6 +875,13 @@ and `collapsible(..., style_button=..., changed=...)` build presentation without
 owning preferences, validation or page routing. Group palette roles are explicit.
 Collapsed controls stay alive and retain their values.
 
+`borderless_field(widget)` removes the iOS rounded outline from a text, number
+or choice field that sits in a grouped form row; the group's surface already
+frames it. `show_reset(button, stored)` shows a reset-to-default control only
+while its value is stored (see
+[sparse preference files](../../configuration/configuration.md#sparse-preference-files)).
+The hidden control keeps its space, so the row does not shift.
+
 ## Retained native bars
 
 `bars.apple_bar_group` mounts existing controls in a constrained UIKit group;
