@@ -903,8 +903,14 @@ animation starts: it mounts the sidebar in the page being revealed, refits that
 page through `fit(panel, geometry)` and lays it out at once (`layout_now`), so
 the page slides in at its final width and position instead of full width. The
 outgoing page keeps a placeholder of the sidebar's size while it slides away;
-call `finish_return()` when the animation ends or is cancelled. The host owns
-its routes, selection and the navigation delegate that reports the Back.
+call `finish_return()` when the animation ends or is cancelled. Until then
+`returning` names the revealed page, and `mount` leaves the sidebar there even
+when a layout pass during the slide still asks for the outgoing page (UIKit
+lists that page on top until the pop ends); hosts that pick a panel from their
+route stack should prefer `returning`. `layout_now(widget)` applies the page's
+native frames before sizing scroll content, so each scroll view's content is
+laid out at the new width rather than the previous one. The host owns its
+routes, selection and the navigation delegate that reports the Back.
 
 ## Retained native bars
 

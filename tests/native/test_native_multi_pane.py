@@ -108,6 +108,34 @@ class PersistentSidebarTests(unittest.TestCase):
         self.assertFalse(panes.finish_return())
         self.assertFalse(panes.prepare_return(revealed), 'nothing moves when the sidebar is already there')
 
+    def test_a_layout_pass_during_the_slide_keeps_the_sidebar_in_the_revealed_page(self):
+        sidebar, root, panes = self.make()
+        geometry = MultiPaneGeometry.measure(1200, 800)
+        outgoing = toga.Box(children=[toga.Box()], style=Pack(direction='column'))
+        panes.mount(outgoing, geometry)
+        with patch('commonUtils.ui.native.multi_pane.layout_now'):
+            self.assertTrue(panes.prepare_return(root, outgoing_size=(320, 800)))
+        self.assertIs(panes.returning, root)
+        # Routes still list the outgoing page on top until the slide ends.
+        narrower = MultiPaneGeometry.measure(1000, 800)
+        self.assertFalse(panes.mount(outgoing, narrower))
+        self.assertIs(sidebar.parent, root, 'the revealed page keeps the sidebar while it slides in')
+        self.assertIs(panes.geometry, narrower)
+        self.assertTrue(panes.finish_return())
+        self.assertIsNone(panes.returning)
+        self.assertTrue(panes.mount(outgoing), 'after the slide the sidebar follows the page on top again')
+
+    def test_layout_now_applies_frames_before_sizing_scroll_content(self):
+        from commonUtils.ui.native import multi_pane
+        content = toga.Box(children=[toga.Box()])
+        page = toga.Box(children=[toga.ScrollContainer(content=content)])
+        order = []
+        with patch.object(toga.Box, 'refresh', autospec=True, side_effect=lambda box: order.append(('refresh', box))), \
+                patch.object(multi_pane, '_apply_native_layout', side_effect=lambda widget: order.append(('native', widget))):
+            multi_pane.layout_now(page)
+        self.assertEqual(order, [('refresh', page), ('native', page), ('refresh', content), ('native', page)],
+                         'scroll content is sized from the scroll view width the page just received')
+
     def test_layout_now_lays_out_scroll_content_without_waiting(self):
         from commonUtils.ui.native.multi_pane import layout_now
         content = toga.Box(children=[toga.Box()])

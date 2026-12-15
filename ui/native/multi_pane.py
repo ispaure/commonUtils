@@ -5,7 +5,10 @@ sidebar beside its detail and how wide each pane is, honouring a device fold.
 ``PersistentSidebar`` (Toga) moves one retained sidebar into whichever page is
 on top. Before a Back animation, ``prepare_return`` mounts the sidebar in the
 page being revealed and lays that page out at its final width, so the page
-slides in already beside the sidebar instead of full width.
+slides in already beside the sidebar instead of full width. Until
+``finish_return``, the sidebar stays with the revealed page: a layout pass
+during the slide (which still sees the outgoing page on top) cannot take it
+back.
 """
 
 # ----------------------------------------------------------------------------------------------------------------------
@@ -88,18 +91,30 @@ class PersistentSidebar:
         self.sidebar, self.root, self.fit = sidebar, root, fit
         self.geometry = None
         self._holder = None
+        self._returning = None
+
+    @property
+    def returning(self):
+        """The page a Back animation is revealing, until ``finish_return``; else None."""
+        return self._returning
 
     @property
     def host(self):
         return self.sidebar.parent
 
     def mount(self, panel, geometry=None):
-        """Put the sidebar first in ``panel`` and arrange the panel beside it."""
+        """Put the sidebar first in ``panel`` and arrange the panel beside it.
+
+        While a Back animation is in flight, the sidebar stays in the page it
+        reveals; mounting it anywhere else then only records ``geometry``.
+        """
         from toga.style.pack import COLUMN
         geometry = geometry or self.geometry
         if geometry is None:
             return False
         self.geometry = geometry
+        if self._returning is not None and panel is not self._returning:
+            return False
         moved = self.sidebar.parent is not panel
         if moved:
             previous = self.sidebar.parent
@@ -124,8 +139,10 @@ class PersistentSidebar:
         """
         geometry = geometry or self.geometry
         outgoing = self.sidebar.parent
+        self.finish_return()
         if not self.mount(panel, geometry):
             return False
+        self._returning = panel
         if outgoing is not None and outgoing is not self.root and outgoing is not panel:
             self._hold_place(outgoing, geometry, outgoing_size)
         if self.fit is not None and panel is not self.root:
@@ -134,11 +151,16 @@ class PersistentSidebar:
         return True
 
     def finish_return(self):
-        """Drop the outgoing placeholder; True when a return was prepared."""
+        """End a prepared return; True when one was prepared.
+
+        Drops the outgoing page's placeholder and lets ``mount`` move the
+        sidebar again. Call it when the animation ends or is cancelled.
+        """
         holder, self._holder = self._holder, None
+        returning, self._returning = self._returning, None
         if holder is not None and holder.parent is not None:
             holder.parent.remove(holder)
-        return holder is not None
+        return holder is not None or returning is not None
 
     def _hold_place(self, outgoing, geometry, size):
         import toga
@@ -159,11 +181,20 @@ def layout_now(widget):
     UIKit otherwise applies frames of an off-screen page at its next layout
     pass, which for a page revealed by Back is after the slide has started.
     Scroll containers inside the page also defer laying out their content to
-    the next run-loop turn, so their content is laid out here too.
+    the next run-loop turn, and size it from their own native width, so the
+    page's frames are applied first, then each scroll content is laid out at
+    its new width and applied too.
     """
     widget.refresh()
-    for scroll in _scroll_containers(widget):
+    _apply_native_layout(widget)
+    scrolls = list(_scroll_containers(widget))
+    for scroll in scrolls:
         scroll.content.refresh()
+    if scrolls:
+        _apply_native_layout(widget)
+
+
+def _apply_native_layout(widget):
     impl = getattr(widget, '_impl', None)
     container = getattr(impl, 'container', None)
     native = getattr(container, 'native', None)
