@@ -108,6 +108,15 @@ class PersistentSidebarTests(unittest.TestCase):
         self.assertFalse(panes.finish_return())
         self.assertFalse(panes.prepare_return(revealed), 'nothing moves when the sidebar is already there')
 
+    def test_layout_now_lays_out_scroll_content_without_waiting(self):
+        from commonUtils.ui.native.multi_pane import layout_now
+        content = toga.Box(children=[toga.Box()])
+        scroll = toga.ScrollContainer(content=content)
+        page = toga.Box(children=[scroll])
+        with patch.object(toga.Box, 'refresh', autospec=True) as refresh:
+            layout_now(page)
+        self.assertEqual([call.args[0] for call in refresh.call_args_list], [page, content])
+
 
 if __name__ == '__main__':
     unittest.main()

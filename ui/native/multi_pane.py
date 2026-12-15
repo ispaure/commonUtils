@@ -158,11 +158,28 @@ def layout_now(widget):
 
     UIKit otherwise applies frames of an off-screen page at its next layout
     pass, which for a page revealed by Back is after the slide has started.
+    Scroll containers inside the page also defer laying out their content to
+    the next run-loop turn, so their content is laid out here too.
     """
     widget.refresh()
+    for scroll in _scroll_containers(widget):
+        scroll.content.refresh()
     impl = getattr(widget, '_impl', None)
     container = getattr(impl, 'container', None)
     native = getattr(container, 'native', None)
     if native is not None and type(impl).__module__.startswith('toga_iOS.'):
         native.setNeedsLayout()
         native.layoutIfNeeded()
+
+
+def _scroll_containers(widget):
+    import toga
+    pending = [widget]
+    while pending:
+        current = pending.pop()
+        if isinstance(current, toga.ScrollContainer):
+            if current.content is not None:
+                yield current
+                pending.append(current.content)
+        else:
+            pending.extend(current.children)
