@@ -324,7 +324,7 @@ Artwork and palette policy are explicit consumer inputs; drawing helpers import
 platform bridges lazily.
 
 Native forms: `commonUtils.ui.native.forms.wrap_text`, `fit_text`, `fit_section`,
-`FittedLabel`, `disclosure`, `group_rows`, `collapsible`, `borderless_field`,
+`FittedLabel`, `disclosure`, `group_rows`, `collapsible`, `borderless_field(s)`,
 `show_reset`. Import requires Toga; platform bridges remain lazy. Consumer callbacks
 own styling and layout notification. Reset-to-default for any settings field:
 `commonUtils.ui.native.preference_reset.PreferenceReset` / `bind_preference`;
