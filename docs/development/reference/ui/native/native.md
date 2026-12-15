@@ -882,6 +882,30 @@ while its value is stored (see
 [sparse preference files](../../configuration/configuration.md#sparse-preference-files)).
 The hidden control keeps its space, so the row does not shift.
 
+## Multi-pane navigation
+
+`ui.native.multi_pane` serves list/detail screens such as Settings that keep a
+sidebar beside every page pushed from the detail.
+
+`MultiPaneGeometry.measure(width, height, fold=None)` needs no toolkit. It
+returns whether both panes show (`wide`), whether a horizontal fold stacks them
+(`stacked`), the sidebar and detail widths, the fold gaps and the stacked pane
+heights. Without a fold, a window at least 640 wide shows both panes and the
+sidebar takes 32 % of the width, kept between 240 and 320. A vertical fold puts
+the sidebar on its leading side when both halves are at least 240 wide. Pass
+other thresholds as keyword arguments.
+
+`PersistentSidebar(sidebar, root, fit=None)` (Toga) moves one retained sidebar
+between the root pane box and pushed pages. `mount(panel, geometry)` puts it
+first in a page and arranges the page beside it. On a native Back, call
+`prepare_return(revealed_panel, outgoing_size=(width, height))` before the
+animation starts: it mounts the sidebar in the page being revealed, refits that
+page through `fit(panel, geometry)` and lays it out at once (`layout_now`), so
+the page slides in at its final width and position instead of full width. The
+outgoing page keeps a placeholder of the sidebar's size while it slides away;
+call `finish_return()` when the animation ends or is cancelled. The host owns
+its routes, selection and the navigation delegate that reports the Back.
+
 ## Retained native bars
 
 `bars.apple_bar_group` mounts existing controls in a constrained UIKit group;
