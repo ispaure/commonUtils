@@ -89,7 +89,7 @@ class LayeredSettingsEditor(qt.QWidget):
         self.path_label.setToolTip('Repository defaults shipped in releases' if self.scope == 'application' else '')
         self.path_label.setVisible(self.scope == 'application')
         self._build()
-        self.status.setText('Software defaults: edits change this installation’s repository INI.'
+        self.status.setText('Software defaults: edits change the defaults of this installation.'
                             if self.scope == 'application' else '')
         self.save_button.setEnabled(False)
         return True
