@@ -28,6 +28,8 @@ from dataclasses import dataclass
 import json
 from math import isfinite
 from pathlib import Path
+from types import MethodType
+import weakref
 
 from ..persistence import atomic_write_bytes
 
@@ -103,6 +105,38 @@ def preference_schema(preferences):
     return schema
 
 
+class PreferenceObservers:
+    """Callbacks told which keys a save stored or removed.
+
+    Bound methods are held weakly, so a settings row that registers its own
+    ``refresh`` goes away with its page. ``observe`` returns a function that
+    stops the callback.
+    """
+
+    def __init__(self):
+        self._callbacks = []
+
+    def observe(self, callback):
+        reference = weakref.WeakMethod(callback) if isinstance(callback, MethodType) else (lambda: callback)
+        self._callbacks.append(reference)
+
+        def stop():
+            if reference in self._callbacks:
+                self._callbacks.remove(reference)
+        return stop
+
+    def notify(self, keys):
+        keys = frozenset(keys)
+        if not keys:
+            return
+        for reference in list(self._callbacks):
+            callback = reference()
+            if callback is None:
+                self._callbacks.remove(reference)
+            else:
+                callback(keys)
+
+
 class PreferenceFile:
     """Shared read/write rules; subclasses parse and format one file type."""
 
@@ -112,7 +146,12 @@ class PreferenceFile:
         self.max_bytes = max_bytes
         self.original = None
         self.stored = {}
+        self.observers = PreferenceObservers()
         self.reload()
+
+    def observe(self, callback):
+        """Call ``callback(keys)`` after each save that stores or removes keys."""
+        return self.observers.observe(callback)
 
     # Reading ---------------------------------------------------------------------------------------------------------
 
@@ -140,6 +179,10 @@ class PreferenceFile:
 
     def explicit_keys(self):
         return set(self.stored)
+
+    def default(self, key):
+        """The value that applies while ``key`` is not stored."""
+        return self.schema[key].default
 
     def value(self, key):
         """The stored value in its default's type, else the default."""
@@ -190,6 +233,7 @@ class PreferenceFile:
         self.path.parent.mkdir(parents=True, exist_ok=True)
         atomic_write_bytes(self.path, data, validate=unchanged)
         self.original, self.stored = data, self._parse(data)
+        self.observers.notify({*encoded, *remove})
         return True
 
     def _encode(self, key, value):

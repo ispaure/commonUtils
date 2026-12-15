@@ -76,6 +76,32 @@ class INIPreferenceFileTests(unittest.TestCase):
         self.assertTrue(data.startswith(b'\xef\xbb\xbf# kept'))
         self.assertIn(b'name = x', data)
 
+    def test_observers_hear_stored_and_removed_keys_until_their_owner_goes(self):
+        store = INIPreferenceFile(self.path, SCHEMA, section='App')
+        self.assertEqual(store.default('font_size'), 16)
+        heard = []
+
+        class Row:
+            def refresh(self, keys):
+                heard.append(('row', keys))
+
+        row = Row()
+        store.observe(row.refresh)
+        stop = store.observe(lambda keys: heard.append(('plain', keys)))
+        store.set(font_size=16)
+        self.assertEqual(heard, [('row', {'font_size'}), ('plain', {'font_size'})],
+                         'storing a value equal to the default is still a change of state')
+        heard.clear()
+        store.reset('font_size', 'justify')
+        self.assertEqual(heard, [('row', {'font_size'}), ('plain', {'font_size'})])
+        heard.clear()
+        store.reset('font_size')
+        self.assertEqual(heard, [], 'nothing was stored, so nothing changed')
+        stop()
+        del row
+        store.set(justify=True)
+        self.assertEqual(heard, [])
+
     def test_invalid_stored_value_reads_as_default_and_invalid_writes_fail(self):
         self.path.write_text('[App]\nfont_size = 99\n')
         store = INIPreferenceFile(self.path, SCHEMA, section='App')
