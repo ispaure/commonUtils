@@ -53,7 +53,7 @@ def _install_draw_probe(panel, drawn):
         owner = Owner()
         probe = _apple_probe_class.alloc().initWithFrame(CGRect((0, 0), (1, 1)))
         probe.owner = owner
-        probe.opaque = False
+        probe.setOpaque_(False)  # Rubicon ignores `.opaque =` on UIView.
         probe.userInteractionEnabled = False
         native.addSubview(probe)
         probe.setNeedsDisplay()

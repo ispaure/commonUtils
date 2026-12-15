@@ -146,7 +146,7 @@ def apple_backend(interface):
             self.gutter = apple_gutter_class().alloc().init()
             self.gutter.owner = self.interface
             self.gutter.userInteractionEnabled = False
-            self.gutter.opaque = False
+            self.gutter.setOpaque_(False)  # Rubicon ignores `.opaque =` on UIView.
             self.gutter.backgroundColor = apple_value(ObjCClass('UIColor'), 'clearColor')
             self.native.addSubview(self.gutter)
 
