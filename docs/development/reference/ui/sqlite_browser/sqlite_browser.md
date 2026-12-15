@@ -6,7 +6,7 @@ the headless [SQLite API](../../integrations/sqlite.md). It runs database work i
 an explicit successful save or discard. Read the [user guide](../../../../user/sqlite_browser/sqlite_browser.md)
 for controls and typed values.
 
-`FileBrowser` contributes **Inspect SQLite…** for a single local `.db`, `.db3`,
+`FileBrowser` contributes **Inspect SQLite** for a single local `.db`, `.db3`,
 `.sqlite` or `.sqlite3` file. This suffix check is only a cheap menu hint; SQLite
 validates content on the worker. Double-click handlers retain their existing
 behavior. `ResourceBrowser` offers the action only for a provider declaring the

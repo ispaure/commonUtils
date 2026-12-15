@@ -68,7 +68,7 @@ class SQLiteBrowserIntegrationTests(QtTestCase):
         index = browser.model.index(str(self.path))
         menu = browser.context_menu_for(index)
         self.addCleanup(menu.deleteLater)
-        action = next(item for item in menu.actions() if item.text() == 'Inspect SQLite…')
+        action = next(item for item in menu.actions() if item.text() == 'Inspect SQLite')
         action.trigger()
         editor = browser.sqlite_browser.windows[0]
         self.wait_editor(editor)

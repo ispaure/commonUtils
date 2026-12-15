@@ -44,7 +44,7 @@ class BrowserControls:
         browser.index_status.setTextFormat(qt.Qt.TextFormat.PlainText)
         browser.index_incomplete = False
         browser._index_details_dialog = None
-        browser.index_details_button = qt.QPushButton('Index details…')
+        browser.index_details_button = qt.QPushButton('Index details')
         browser.index_details_button.setToolTip('Show saved scan errors and unfinished folders')
         browser.index_details_button.clicked.connect(browser.show_index_details)
         browser.index_details_button.hide()
