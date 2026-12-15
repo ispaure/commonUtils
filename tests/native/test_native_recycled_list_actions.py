@@ -45,6 +45,19 @@ class Button:
         return self.subviews.get(tag)
 
 
+class Label:
+    """A UILabel: visibility reaches UIKit only through ``setHidden:``."""
+
+    def __init__(self):
+        self.text, self._hidden = '', False
+
+    def setHidden_(self, value):
+        self._hidden = bool(value)
+
+    def isHidden(self):
+        return self._hidden
+
+
 class Interface:
     pass
 
@@ -53,7 +66,7 @@ class FileRowActionTests(unittest.TestCase):
     def setUp(self):
         native_classes = {
             'UIButton': Button,
-            'UILabel': NS(alloc=lambda: NS(init=NS)),
+            'UILabel': NS(alloc=lambda: NS(init=Label)),
             'UIFont': NS(systemFontOfSize=lambda size: size, boldSystemFontOfSize=lambda size: size),
         }
         modules = {
