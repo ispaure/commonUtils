@@ -248,6 +248,9 @@ catalog with folder landing pages, body-heading titles (after optional YAML fron
 
 `ui.native.adaptive.AdaptiveSidebar` supplies reusable allocated-width sidebar/detail
 presentation; `SidebarPolicy` and `allocated_width` load no toolkit.
+`ui.native.multi_pane` keeps one sidebar beside pushed pages: `MultiPaneGeometry`
+loads no toolkit, and `PersistentSidebar` lays a revealed page out beside the
+sidebar before a Back animation. See [multi-pane navigation](reference/ui/native/native.md#multi-pane-navigation).
 
 `ui.native.markdown.MarkdownWikiView` supplies adaptive, read-only documentation
 browsing and inline search; `ui.native.markdown_preview` renders bounded inert
