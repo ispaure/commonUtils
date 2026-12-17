@@ -538,7 +538,8 @@ class FileBrowser(BrowserIndexing, qt.QWidget):
             editor = DetailsPanel(details.fields, issue)
             self.tabs.addTab(editor, panel.title)
             if details.thumbnail:
-                self.cover_pixmap.loadFromData(details.thumbnail)
+                from ..pyside.raster import raster_pixmap
+                self.cover_pixmap = raster_pixmap(details.thumbnail)
             if details.message:
                 self.cover.setToolTip(details.message)
         if self.tabs.count():

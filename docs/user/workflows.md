@@ -19,6 +19,14 @@ The [File Browser guide](file_browser/file_browser.md) explains matching and vie
 the [native browser guide](native_browser/native_browser.md) covers related mobile
 controls. Hosts can restrict their actions.
 
+## Return a detached workspace
+
+Use **Dock back to main window** in the detached window’s title-bar menu to
+return all its tabs together. Dragging the title bar to the side of a compatible
+pane places the incoming groups beside it. Dropping in the center combines the
+active group with that pane’s tabs. If the destination has too few available
+tabs, the detached window keeps its contents.
+
 ## Size a side column
 
 Where a host uses shared side columns, each one opens just wide enough for its

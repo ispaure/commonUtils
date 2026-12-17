@@ -13,7 +13,8 @@ __status__ = 'Production'
 # ----------------------------------------------------------------------------------------------------------------------
 
 from enum import Enum
-from contextlib import nullcontext
+from contextlib import contextmanager, nullcontext
+from contextvars import ContextVar
 import weakref
 from . import pyside as qt
 from shiboken6 import isValid
@@ -60,9 +61,11 @@ def show_document(window, *, detached=False, allow_new_tabs=True):
     host = current_document_host(window)
     if host is not None and host.window().isVisible() and not host.closing:
         if detached or not allow_new_tabs:
-            host.present(window, detached=detached, allow_new_tabs=allow_new_tabs)
+            accepted = host.present(window, detached=detached, allow_new_tabs=allow_new_tabs)
         else:
-            host.present(window)
+            accepted = host.present(window)
+        if accepted is False:
+            return None
     else:
         window.showNormal() if window.isMinimized() else window.show()
         window.raise_()
@@ -129,6 +132,40 @@ class CloseOutcome(Enum):
     PENDING = 'pending'
 
 
+_approved_owner = ContextVar('approved_close_owner', default=None)
+
+
+def close_is_approved(owner):
+    """True only during this owner's synchronous commit after preflight."""
+    return _approved_owner.get() is owner
+
+
+@contextmanager
+def approved_close(owner):
+    token = _approved_owner.set(owner)
+    try:
+        yield
+    finally:
+        _approved_owner.reset(token)
+
+
+def needs_native_close_decision(window):
+    """A one-phase third-party close handler can only decide by actually closing."""
+    if hasattr(window, 'preflight_close') or getattr(window, 'close_without_veto', False):
+        return False
+    if hasattr(window, 'request_close') or hasattr(window, 'prepare_close'):
+        return True
+    if isinstance(window, qt.QDialog) and type(window).reject is not qt.QDialog.reject:
+        return True
+    return type(window).closeEvent not in (qt.QWidget.closeEvent, qt.QMainWindow.closeEvent, qt.QDialog.closeEvent)
+
+
+def preflight_document_close(window):
+    """An adapter resolves its save decision without closing or unembedding the view."""
+    check = getattr(window, 'preflight_close', None)
+    return check() if check is not None else CloseOutcome.ACCEPTED
+
+
 def request_document_close(window):
     """Ask an owner to close without inspecting its workers or private state.
 
@@ -141,4 +178,9 @@ def request_document_close(window):
     if not getattr(window, 'prepare_close', lambda: True)():
         return CloseOutcome.PENDING
     accepted = close_document(window)
-    return CloseOutcome.ACCEPTED if accepted or not document_is_open(window) else CloseOutcome.VETOED
+    if accepted:
+        return CloseOutcome.ACCEPTED
+    if getattr(window, 'close_without_veto', False):
+        # Worker owners can hide and ignore Close while their cancellation drains.
+        return CloseOutcome.PENDING
+    return CloseOutcome.ACCEPTED if not document_is_open(window) else CloseOutcome.VETOED

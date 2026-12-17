@@ -9,9 +9,9 @@ from contextlib import ExitStack, contextmanager
 import os
 import stat
 
-from commonUtils.filesystem.local_access import check_local_path
-from commonUtils.runtime.operations import check_cancelled
-from commonUtils.runtime.streams import read_up_to
+from .local_access import check_local_path
+from ..runtime.operations import check_cancelled
+from ..runtime.streams import read_up_to
 
 
 def is_filesystem_link(info):

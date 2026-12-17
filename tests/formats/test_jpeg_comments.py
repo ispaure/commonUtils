@@ -42,7 +42,7 @@ class JpegCommentTests(unittest.TestCase):
             path = Path(folder) / 'photo.jpg'
             Image.new('RGB', (8, 8)).save(path)
             original = path.read_bytes()
-            with patch('commonUtils.integrations.wrappers.piexifWrapper.piexif.insert', side_effect=OSError('failed')):
+            with patch.object(piexif, 'insert', side_effect=OSError('failed')):
                 with self.assertRaises(OSError):
                     jpg_set_exif_comments(path, 'new')
             self.assertEqual(path.read_bytes(), original)

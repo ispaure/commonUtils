@@ -35,6 +35,29 @@ from .navigation import MarkdownNavigation
 from ...formats.markdown import split_frontmatter
 
 
+class _GuideToolRows(qt.QWidget):
+    """Share a line when both tool groups fit in the document column."""
+    def __init__(self):
+        super().__init__()
+        self.setSizePolicy(qt.QSizePolicy.Policy.Ignored, qt.QSizePolicy.Policy.Fixed)
+        rows = qt.QBoxLayout(qt.QBoxLayout.Direction.TopToBottom, self)
+        rows.setContentsMargins(0, 0, 0, 0)
+        rows.setSpacing(0)
+        rows.setSizeConstraint(qt.QLayout.SizeConstraint.SetNoConstraint)
+
+    def event(self, event):
+        if event.type() in (qt.QEvent.Type.LayoutRequest, qt.QEvent.Type.Resize):
+            rows = self.layout()
+            if rows is not None and rows.count() == 2:
+                required = sum(rows.itemAt(i).widget().sizeHint().width() for i in range(2))
+                direction = (qt.QBoxLayout.Direction.LeftToRight if self.width() >= required
+                             else qt.QBoxLayout.Direction.TopToBottom)
+                if direction != rows.direction():
+                    rows.setDirection(direction)
+                    self.updateGeometry()
+        return super().event(event)
+
+
 class MarkdownViewer(MarkdownReadingMixin, MarkdownEditingMixin, qt.QWidget):
     """Preview-only by default; allow_edit=True enables optional Markdown editing."""
     path_changed = qt.Signal(object)
@@ -58,16 +81,14 @@ class MarkdownViewer(MarkdownReadingMixin, MarkdownEditingMixin, qt.QWidget):
         layout = qt.QVBoxLayout(self)
         layout.setContentsMargins(*READER_MARGINS)
         layout.setSpacing(READER_SPACING)
-        # With a library, the document toolbar sits above the document column
-        # so history controls start at the document's left edge and the
-        # library search shares that row above the file tree.
+        # The wiki's search lines up with history above the document column.
         column = layout
         if directory is not None:
             self.document_column = qt.QWidget()
             column = qt.QVBoxLayout(self.document_column)
             column.setContentsMargins(0, 0, 0, 0)
             column.setSpacing(READER_SPACING)
-        toolbar = self._build_navigation_toolbar(column)
+        toolbar = self._build_navigation_toolbar(column, wiki=directory is not None)
         self._build_document_views(storage)
         if directory is not None:
             from .wiki import WikiPanel
@@ -129,11 +150,22 @@ class MarkdownViewer(MarkdownReadingMixin, MarkdownEditingMixin, qt.QWidget):
             if error:
                 self.status.setText(error)
 
-    def _build_navigation_toolbar(self, layout):
-        toolbar = self.toolbar = qt.QHBoxLayout()
-        self.navigation_toolbar = toolbar
-        self.workspace_controls = toolbar
-        toolbar.setSpacing(READER_SPACING)
+    def _build_navigation_toolbar(self, layout, *, wiki):
+        from ..readers.reader_chrome import document_tool_row
+        if wiki:
+            rows = _GuideToolRows()
+            layout.addWidget(rows)
+            layout = rows.layout()
+            self.navigation_toolbar = document_tool_row(layout)
+            self.navigation_toolbar.setAlignment(qt.Qt.AlignmentFlag.AlignLeft)
+            self.navigation_bar = self.navigation_toolbar.parentWidget()
+        else:
+            self.navigation_bar = qt.QWidget(self)
+            self.navigation_toolbar = qt.QHBoxLayout(self.navigation_bar)
+            self.navigation_toolbar.setContentsMargins(0, 0, 0, 0)
+            self.navigation_toolbar.setSpacing(READER_SPACING)
+            layout.addWidget(self.navigation_bar)
+        self.workspace_controls = self.navigation_toolbar
         self.navigation = MarkdownNavigation(self)
         self.back_button = self.navigation.back_button
         self.forward_button = self.navigation.forward_button
@@ -146,8 +178,11 @@ class MarkdownViewer(MarkdownReadingMixin, MarkdownEditingMixin, qt.QWidget):
         self.document_title = ReaderLabel('Markdown', self)
         self.document_title.setAlignment(qt.Qt.AlignmentFlag.AlignCenter)
         self.document_title.hide()
-        toolbar.addWidget(self.navigation)
-        toolbar.addStretch(1)
+        self.navigation_toolbar.addWidget(self.navigation)
+        self.navigation_toolbar.addStretch(1)
+        toolbar = self.toolbar = document_tool_row(layout)
+        if wiki:
+            layout.setStretch(1, 1)
         self.edit_button = reader_button(self, 'Edit Markdown', icon='edit')
         self.edit_button.setCheckable(True)
         self.edit_button.setToolTip('Switch between reading and editing Markdown')
@@ -166,19 +201,18 @@ class MarkdownViewer(MarkdownReadingMixin, MarkdownEditingMixin, qt.QWidget):
         plain_picker(self.edit_mode)
         self.edit_mode.hide()
         toolbar.addWidget(self.edit_mode)
-        self.toc_button = qt.QPushButton('Contents')
-        self.toc_button.setFlat(True)
-        self.toc_button.setToolTip('Jump to a heading')
+        self.toc_button = reader_button(self, 'Contents', icon='book-chapters')
+        self.toc_button.setToolTip('Contents (jump to a heading)')
         self.toc_button.clicked.connect(self.show_contents)
         toolbar.addWidget(self.toc_button)
-        layout.addLayout(toolbar)
         return toolbar
 
     def place_navigation(self, navigation):
-        """Place host-owned history controls at the left of the document row."""
-        self.navigation.setVisible(navigation is self.navigation)
-        self.navigation.set_shortcuts_enabled(navigation is self.navigation)
-        self.navigation_toolbar.insertWidget(0, navigation)
+        """Use the viewer's history row only when the host has no row of its own."""
+        local = navigation is self.navigation
+        self.navigation_bar.setVisible(local)
+        self.navigation.setVisible(local)
+        self.navigation.set_shortcuts_enabled(local)
 
     def _build_document_views(self, storage):
         self.browser = MarkdownBrowser()
@@ -236,7 +270,7 @@ class MarkdownViewer(MarkdownReadingMixin, MarkdownEditingMixin, qt.QWidget):
         # Property links use the same resolution as wiki links in the body.
         self.properties.link_activated.connect(self.follow_link)
         self.properties.tag_activated.connect(self.search_tag)
-        layout.insertWidget(1, self.properties)
+        layout.insertWidget(layout.indexOf(self.document_panel), self.properties)
         self._properties_align_timer = qt.QTimer(self)
         self._properties_align_timer.setSingleShot(True)
         self._properties_align_timer.setInterval(0)
@@ -272,7 +306,6 @@ class MarkdownViewer(MarkdownReadingMixin, MarkdownEditingMixin, qt.QWidget):
         self.diagrams_button.clicked.connect(self.render_diagrams)
         self.diagrams_button.hide()
         toolbar.addWidget(self.diagrams_button)
-        self._build_reading_appearance(toolbar)
         from ..readers.read_aloud import ReadAloud
         from .speech import prepare_document
         self.speech = ReadAloud(self, None, text_widget=self.browser,
@@ -281,6 +314,7 @@ class MarkdownViewer(MarkdownReadingMixin, MarkdownEditingMixin, qt.QWidget):
         toolbar.addWidget(self.speech.anchor)
         self.browser.textChanged.connect(self.speech.stop)
         self.edit_button.toggled.connect(self.speech.stop)
+        self._build_reading_appearance(toolbar)
         self.fullscreen_action = self._action('Full screen', lambda: self.fullscreen.toggle(), 'full-screen')
         self.fullscreen_action.setCheckable(True)
         self.fullscreen = ReaderFullscreen(self, self.fullscreen_action)

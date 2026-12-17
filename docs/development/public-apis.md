@@ -81,6 +81,7 @@ checks the link object itself; its default remains unchanged. See the
 | Text/CSV data | `TXTFile`, `CSVFile`; existing write semantics are not universally atomic |
 | JSON data | `JSONFile.read_json/write_json`; atomic writes, non-finite numbers rejected |
 | Raster metadata | `formats.image_headers.image_header` (PNG/JPEG/WebP), `gif_header` (GIF container); explicit byte bounds, no pixel decoding |
+| Image conversion | `formats.image_conversion.convert_to_webp` and `webp_available` use optional Pillow. JPEG EXIF comment edits use optional piexif through `integrations.wrappers.piexifWrapper`. |
 | Markdown image sizes | `formats.markdown.images.image_size`; shared width/height hint parsing |
 | Structured XML | `XMLFile`; [XML examples](reference/formats/xmlType.md) cover namespaces and repeated elements |
 | INI documents | `INIFile.read/get/set/save`; string values, formatting preservation, parse/I/O errors propagate |

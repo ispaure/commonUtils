@@ -189,7 +189,7 @@ def bind(interface, cell, row):
         delegate = _new_delegate(TreeDrag, interface, row)
         interaction = ObjCClass('UIDragInteraction').alloc().initWithDelegate(delegate)
         interaction.enabled = True
-        cell.imageView.addInteraction(interaction)
+        cell.contentView.addInteraction(interaction)
         cell.tree_drag = (interaction, delegate)
     if cell.tree_drop is None:
         delegate = _new_delegate(TreeDrop, interface, row, cell=cell)

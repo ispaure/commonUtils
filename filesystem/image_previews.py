@@ -46,10 +46,10 @@ def local_native_image(provider, path, cancelled=lambda: False):
 
     Native widgets own decoding/resizing. Validate headers first so malformed or
     excessively large input never reaches them. Texture support stays decoder
-    specific; this portable fallback accepts PNG/JPEG/WebP/GIF only.
+    specific.
     """
     from ..runtime.operations import check_cancelled
-    from ..formats.image_headers import image_header, gif_header
+    from ..formats.image_headers import raster_header
     check_cancelled(cancelled)
     if not local_provider_image(provider, path):
         return b''
@@ -62,9 +62,8 @@ def local_native_image(provider, path, cancelled=lambda: False):
         check_cancelled(cancelled)
         if before != provider.entry(path):
             return b''
-        header = (gif_header(data, max_bytes=MAX_IMAGE_BYTES) if data[:6] in (b'GIF87a', b'GIF89a')
-                  else image_header(data, max_bytes=MAX_IMAGE_BYTES))
-        if header.width * header.height > 16 * 1024 * 1024:
+        header = raster_header(data, max_bytes=MAX_IMAGE_BYTES)
+        if min(header.width, header.height) < 1 or header.width * header.height > 16 * 1024 * 1024:
             return b''
         return data
     except (OSError, ValueError):

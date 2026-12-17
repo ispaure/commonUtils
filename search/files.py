@@ -119,63 +119,27 @@ def search_files(roots, excluded, query, masks='', *, case=False, whole=False,
                 and (exclude_path is None or not exclude_path(path, root))
                 and (not patterns or any(fnmatchcase(path.name.casefold(), pattern)
                      or fnmatchcase(relative.as_posix().casefold(), pattern) for pattern in patterns)))
-    try:
-        for root in roots:
-            if not root.is_dir():
-                raise ValueError(f'Search directory is unavailable: {root}')
-            with _file_tree(root, cache, cancelled) as tree:
-                for directory, folders, files in tree:
-                    if cancelled():
-                        return SearchResult((), 0, False)
-                    parent = Path(directory)
-                    folders[:] = sorted(name for name in folders if not (parent / name).is_symlink()
-                                        and not is_junction(parent / name)
-                                        and not excluded_path((parent / name).relative_to(root))
-                                        and (exclude_path is None or not exclude_path(parent / name, root)))
-                    entries += len(folders) + len(files)
-                    for name in sorted(files):
-                        path = parent / name
-                        if path not in visited and not path.is_symlink() and eligible(path, root):
-                            paths.append(path); visited.add(path)
-                        if len(paths) >= max_files:
-                            break
-                    if len(paths) >= max_files or entries >= max_entries:
-                        limited = True
-                        break
-            if limited:
-                break
-    except OperationCancelled:
-        return SearchResult((), 0, False)
-    for path in buffers:
-        path = Path(path)
-        if path not in visited and any(
-                path.is_relative_to(root) and eligible(path, root)
-                and (exclude_path is None or not any(
-                    exclude_path(parent, root) for parent in path.parents if parent.is_relative_to(root)))
-                for root in roots):
-            if len(paths) >= max_files:
-                limited = True
-                break
-            paths.append(path); visited.add(path)
     hits, matched_files = [], set()
-    for path in paths:
-        if cancelled():
-            return SearchResult((), 0, False)
+    scanned = 0
+    matches_limited = False
+
+    def scan(path):
+        nonlocal matches_limited
         try:
             if path in buffers:
                 text = buffers[path]
                 if len(text) > max_file_size:
-                    continue
+                    return
             else:
                 if path.is_symlink() or path.stat().st_size > max_file_size:
-                    continue
+                    return
                 text = read_text_file(path).text
         except (OSError, ValueError):
-            continue
+            return
         matches, capped = find_matches(text, query, case=case, whole=whole, regex=regex, cancelled=cancelled)
-        limited |= capped
+        matches_limited |= capped
         if not matches:
-            continue
+            return
         lines = text.splitlines(keepends=True)
         starts = [0]
         for line in lines:
@@ -195,8 +159,70 @@ def search_files(roots, excluded, query, masks='', *, case=False, whole=False,
             hits.append(hit)
             matched_files.add(path)
             if len(hits) >= limit:
-                return SearchResult(tuple(hits), len(matched_files), True)
-    return SearchResult(tuple(hits), len(matched_files), limited)
+                matches_limited = True
+                return
+
+    def admit(path):
+        nonlocal scanned
+        paths.append(path)
+        visited.add(path)
+        # The dialog can open an early hit while discovery continues. Keep the
+        # traversal and final result order identical, and never scan twice.
+        if on_first_hit is not None and not hits:
+            scan(path)
+            scanned += 1
+
+    try:
+        for root in roots:
+            if not root.is_dir():
+                raise ValueError(f'Search directory is unavailable: {root}')
+            with _file_tree(root, cache, cancelled) as tree:
+                for directory, folders, files in tree:
+                    if cancelled():
+                        return SearchResult((), 0, False)
+                    parent = Path(directory)
+                    folders[:] = sorted(name for name in folders if not (parent / name).is_symlink()
+                                        and not is_junction(parent / name)
+                                        and not excluded_path((parent / name).relative_to(root))
+                                        and (exclude_path is None or not exclude_path(parent / name, root)))
+                    entries += len(folders) + len(files)
+                    for name in sorted(files):
+                        if cancelled():
+                            return SearchResult((), 0, False)
+                        path = parent / name
+                        if path not in visited and not path.is_symlink() and eligible(path, root):
+                            admit(path)
+                        if len(paths) >= max_files:
+                            break
+                    if len(paths) >= max_files or entries >= max_entries:
+                        limited = True
+                        break
+            if limited:
+                break
+    except OperationCancelled:
+        return SearchResult((), 0, False)
+    for path in buffers:
+        if cancelled():
+            return SearchResult((), 0, False)
+        path = Path(path)
+        if path not in visited and any(
+                path.is_relative_to(root) and eligible(path, root)
+                and (exclude_path is None or not any(
+                    exclude_path(parent, root) for parent in path.parents if parent.is_relative_to(root)))
+                for root in roots):
+            if len(paths) >= max_files:
+                limited = True
+                break
+            admit(path)
+    for path in paths[scanned:]:
+        if cancelled():
+            return SearchResult((), 0, False)
+        if hits and len(hits) >= limit:
+            break
+        scan(path)
+    if cancelled():
+        return SearchResult((), 0, False)
+    return SearchResult(tuple(hits), len(matched_files), limited or matches_limited)
 
 
 def preview_text(path, buffer=None):

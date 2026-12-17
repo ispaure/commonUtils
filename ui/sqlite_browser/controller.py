@@ -91,14 +91,17 @@ class SQLiteController(qt.QObject):
             self.windows.remove(window)
         self.idle.emit()
 
-    def prepare_close(self):
+    def prepare_close(self, *, approved=False):
+        from contextlib import nullcontext
+        from ..document_host import approved_close
         self.closing = True
         ready = True
         for window in tuple(self.windows):
             # closeEvent owns the Save / Discard / Cancel prompt. Busy windows
             # retry their own close after the worker has fully retired.
-            if not window.close():
-                ready = False
+            with approved_close(window) if approved else nullcontext():
+                if not window.close():
+                    ready = False
         if not ready and not any(window.close_pending for window in self.windows):
             self.closing = False
         return ready

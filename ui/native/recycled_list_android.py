@@ -53,7 +53,8 @@ class AndroidFileList(Widget):
             def onContext(self, index, generation):
                 impl = owner()
                 if impl is not None and generation == impl.generation:
-                    impl.interface.on_primary_action(row=impl.interface.data[index])
+                    impl.interface.on_primary_action(row=impl.interface.data[index],
+                        anchor=lambda: impl.native.getRowActionView(index, generation))
 
         class TreeListener(dynamic_proxy(FileListView.TreeListener)):
             def onToggle(self, index, generation):

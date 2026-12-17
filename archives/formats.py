@@ -17,7 +17,7 @@ from pathlib import Path
 ZIP_SUFFIXES = ('.zip', '.cbz')
 TAR_SUFFIXES = ('.tar', '.tar.gz', '.tgz', '.tar.bz2', '.tbz2', '.tar.xz', '.txz')
 ARCHIVE_SUFFIXES = ZIP_SUFFIXES + TAR_SUFFIXES
-IMAGE_SUFFIXES = ('.png', '.jpg', '.jpeg', '.gif', '.webp', '.bmp', '.tif', '.tiff')
+IMAGE_SUFFIXES = ('.png', '.jpg', '.jpeg', '.gif', '.webp', '.bmp', '.tif', '.tiff', '.tga')
 ARCHIVE_FILTER = 'Supported archives (' + ' '.join('*' + suffix for suffix in ARCHIVE_SUFFIXES) + ');;All files (*)'
 
 

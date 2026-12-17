@@ -26,11 +26,12 @@ or vault-wide property registry.
 Ordinary file-browser activation opens preview. Hold Alt/Option while opening to
 start editing, or use a host action explicitly labeled as an editor.
 
-Use Contents to jump to headings and Back/Forward to return to earlier documents
-and scroll positions. Desktop Back/Forward sit on the left of the toolbar, with
-Contents and the other document tools on the right. Documentation libraries also
-show Up in that group to open the parent folder's page; regular Markdown files
-show Back/Forward only.
+Use Contents (the open-book icon) to jump to headings. Find searches the current
+page. The desktop toolbar puts those two controls together, followed by Read aloud,
+Reading appearance and Full screen. Back and Forward return to earlier documents
+and scroll positions. Documentation guides open in their own windows with a page
+tree. They add Up to open the parent folder's page and put the reading controls
+beside the history controls when the document column is wide enough.
 Hovering over a link in Read or Formatted mode shows a pointing-hand cursor.
 Following a Markdown link keeps the current Read/Edit mode
 and Formatted/Source choice. Relative links resolve beside the current document. Wiki links

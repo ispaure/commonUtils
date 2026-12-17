@@ -162,6 +162,10 @@ details.md-properties:not([open]) > summary::before { transform: rotate(-45deg);
 .md-prop-empty { color: color-mix(in srgb, currentColor 45%, transparent); }
 .md-prop-check { width: 22px; height: 22px; margin: 5px 0; }
 .md-prop-yaml { margin: 0; padding: 6px; font-size: .85em; white-space: pre-wrap; border: 0; }
+.md-prop-value > .md-prop-display, .md-prop-value > .md-prop-yaml, .md-prop-list {
+    min-width: 0; max-width: 100%; max-height: min(8em, 35vh); overflow: auto; align-content: flex-start;
+}
+.md-pill, .md-pill-label { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
 .md-pill { display: inline-flex; align-items: center; gap: 2px; padding: 2px 4px 2px 10px; border-radius: 999px; background: color-mix(in srgb, currentColor 9%, transparent); line-height: 1.5; }
 .md-pill.md-tag { color: var(--accent, LinkText); background: color-mix(in srgb, var(--accent, LinkText) 14%, transparent); }
 .md-properties:not(:has(.md-pill-remove)) .md-pill { padding-right: 10px; }

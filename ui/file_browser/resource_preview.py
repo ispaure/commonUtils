@@ -113,13 +113,15 @@ class ResourcePreview(qt.QObject):
         browser.message.setText(error)
         thumbnail, panels = result or (b'', ())
         if thumbnail:
-            browser.cover_pixmap.loadFromData(thumbnail)
+            from ..pyside.raster import raster_pixmap
+            browser.cover_pixmap = raster_pixmap(thumbnail)
         for title, details in panels:
             browser.tabs.addTab(DetailsPanel(details.fields), title)
             if details.message:
                 browser.message.setText(details.message)
             if details.thumbnail:
-                browser.cover_pixmap.loadFromData(details.thumbnail)
+                from ..pyside.raster import raster_pixmap
+                browser.cover_pixmap = raster_pixmap(details.thumbnail)
         if browser.tabs.count() > 1:
             browser.tabs.setCurrentIndex(browser.tabs.count() - 1)
         if not browser.cover_pixmap.isNull():

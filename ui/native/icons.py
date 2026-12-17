@@ -207,6 +207,9 @@ class IconRenderer:
     def apply(self, button, name, label, *, preserve_layout=False, size=None):
         spec = self.icons[name]
         backend = type(button._impl).__module__
+        if size is not None:
+            button._impl._control_icon_size = size
+        size = getattr(button._impl, '_control_icon_size', None)
         if not preserve_layout:
             button.text = spec.fallback
             button.style.width = button.style.height = TOUCH_TARGET
@@ -221,14 +224,14 @@ class IconRenderer:
             image = apple_vector(spec) if spec.apple_vector else ObjCClass('UIImage').systemImageNamed(spec.symbol)
             config = ObjCClass('UIImageSymbolConfiguration').configurationWithPointSize(size or 22, weight=4 if size else 5)
             button._impl.native.setImage(image, forState=0)
-            if not preserve_layout:
+            if not preserve_layout or size is not None:
                 button._impl.native.setPreferredSymbolConfiguration(config, forImageInState=0)
         elif backend.startswith('toga_android.'):
             native = button._impl.native
             density = native.getResources().getDisplayMetrics().density
             icon_size = size or 24
             extent, padding = round(icon_size * density), round((TOUCH_TARGET - icon_size) / 2 * density)
-            if preserve_layout and hasattr(button._impl, '_control_drawable'):
+            if preserve_layout and size is None and hasattr(button._impl, '_control_drawable'):
                 extent = button._impl._control_drawable.getBounds().width()
             drawable = android_drawable(spec, bounds=(extent, extent), resources=native.getResources())
             if not preserve_layout:

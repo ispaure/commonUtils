@@ -426,6 +426,15 @@ class BrowserFileActionTests(QtTestCase):
             parked = Path(outside) / target.name
             model = self.browser.model
             target.rename(parked)
+            # Exercise the turn where Qt has cleared the selection but its
+            # filesystem row is still valid.
+            actions = self.browser.file_actions
+            pending = actions._rename_selection
+            self.assertIsNotNone(pending)
+            self.browser.views.currentWidget().clearSelection()
+            self.assertTrue(selected.isValid())
+            actions._discard_deselected_rename(pending)
+            self.assertIs(actions._rename_selection, pending)
             model.setRootPath(outside)
             model.setRootPath(str(self.root))
             self.wait_until(lambda: not selected.isValid())

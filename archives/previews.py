@@ -38,7 +38,7 @@ def preview(path, name, *, password=None, progress=lambda *args: None, cancelled
 def preview_image(path, name, *, password=None, progress=lambda *args: None, cancelled=lambda: False):
     """Decode one bounded image frame into a thumbnail for the GUI thread."""
     from io import BytesIO
-    from PIL import Image, ImageOps
+    from ..formats.image_frames import ImageDimensionsError, pillow_frame
     with reader(path, password) as (archive, is_zip):
         item = next(item for item in _members(archive, is_zip) if _name(item, is_zip) == name)
         size = item.file_size if is_zip else item.size
@@ -49,12 +49,12 @@ def preview_image(path, name, *, password=None, progress=lambda *args: None, can
     check_cancelled(cancelled)
     if len(data) > 16 * 1024 * 1024:
         return 'Image preview is limited to 16 MiB. Extract this file to open it.'
-    with Image.open(BytesIO(data)) as source:
-        if source.width * source.height > 25_000_000:
-            return 'Image preview is limited to 25 megapixels. Extract this file to open it.'
-        source.thumbnail((1000, 1000))
-        image = ImageOps.exif_transpose(source).convert('RGBA')
-        output = BytesIO()
-        image.save(output, format='PNG')
+    try:
+        with pillow_frame(data, target=(1000, 1000), pixel_limit=25_000_000) as frame, BytesIO() as output:
+            with frame.convert('RGBA') as image:
+                image.save(output, format='PNG')
+            result = output.getvalue()
+    except ImageDimensionsError:
+        return 'Image preview is limited to 25 megapixels. Extract this file to open it.'
     check_cancelled(cancelled)
-    return output.getvalue()
+    return result

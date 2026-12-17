@@ -207,5 +207,6 @@ class ThemeTests(QtTestCase):
             self.assertIs(workspace.active_view, workspace.docks[1].widget())
             self.assertIn('palette(highlight)',bars[0].styleSheet())
             self.assertEqual(bars[0].palette().color(qt.QPalette.ColorRole.Highlight).name(),colors.selection_background or colors.accent)
-            self.assertTrue(workspace.docks[0].tab_header.title.font().bold())
+            self.assertEqual(workspace.docks[0].tab_header.title.font().weight(),
+                             bars[0].font().weight())
         workspace.close();self.app.processEvents()

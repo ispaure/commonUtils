@@ -28,6 +28,7 @@ class ReaderLayout:
     track_extent: int = 4
     thumb_extent: int = 16
     spacing: int = 4
+    document_icon_extent: int = 18
     desktop_margins: tuple = (8, 2, 8, 3)
     overlay_margin: int = 12
     caption_size: float = 12.75

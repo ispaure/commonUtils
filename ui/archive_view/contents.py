@@ -149,8 +149,9 @@ class ArchiveContents(qt.QWidget):
 
     def show_preview(self, result):
         if isinstance(result, bytes):
-            pixmap = qt.QPixmap()
-            if not pixmap.loadFromData(result, 'PNG'):
+            from ..pyside.raster import raster_pixmap
+            pixmap = raster_pixmap(result)
+            if pixmap.isNull():
                 self.show_preview('The image could not be displayed.')
                 return
             self.preview_image.set_preview(pixmap)

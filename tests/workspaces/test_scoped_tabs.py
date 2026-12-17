@@ -50,6 +50,41 @@ class ScopedTabsTests(QtTestCase):
         self.app.sendEvent(receiver, event)
         self.app.processEvents()
 
+    def test_keyboard_cycles_only_the_focused_scope_and_restores_the_caret(self):
+        import sys
+        from PySide6.QtTest import QTest
+        from commonUtils.ui.workspaces.tab_commands import focus_tab_page
+
+        workspace = Workspace(lambda _: qt.QTabWidget())
+        self.addCleanup(workspace.deleteLater)
+        workspace.resize(800, 500)
+        workspace.show()
+        other = workspace.add_view()
+        group = workspace.add_view()
+        bar = ScopedTabBar(group, group, lambda: [group], Mock(), focus_page=focus_tab_page)
+        group.setTabBar(bar)
+        first, second = qt.QLineEdit('first'), qt.QLineEdit('second')
+        group.addTab(first, 'First')
+        group.addTab(second, 'Second')
+        self.app.processEvents()
+        workspace.activateWindow()
+        group.setCurrentWidget(second)
+        second.setFocus()
+        second.setCursorPosition(3)
+        group.setCurrentWidget(first)
+        first.setFocus()
+        self.app.processEvents()
+        control = qt.Qt.KeyboardModifier.MetaModifier if sys.platform == 'darwin' else qt.Qt.KeyboardModifier.ControlModifier
+        QTest.keyClick(first, qt.Qt.Key.Key_Tab, control)
+        self.assertIs(group.currentWidget(), second)
+        self.assertIs(self.app.focusWidget(), second)
+        QTest.keyClicks(second, 'X')
+        self.assertEqual(second.text(), 'secXond')
+        QTest.keyClick(second, qt.Qt.Key.Key_Backtab, control | qt.Qt.KeyboardModifier.ShiftModifier)
+        self.assertIs(group.currentWidget(), first)
+        self.assertIs(workspace.active_view, group)
+        self.assertIsNot(workspace.active_view, other)
+
     def test_release_delivered_to_destination_completes_source_gesture_once(self):
         boundary, groups, move = self.gesture_fixture()
         bar = groups[0].tabBar()
@@ -75,10 +110,11 @@ class ScopedTabsTests(QtTestCase):
         self.mouse(bar, qt.QEvent.Type.MouseButtonPress, start)
         self.mouse(bar, qt.QEvent.Type.MouseMove, end)
         self.mouse(bar, qt.QEvent.Type.MouseMove, start)
-        expected = bar.target(start)[-1]
-        actual = qt.QRect(bar.preview.mapTo(boundary, qt.QPoint()), bar.preview.size())
-        self.assertEqual(actual, expected)
+        self.assertFalse(bar.preview.isVisible())
+        self.assertTrue(bar.insertion.isVisible())
+        self.assertEqual(groups[0].count(), 1)
         bar.cancel_drag()
+        self.assertFalse(bar.insertion.isVisible())
 
     def test_moves_delivered_to_destination_and_escape_remain_confined(self):
         boundary, groups, move = self.gesture_fixture()
@@ -112,6 +148,49 @@ class ScopedTabsTests(QtTestCase):
                 self.assertFalse(bar.preview.isVisible())
                 move.assert_not_called()
                 boundary.close()
+
+    def test_preview_owner_destruction_and_next_gesture(self):
+        from shiboken6 import isValid
+        boundary, groups, move = self.gesture_fixture()
+        source, destination = groups
+        bar = source.tabBar()
+        start = bar.mapToGlobal(bar.tabRect(0).center())
+        end = destination.mapToGlobal(qt.QPoint(destination.width() - 5, 100))
+        self.mouse(bar, qt.QEvent.Type.MouseButtonPress, start)
+        self.mouse(bar, qt.QEvent.Type.MouseMove, end)
+        self.assertIs(bar.preview.parentWidget(), destination)
+        groups.remove(destination)
+        destination.deleteLater()
+        self.app.sendPostedEvents(None, qt.QEvent.Type.DeferredDelete)
+        self.assertFalse(isValid(destination))
+        bar.cancel_drag()
+        move.assert_not_called()
+        start = bar.mapToGlobal(bar.tabRect(0).center())
+        end = source.mapToGlobal(qt.QPoint(source.width() - 5, 100))
+        self.mouse(bar, qt.QEvent.Type.MouseButtonPress, start)
+        self.mouse(bar, qt.QEvent.Type.MouseMove, end)
+        self.assertTrue(bar.preview.isVisible())
+        boundary.deleteLater()
+        self.app.sendPostedEvents(None, qt.QEvent.Type.DeferredDelete)
+        self.assertFalse(isValid(bar))
+        move.assert_not_called()
+
+    def test_destroying_dragged_view_clears_header_preview_on_release(self):
+        boundary, groups, move = self.gesture_fixture()
+        source, target = groups
+        bar = source.tabBar()
+        start = bar.mapToGlobal(bar.tabRect(0).center())
+        end = target.tabBar().mapToGlobal(target.tabBar().tabRect(0).center())
+        self.mouse(bar, qt.QEvent.Type.MouseButtonPress, start)
+        self.mouse(bar, qt.QEvent.Type.MouseMove, end)
+        self.assertTrue(target.tabBar().insertion.isVisible())
+        bar.view.deleteLater()
+        self.app.sendPostedEvents(None, qt.QEvent.Type.DeferredDelete)
+        self.mouse(bar, qt.QEvent.Type.MouseButtonRelease, end)
+        self.assertFalse(target.tabBar().insertion.isVisible())
+        self.assertFalse(bar._observing_gesture)
+        move.assert_not_called()
+        boundary.close()
 
     def test_plain_click_and_short_move_do_not_call_host_or_keep_observer(self):
         boundary, groups, move = self.gesture_fixture()

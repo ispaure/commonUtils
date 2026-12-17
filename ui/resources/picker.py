@@ -218,6 +218,12 @@ class ResourceTaskDialog(qt.QDialog):
             operations_for(self.owner).retire(self)
             if getattr(self.owner, 'pending_close', False):
                 self.owner.close()
+            else:
+                from ..document_host import current_document_host
+                host = current_document_host(self.owner)
+                callback = getattr(host, 'document_idle', None)
+                if callback is not None:
+                    callback(self.owner)
 
     def reject(self):
         if self.operation.busy:

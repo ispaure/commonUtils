@@ -176,6 +176,7 @@ class SQLiteBrowser(qt.QDialog):
         self.page = None
         self._filters = None
         self._sort = ()
+        self.staging_revision = 0
         self._updates = {}
         self._inserts = []
         self._deletions = set()
@@ -692,10 +693,12 @@ class SQLiteBrowser(qt.QDialog):
         return True
 
     def _stage_changed(self):
+        self.staging_revision += 1
         self.status.clear()
         self._reset_rows(self.page, preserve_selection=True)
 
     def _clear_staging(self):
+        self.staging_revision += 1
         self._updates.clear()
         self._inserts.clear()
         self._deletions.clear()
@@ -736,7 +739,37 @@ class SQLiteBrowser(qt.QDialog):
 
         self._start(work, finished, 'Saving SQLite changes…')
 
+    def _close_choice(self):
+        choices = qt.QMessageBox.StandardButton
+        self._prompting = True
+        try:
+            return qt.QMessageBox.question(
+                self, 'Unsaved SQLite changes', 'Save the staged changes before closing?',
+                choices.Save | choices.Discard | choices.Cancel, choices.Cancel)
+        finally:
+            self._prompting = False
+
+    def preflight_close(self):
+        from ..document_host import CloseOutcome
+        if self._prompting or self._row_editor is not None:
+            return CloseOutcome.VETOED
+        if self.busy and self.dirty:
+            return CloseOutcome.PENDING
+        if getattr(self, '_preflight_save', False):
+            self._preflight_save = False
+            if self.dirty:
+                return CloseOutcome.VETOED
+        if not self.dirty:
+            return CloseOutcome.ACCEPTED
+        answer = self._close_choice()
+        if answer == qt.QMessageBox.StandardButton.Save:
+            self.save()
+            self._preflight_save = self.busy
+            return CloseOutcome.PENDING if self.busy else CloseOutcome.VETOED
+        return CloseOutcome.ACCEPTED if answer == qt.QMessageBox.StandardButton.Discard else CloseOutcome.VETOED
+
     def prepare_close(self):
+        from ..document_host import close_is_approved
         if self._prompting or self._row_editor is not None:
             return False
         if self._close_pending:
@@ -751,13 +784,7 @@ class SQLiteBrowser(qt.QDialog):
         if self._close_vetoed:
             return False
         choices = qt.QMessageBox.StandardButton
-        self._prompting = True
-        try:
-            answer = qt.QMessageBox.question(
-                self, 'Unsaved SQLite changes', 'Save the staged changes before closing?',
-                choices.Save | choices.Discard | choices.Cancel, choices.Cancel)
-        finally:
-            self._prompting = False
+        answer = choices.Discard if close_is_approved(self) else self._close_choice()
         if answer == choices.Discard:
             self._clear_staging()
             return True

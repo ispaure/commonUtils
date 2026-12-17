@@ -117,7 +117,7 @@ class TextFileEditor(qt.QWidget):
             self.status.setText(f'Could not save file: {error}')
             return False
 
-    def can_close(self):
+    def can_close(self, *, closing_window=False):
         if not self.is_modified:
             return True
         choice = qt.QMessageBox.question(self, 'Unsaved text changes',
@@ -127,7 +127,7 @@ class TextFileEditor(qt.QWidget):
         if choice == qt.QMessageBox.StandardButton.Save:
             return self.save()
         if choice == qt.QMessageBox.StandardButton.Discard:
-            return self.reload(initial=True)
+            return closing_window or self.reload(initial=True)
         return False
 
 
@@ -143,8 +143,16 @@ class TextFileWindow(qt.QMainWindow):
         self.setWindowTitle(Path(path).name + ' — Text Editor')
         self.resize(900, 650)
 
+    def close_revision(self):
+        return self.editor.text.document().revision()
+
+    def preflight_close(self):
+        from .document_host import CloseOutcome
+        return CloseOutcome.ACCEPTED if self.editor.can_close(closing_window=True) else CloseOutcome.VETOED
+
     def closeEvent(self, event):
-        if self.editor.can_close():
+        from .document_host import close_is_approved
+        if close_is_approved(self) or self.editor.can_close():
             super().closeEvent(event)
         else:
             event.ignore()

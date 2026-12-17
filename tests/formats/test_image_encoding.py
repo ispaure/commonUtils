@@ -20,6 +20,7 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import Mock
 from PIL import Image, ImageCms
+from commonUtils.formats.image_conversion import convert_to_webp
 from commonUtils.formats.image_encoding import encode_image, image_is_color, UnsupportedImageFormat
 
 
@@ -41,6 +42,22 @@ class ImageEncodingTests(unittest.TestCase):
                 self.assertIn('A', image.getbands())
                 self.assertNotEqual(image.getexif().get(274), 6)
             self.assertEqual(source.read_bytes(), before)
+
+    def test_conversion_preserves_the_original_unless_replacement_is_requested(self):
+        with TemporaryDirectory() as temporary:
+            source = Path(temporary) / 'source.png'
+            Image.new('RGBA', (20, 30), (30, 80, 150, 90)).save(source)
+            original = source.read_bytes()
+            self.assertEqual(convert_to_webp(source, maximum_size_ratio=None), 'Converted to WEBP')
+            self.assertEqual(source.read_bytes(), original)
+            output = source.with_suffix('.webp')
+            with Image.open(output) as encoded:
+                self.assertEqual(encoded.format, 'WEBP')
+                self.assertEqual(encoded.getpixel((4, 4))[3], 90)
+            before = output.read_bytes()
+            with self.assertRaises(FileExistsError):
+                convert_to_webp(output, maximum_size_ratio=None)
+            self.assertEqual(output.read_bytes(), before)
 
     def test_invalid_source_fails_before_allocating_output(self):
         allocations = []

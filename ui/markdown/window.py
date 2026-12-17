@@ -21,6 +21,9 @@ class MarkdownWindow(qt.QMainWindow):
     document_editor_id = 'markdown'
     def __init__(self, path=None, parent=None, *, allow_edit=False, storage=None, directory=None):
         super().__init__(parent)
+        if directory is not None:
+            # Guide windows carry their own navigation and stay outside document workspaces.
+            self.document_destination = None
         self.setAttribute(qt.Qt.WidgetAttribute.WA_DeleteOnClose)
         allow_edit = bool(allow_edit or qt.QApplication.keyboardModifiers() & qt.Qt.KeyboardModifier.AltModifier)
         self.viewer = MarkdownViewer(parent=self, allow_edit=allow_edit, storage=storage, directory=directory)
@@ -72,12 +75,23 @@ class MarkdownWindow(qt.QMainWindow):
         title = path.name if path else 'Markdown'
         self.setWindowTitle(f'{title}{" *" if self.viewer.is_modified else ""} — Markdown')
 
+    def close_revision(self):
+        return self.viewer.editor.document().revision(), self.viewer.formatted_editor.document().revision()
+
+    def preflight_close(self):
+        from ..document_host import CloseOutcome
+        from ..resources.lifecycle import operations_for
+        if operations_for(self).busy:
+            return CloseOutcome.PENDING
+        return CloseOutcome.ACCEPTED if self.viewer.can_close() else CloseOutcome.VETOED
+
     def closeEvent(self, event):
+        from ..document_host import close_is_approved
         from ..resources.picker import resource_tasks_pending
         if resource_tasks_pending(self):
             event.ignore()
             return
-        if self.viewer.can_close():
+        if close_is_approved(self) or self.viewer.can_close():
             self.viewer.speech.stop()
             if self.viewer._diagram_renderer:
                 self.viewer._diagram_renderer.cancel()
@@ -90,7 +104,7 @@ _windows = set()
 
 
 def open_markdown(path=None, *, parent=None, allow_edit=False, detached=False, allow_new_tabs=True, directory=None):
-    """Open a preview window; allow_edit=True or holding Alt starts editing. Requires Qt app."""
+    """Open Markdown, or a standalone guide when a directory is provided. Alt enables editing."""
     window = MarkdownWindow(path, parent, allow_edit=allow_edit, directory=directory)
     _windows.add(window)
     window.destroyed.connect(lambda: _windows.discard(window))

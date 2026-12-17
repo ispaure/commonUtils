@@ -86,8 +86,8 @@ class CoverModel(ByteSortModel):
     def complete(self, path, data, ratio=1.0, resolution=None):
         path = self.sourceModel().browse_key(path)
         source = self.sourceModel().browse_index(path)
-        pixmap = qt.QPixmap()
-        pixmap.loadFromData(data)
+        from ..pyside.raster import raster_pixmap
+        pixmap = raster_pixmap(data)
         pixmap.setDevicePixelRatio(ratio)
         self.resolutions[path] = resolution or self.render_size
         self.snapshots[path] = source.data(BrowseRole.Revision)
@@ -133,16 +133,8 @@ def image_thumbnail(data, size):
     """Resize bounded image bytes on a worker, without QPixmap or disk I/O."""
     if not isinstance(size, qt.QSize):
         size = qt.QSize(*size)
-    buffer = qt.QBuffer()
-    buffer.setData(qt.QByteArray(data))
-    buffer.open(qt.QIODevice.OpenModeFlag.ReadOnly)
-    reader = qt.QImageReader(buffer)
-    dimensions = reader.size()
-    if not dimensions.isValid() or dimensions.width() * dimensions.height() > 16 * 1024 * 1024:
-        return b''
-    reader.setAutoTransform(True)
-    reader.setScaledSize(dimensions.scaled(size, qt.Qt.AspectRatioMode.KeepAspectRatio))
-    image = reader.read()
+    from ..pyside.raster import raster_image
+    image = raster_image(data, target=(size.width(), size.height()), pixel_limit=16 * 1024 * 1024)
     if image.isNull():
         return b''
     image = image.scaled(size, qt.Qt.AspectRatioMode.KeepAspectRatio, qt.Qt.TransformationMode.SmoothTransformation)

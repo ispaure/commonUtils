@@ -32,6 +32,10 @@ class WorkspaceWindow(qt.QMainWindow):
                                    new_view=main.new_view, setup_container=main.setup_container)
         self.setCentralWidget(self.workspace)
         self.workspace.close_action.setEnabled(main.close_action.isEnabled())
+        if main.close_container_shortcut:
+            self.close_workspace_action = self.addAction('Close Workspace', self.close)
+            self.close_workspace_action.setShortcut(qt.QKeySequence('Ctrl+Shift+W'))
+            self.close_workspace_action.setShortcutContext(qt.Qt.ShortcutContext.WindowShortcut)
         from .workspace_cocoa import register_title_bar
         register_title_bar(self)
         self.installEventFilter(self)
@@ -44,12 +48,10 @@ class WorkspaceWindow(qt.QMainWindow):
     def dock_to_main(self):
         main = self.workspace.main_workspace
         restore = main.reveal_for_drop(main.window().frameGeometry().center())
-        for dock in tuple(self.workspace.docks):
-            if not main.adopt(dock):
-                if callable(restore):
-                    restore()
-                return False
-        return True
+        accepted = main.adopt_group(self.workspace.docks)
+        if not accepted and callable(restore):
+            restore()
+        return accepted
 
     def title_bar_menu(self, point):
         menu = qt.QMenu(self)
@@ -91,23 +93,12 @@ class WorkspaceWindow(qt.QMainWindow):
     def update_title(self, *args):
         dock = self.workspace.active_dock
         title = dock.windowTitle() if dock else ''
+        if dock and dock.widget().property('workspace_tab_dirty'):
+            title += ' *'
         self.setWindowTitle(self.workspace.policy.detached_title.format(title=title))
 
     def closeEvent(self, event):
         if self._native_drag is not None:
             self._native_drag.finish(qt.QCursor.pos(), cancel=True)
-        main = self.workspace.main_workspace
-        if not main._closing:
-            # Closing the whole window may close its last browser tab too.
-            # Keep each view's close handler authoritative for vetoes and workers.
-            keep_one_tab = self.workspace.keep_one_tab
-            self.workspace.keep_one_tab = False
-            try:
-                for dock in tuple(self.workspace.docks):
-                    dock.close()
-            finally:
-                self.workspace.keep_one_tab = keep_one_tab
-        if self.workspace.docks or self.workspace._retiring:
-            event.ignore()
-            return
-        event.accept()
+        from ..document_host import CloseOutcome
+        event.setAccepted(self.workspace.request_window_close() is CloseOutcome.ACCEPTED)

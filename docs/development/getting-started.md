@@ -35,7 +35,8 @@ module paths. The root import does not initialize a GUI or install optional soft
 | Markdown diagrams | Optional local `mmdc` executable, invoked only on request |
 | Desktop Qt read aloud | QtTextToSpeech plus an available native speech engine/voice |
 | Native mobile controls and speech | Consumer-selected Toga backend, packaged shared native sources and installed offline system voices; see [native components](reference/ui/native/native.md) |
-| EXIF wrapper | piexif |
+| Raster decoding and encoding | Optional Pillow. WebP conversion requires its WebP codec. |
+| JPEG EXIF comment editing | Optional piexif. |
 | Platform/application adapters | Their target applications or system commands; consult [integrations](reference/integrations/integrations.md) |
 
 This is a capability map, not an exhaustive dependency lock. Import and exercise

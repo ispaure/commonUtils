@@ -171,8 +171,13 @@ class MarkdownTests(QtTestCase):
 
     def test_back_forward_anchor_navigation_and_branching_history(self):
         self.assertTrue(self.viewer.navigation.up_button.isHidden())
-        self.assertLess(self.viewer.navigation.geometry().right(), self.viewer.toc_button.x())
         self.assertEqual(self.viewer.navigation_toolbar.indexOf(self.viewer.navigation), 0)
+        self.app.processEvents()
+        toolbar = self.viewer.toolbar
+        surface = toolbar.parentWidget()
+        tools = [toolbar.itemAt(i).widget() for i in range(toolbar.count()) if toolbar.itemAt(i).widget().isVisibleTo(surface)]
+        left, right = tools[0].geometry().left(), tools[-1].geometry().right()
+        self.assertLessEqual(abs((left + right) / 2 - surface.rect().center().x()), 1)
         self.viewer.follow_link(qt.QUrl('second%20page.MD'))
         self.viewer.follow_link(qt.QUrl('#details'))
         self.assertEqual(len(self.viewer.history), 3)

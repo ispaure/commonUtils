@@ -34,6 +34,13 @@ def horizontal_drop_location(rect, point):
     return placement, preview
 
 
+def workspace_window_at(point, *, excluding=None):
+    from .workspace import _workspaces
+    return any(isValid(owner) and owner.window() is not excluding and owner.window().isVisible()
+               and not owner.window().isMinimized() and owner.window().frameGeometry().contains(point)
+               for owner in tuple(_workspaces))
+
+
 class DockWindowDrag(qt.QObject):
     """Move the actual pane and resolve drops consistently on every platform."""
     def __init__(self, workspace, dock, point, origin):
@@ -43,6 +50,7 @@ class DockWindowDrag(qt.QObject):
         self.original_geometry = dock.geometry()
         self.original_floating = dock.isFloating()
         self.original_active = workspace.active_dock
+        self.original_focus = workspace.window().focusWidget()
         self._finished = False
         self.drop = DropCoordinator(self.workspace)
         self.hotspot = dock.mapFromGlobal(origin)
@@ -58,8 +66,7 @@ class DockWindowDrag(qt.QObject):
     def target(self, point):
         from .workspace import _workspaces
         self.preview_destination(point)
-        candidates = sorted(tuple(_workspaces), key=lambda owner: owner is not self.workspace.main_workspace)
-        return self.drop.resolve(self.dock, point, candidates)
+        return self.drop.resolve(self.dock, point, tuple(_workspaces))
 
     def preview_destination(self, point):
         self.drop.reveal(point)
@@ -72,7 +79,6 @@ class DockWindowDrag(qt.QObject):
 
     def move(self, point):
         self.dock.move(point - self.hotspot)
-        self.clear_preview()
         target = self.target(point)
         self.drop.preview(target)
         self.dock.raise_()
@@ -90,18 +96,15 @@ class DockWindowDrag(qt.QObject):
         self.workspace._window_drag = None
         completed = False
         if target:
-            workspace, anchor, placement, preview = target
             if self.drop.commit(self.dock, target):
-                workspace._update_drop_target()
+                target.workspace._update_drop_target()
                 completed = True
         elif alive and not cancel:
-            from .workspace import _workspaces
             # An incompatible/closing workspace is a rejected destination, not
             # empty desktop space. Do not detach on an invalid drop.
-            occupied = any(isValid(owner) and owner.isVisible()
-                           and owner.rect().contains(owner.mapFromGlobal(point))
-                           for owner in tuple(_workspaces))
-            if not occupied:
+            occupied = workspace_window_at(point)
+            hit = qt.QApplication.widgetAt(point)
+            if not occupied and (hit is None or hit.window() is self.dock):
                 if self.workspace.policy is not None:
                     window = self.workspace.detach_dock(self.dock)
                     if window:
@@ -118,16 +121,25 @@ class DockWindowDrag(qt.QObject):
                 self.original_active.raise_()
                 self.workspace._activate(self.original_active)
             self.workspace._update_drop_target()
-        self.finish_destination(bool(target and completed and target[0] is self.workspace.main_workspace))
+        self.finish_destination(bool(target and completed and target.workspace is self.workspace.main_workspace))
+        focus = self.original_focus
+        if (alive and focus is not None and isValid(focus)
+                and (not completed or self.dock.isAncestorOf(focus))):
+            focus.window().activateWindow()
+            focus.setFocus()
         self.deleteLater()
 
     def eventFilter(self, watched, event):
         if not isValid(self.dock) or self.dock not in self.workspace.docks or self.workspace._closing:
             self.finish(qt.QCursor.pos(), cancel=True)
             return False
+        if (event.type() == qt.QEvent.Type.ApplicationDeactivate
+                or event.type() == qt.QEvent.Type.Close and watched in (self.dock, self.workspace.window())):
+            self.finish(qt.QCursor.pos(), cancel=True)
+            return False
         if event.type() == qt.QEvent.Type.MouseMove:
             if not event.buttons() & qt.Qt.MouseButton.LeftButton:
-                self.finish(event.globalPosition().toPoint())
+                self.finish(event.globalPosition().toPoint(), cancel=True)
                 return True
             self.move(event.globalPosition().toPoint())
             return True
@@ -171,7 +183,7 @@ class WorkspaceDragMixin:
         # IgnoreAction includes Escape and rejected targets. Ownership stays put;
         # desktop detachment is handled by the explicit window-drag controller.
         drag.exec(qt.Qt.DropAction.MoveAction)
-        self._drop_preview.hide()
+        DropCoordinator.clear()
 
     def _drop_dock(self, event):
         if not event.mimeData().hasFormat(MIME) or self._closing:
@@ -194,17 +206,19 @@ class WorkspaceDragMixin:
     def handle_tab_drop(self, watched, event):
         kind = event.type()
         if kind == qt.QEvent.Type.DragLeave:
-            self._drop_preview.hide()
+            DropCoordinator.clear()
             return False
         if kind not in (qt.QEvent.Type.DragEnter, qt.QEvent.Type.DragMove, qt.QEvent.Type.Drop):
             return False
         dock = self._drop_dock(event)
         if dock is None:
+            DropCoordinator.clear()
             return False
         point = watched.mapTo(self, event.position().toPoint())
         coordinator = DropCoordinator(self)
         target = coordinator.resolve(dock, point, (self,), global_point=False)
         if target is None:
+            coordinator.clear()
             event.ignore()
             return False
         event.setDropAction(qt.Qt.DropAction.MoveAction)
@@ -226,7 +240,7 @@ class WorkspaceDragMixin:
             event.ignore()
 
     def dragLeaveEvent(self, event):
-        self._drop_preview.hide()
+        DropCoordinator.clear()
         event.accept()
 
     def dropEvent(self, event):
@@ -250,15 +264,18 @@ class NativeWindowDrag(DockWindowDrag):
         self.timer.start()
 
     def target(self, point):
-        main = self.workspace.main_workspace
+        from .workspace import _workspaces
         self.preview_destination(point)
         if self.workspace.docks:
             dock = self.workspace.active_dock or self.workspace.docks[0]
-            return self.drop.resolve(dock, point, (main,))
+            candidates = (owner for owner in tuple(_workspaces) if owner is not self.workspace)
+            target = self.drop.resolve(dock, point, candidates, moving_window=self.window)
+            if target and target.workspace._can_adopt_group(self.workspace.docks,
+                    anchor=target.anchor, placement=target.placement):
+                return target
         return None
 
     def move(self, point):
-        self.clear_preview()
         target = self.target(point)
         self.drop.preview(target)
 
@@ -280,23 +297,19 @@ class NativeWindowDrag(DockWindowDrag):
         self.clear_preview()
         committed = False
         if target:
-            main, anchor, placement, _ = target
-            docks = tuple(self.workspace.docks)
-            capacity = main.policy.max_tabs if main.policy else None
-            if capacity is None or len(main.docks) + len(docks) <= capacity:
-                for dock in docks:
-                    if not self.drop.commit(dock, target._replace(anchor=anchor, placement=placement)):
-                        break
-                    anchor, placement = dock, 'tabs'
-                    committed = True
-        self.finish_destination(committed)
-        if cancel:
+            committed = target.workspace.adopt_group(self.workspace.docks, anchor=target.anchor,
+                placement=target.placement, before=target.tab_slot[2] if target.tab_slot else None)
+        self.finish_destination(committed and target.workspace is self.workspace.main_workspace)
+        if cancel or (not committed and workspace_window_at(point, excluding=self.window)):
             self.window._native_drag_blocked = True
             self.window.setGeometry(self.original_geometry)
         self.window._native_drag = None
         self.deleteLater()
 
     def eventFilter(self, watched, event):
+        if event.type() == qt.QEvent.Type.ApplicationDeactivate:
+            self.finish(qt.QCursor.pos(), cancel=True)
+            return False
         if event.type() == qt.QEvent.Type.KeyPress and event.key() == qt.Qt.Key.Key_Escape:
             self.finish(qt.QCursor.pos(), cancel=True)
             return True

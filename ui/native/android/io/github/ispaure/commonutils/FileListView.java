@@ -112,11 +112,22 @@ public final class FileListView extends ListView {
             if (listener != null) listener.onActivate(position, generation);
         });
         setOnItemLongClickListener((parent, view, position, id) -> {
+            if (depths.length > 0 && view.getTag() instanceof Holder)
+                return startTreeDrag(view, (Holder) view.getTag(), position, generation);
             if (!contextActions || selectionIndicators || !isEnabled()) return false;
             selectRow(position);
             if (listener != null) listener.onContext(position, generation);
             return true;
         });
+    }
+
+    private boolean startTreeDrag(View view, Holder holder, int position, int revision) {
+        if (!validTreeRow(holder, position, revision) || dragToken == null
+                || !treeListener.onStartDrag(position, revision)) return false;
+        boolean started = view.startDragAndDrop(ClipData.newPlainText(dragToken, ""),
+                new View.DragShadowBuilder(view), null, View.DRAG_FLAG_GLOBAL);
+        if (!started && treeListener != null) treeListener.onEndDrag(revision);
+        return started;
     }
 
     public void setMetrics(int height, int body, int caption, int icon) {
@@ -534,14 +545,8 @@ public final class FileListView extends ListView {
                     expanded < 0 ? 0 : dp(Math.max(0, (rowHeight - iconSize) / 2)));
             holder.title.setPaintFlags(landing ? holder.title.getPaintFlags() | Paint.UNDERLINE_TEXT_FLAG
                     : holder.title.getPaintFlags() & ~Paint.UNDERLINE_TEXT_FLAG);
-            holder.icon.setOnLongClickListener(depths.length == 0 ? null : view -> {
-                if (!validTreeRow(bound, position, treeRevision) || dragToken == null
-                        || !treeListener.onStartDrag(bound.index, bound.revision)) return false;
-                boolean started = view.startDragAndDrop(ClipData.newPlainText(dragToken, ""),
-                        new View.DragShadowBuilder(view), null, 0);
-                if (!started && treeListener != null) treeListener.onEndDrag(generation);
-                return started;
-            });
+            holder.icon.setOnLongClickListener(depths.length == 0 ? null : view ->
+                    startTreeDrag(view, bound, position, treeRevision));
             recycled.setOnDragListener(depths.length == 0 ? null : (view, event) -> {
                 if (!validTreeRow(bound, position, treeRevision)) return false;
                 if (event.getAction() == DragEvent.ACTION_DRAG_ENDED) {

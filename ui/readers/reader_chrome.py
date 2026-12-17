@@ -60,6 +60,20 @@ class ReaderIcon(qt.QIconEngine):
         elif self.name == 'search':
             painter.drawEllipse(qt.QRectF(4, 4, 11, 11))
             painter.drawLine(qt.QLineF(14, 14, 20, 20))
+        elif self.name == 'book-chapters':
+            book = qt.QPainterPath(qt.QPointF(12, 6))
+            book.cubicTo(9.5, 4, 6, 3.5, 3, 4.5)
+            book.lineTo(3, 18)
+            book.cubicTo(6, 17, 9.5, 17.5, 12, 19.5)
+            book.cubicTo(14.5, 17.5, 18, 17, 21, 18)
+            book.lineTo(21, 4.5)
+            book.cubicTo(18, 3.5, 14.5, 4, 12, 6)
+            book.closeSubpath()
+            painter.drawPath(book)
+            painter.drawLine(qt.QLineF(12, 6, 12, 19.5))
+            for y in (8, 12):
+                painter.drawLine(qt.QLineF(6, y, 9, y + .5))
+                painter.drawLine(qt.QLineF(15, y + .5, 18, y))
         elif self.name == 'up':
             painter.drawPolyline([qt.QPointF(5, 15), qt.QPointF(12, 9), qt.QPointF(19, 15)])
         elif self.name in ('previous', 'next', 'previous-file', 'next-file'):
@@ -157,6 +171,47 @@ def plain_picker(combo):
     return combo
 
 
+def install_document_tool_palette(app, light, dark):
+    """Let a host share its document window colors with native tool rows."""
+    app._document_tool_palette = qt.QColor(light), qt.QColor(dark)
+
+
+class _DocumentToolSurface(qt.QWidget):
+    def __init__(self):
+        super().__init__()
+        self.setBackgroundRole(qt.QPalette.ColorRole.Window)
+        self.setAutoFillBackground(True)
+        self._update_background()
+
+    def changeEvent(self, event):
+        super().changeEvent(event)
+        if event.type() in (qt.QEvent.Type.ApplicationPaletteChange, qt.QEvent.Type.StyleChange):
+            self._update_background()
+
+    def _update_background(self):
+        app = qt.QApplication.instance()
+        if colors := getattr(app, '_document_tool_palette', None):
+            role = qt.QPalette.ColorRole.Window
+            palette = self.palette()
+            dark = app.palette().color(role).lightness() < 128
+            palette.setColor(role, colors[dark])
+            self.setPalette(palette)
+
+
+def document_tool_row(parent_layout, *, index=None):
+    """Add a centered tool row to a document column and return its layout."""
+    surface = _DocumentToolSurface()
+    row = qt.QHBoxLayout(surface)
+    row.setContentsMargins(0, 0, 0, 0)
+    row.setSpacing(READER_SPACING)
+    row.setAlignment(qt.Qt.AlignmentFlag.AlignHCenter)
+    if index is None:
+        parent_layout.addWidget(surface)
+    else:
+        parent_layout.insertWidget(index, surface)
+    return row
+
+
 def reader_button(parent, name, *, action=None, icon=None, text=None):
     """Consistent 32-pixel controls; clicks leave reading-pane keyboard focus alone."""
     button = qt.QToolButton(parent)
@@ -166,7 +221,8 @@ def reader_button(parent, name, *, action=None, icon=None, text=None):
         button.setDefaultAction(action)
     elif icon:
         set_painted_icon(button, ReaderIcon, icon)
-    button.setIconSize(qt.QSize(20, 20))
+    extent = READER_LAYOUT.document_icon_extent
+    button.setIconSize(qt.QSize(extent, extent))
     button.setAutoRaise(True)
     button.setFocusPolicy(qt.Qt.FocusPolicy.TabFocus)
     button.setMinimumHeight(32)
