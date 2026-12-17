@@ -50,4 +50,8 @@ ownership. The existing workspace names acceptance and rollback phases; `adopt`
 retains guards, transfer flags, final signal publication and source cleanup.
 Failed arrangement or destination registration restores the source without an
 owner-change signal. Header refresh separately reconciles dock title controls
-and native tab bars after checking the workspace's lifetime.
+and native tab bars after checking the workspace's lifetime. Native tab bars show whole titles while
+they fit. Past that, `tab_metrics.fair_width` limits only the longest titles to
+an equal share of what is left, never less than an equal share of the bar. Qt cannot report the full
+width of a tab it has cut, so `_title_widths` estimates it from the title and
+the frame of a tab that is not cut.

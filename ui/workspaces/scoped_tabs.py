@@ -15,7 +15,10 @@ __status__ = 'Production'
 from .. import pyside as qt
 from shiboken6 import isValid
 from .headers import _WorkspaceTabStyle, _tab_button, set_tab_close_button, set_tab_dirty
-from .tab_metrics import SECONDARY_TABS
+from .tab_metrics import SECONDARY_TABS, fair_width
+
+# Tabs size themselves (``tabSizeHint``); the style sheet's own limit stays out of the way.
+_UNCAPPED = 4096
 from .tab_insertion import TabInsertionPreview, insertion_slot
 from .workspace_drag import horizontal_drop_location
 from .tab_commands import install_tab_cycling
@@ -57,7 +60,9 @@ class ScopedTabBar(qt.QTabBar):
         self.setAcceptDrops(external_drop is not None)
         if external_drop is not None:
             group.setAcceptDrops(True)
-            group.installEventFilter(self)
+        # A resized group can show more (or less) of each title.
+        self._width_cap = None
+        group.installEventFilter(self)
 
     def _new_preview(self):
         band = qt.QRubberBand(qt.QRubberBand.Shape.Rectangle, self.group)
@@ -91,8 +96,31 @@ class ScopedTabBar(qt.QTabBar):
         metrics = SECONDARY_TABS
         height = metrics.height_for(self)
         self.setFixedHeight(height)
-        self.setStyleSheet(metrics.tab_style(height, metrics.minimum_width, metrics.maximum_width,
+        self.setStyleSheet(metrics.tab_style(height, metrics.minimum_width, _UNCAPPED,
                                              scroller=2 * metrics.button))
+
+    def tabSizeHint(self, index):
+        """Full titles while the row has room; past that, the longest titles share
+        what is left, never narrower than ``maximum_width`` (the row then scrolls)."""
+        size = super().tabSizeHint(index)
+        cap = self._fair_cap()
+        if size.width() > cap:
+            size.setWidth(cap)
+        return size
+
+    def _fair_cap(self):
+        metrics = SECONDARY_TABS
+        naturals = [super(ScopedTabBar, self).tabSizeHint(index).width() for index in range(self.count())]
+        # Leave room for the scroll arrows Qt shows when the row overflows.
+        budget = self.group.width() - 2 * metrics.button
+        return max(metrics.maximum_width, fair_width(naturals, budget))
+
+    def _refit(self):
+        cap = self._fair_cap()
+        if cap != self._width_cap:
+            self._width_cap = cap
+            # Qt lays the tabs out again (and re-elides their titles).
+            self.setElideMode(self.elideMode())
 
     def changeEvent(self, event):
         super().changeEvent(event)
@@ -251,6 +279,8 @@ class ScopedTabBar(qt.QTabBar):
         self.dragging = False
 
     def eventFilter(self, watched, event):
+        if watched is self.group and event.type() == qt.QEvent.Type.Resize:
+            self._refit()
         if watched is self.group and self.external_drop is not None:
             kind = event.type()
             if kind == qt.QEvent.Type.DragLeave:

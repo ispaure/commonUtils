@@ -50,6 +50,35 @@ class ScopedTabsTests(QtTestCase):
         self.app.sendEvent(receiver, event)
         self.app.processEvents()
 
+    def test_titles_show_in_full_while_the_row_has_room(self):
+        from commonUtils.ui.workspaces.tab_metrics import SECONDARY_TABS, fair_width
+        self.assertEqual(fair_width([100, 200], 500), 500)
+        self.assertEqual(fair_width([100, 400, 600], 700), 300)
+        group = qt.QTabWidget()
+        self.addCleanup(group.deleteLater)
+        bar = ScopedTabBar(group, group, lambda: [group], Mock())
+        group.setTabBar(bar)
+        group.setTabsClosable(True)
+        titles = ('bettercanvas_test.bettercanvas', 'Welcome.md',
+                  'A rather long note title about aviation and the weather.md')
+        for title in titles:
+            group.addTab(qt.QLabel(title), title)
+        group.resize(1400, 300); group.show()
+        self.app.processEvents()
+        advance = bar.fontMetrics().horizontalAdvance
+        for index, title in enumerate(titles):
+            self.assertGreater(bar.tabRect(index).width(), advance(title))
+        self.assertGreater(bar.tabRect(2).width(), SECONDARY_TABS.maximum_width)
+        # A narrow row cuts the longest title; the short one keeps its own.
+        group.resize(500, 300)
+        self.app.processEvents()
+        self.assertLess(bar.tabRect(2).width(), advance(titles[2]))
+        self.assertGreater(bar.tabRect(1).width(), advance(titles[1]))
+        # Widening the row again shows the whole title again.
+        group.resize(1400, 300)
+        self.app.processEvents()
+        self.assertGreater(bar.tabRect(2).width(), advance(titles[2]))
+
     def test_keyboard_cycles_only_the_focused_scope_and_restores_the_caret(self):
         import sys
         from PySide6.QtTest import QTest

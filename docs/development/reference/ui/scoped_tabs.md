@@ -37,7 +37,11 @@ open the item at the zero-based boundary in the target group's current tab order
 
 
 The secondary profile uses a 26 logical pixel strip, 22 px close targets and
-a 14 px icon canvas at the default font size. It grows with the font and keeps
+a 14 px icon canvas at the default font size. Tabs show their whole title while
+the group has room. Once the row is full, `tab_metrics.fair_width` lets short
+titles keep their width and has the longest share what remains, never below
+`SECONDARY_TABS.maximum_width`. Qt may then shrink and elide them further, then scroll.
+A group resize lays the tabs out again. It grows with the font and keeps
 the same height as tabs open or close. Set `workspace_tab_tooltip` and
 `workspace_tab_dirty` on the view. Call `refresh_tab_details(index)` after an
 identity or dirty-state change. When a host moves a view into another group,
