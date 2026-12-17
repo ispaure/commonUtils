@@ -77,6 +77,11 @@ Escape or releasing outside the editor area cancels. Hiding the source or
 switching windows during a gesture also clears the preview. The host controls
 which moves are allowed and keeps ownership of files and unsaved edits.
 
+With the shared group controller, a single-tab column can move beside another
+column even at the group limit. Splitting a column shares its
+width between the two panes. Widen it first if both panes would be too narrow.
+Merging a column gives its width to the receiving column.
+
 ## macOS menu placement
 
 In Settings → commonUtils, open `ui/settings.ini` and set

@@ -14,6 +14,39 @@ __status__ = 'Production'
 
 TOUCH_TARGET = 48  # Native points on iOS and density-independent pixels on Android.
 
+
+def document_tool_row():
+    """Return the full-width bar and its centered group of document tools."""
+    import toga
+    from toga.style import Pack
+    from ..readers.layout import READER_LAYOUT
+
+    tools = toga.Box(style=Pack(direction='row', align_items='center', gap=READER_LAYOUT.spacing))
+    bar = toga.Box(children=[toga.Box(style=Pack(flex=1)), tools, toga.Box(style=Pack(flex=1))],
+                   style=Pack(direction='row', align_items='center'))
+    return bar, tools
+
+
+def set_document_tools(row, controls, *, apply_icon=None):
+    """Reconcile the document tools without detaching controls that stay visible."""
+    from ..readers.layout import READER_LAYOUT
+
+    controls = tuple(controls)
+    for button in getattr(row, '_document_tools', ()):
+        if button.parent is row and button not in controls:
+            row.remove(button)
+    for index, button in enumerate(controls):
+        if button.parent is row and row.children.index(button) == index:
+            continue
+        if button.parent is not None:
+            button.parent.remove(button)
+        if apply_icon is not None and (name := getattr(button, 'control_icon', None)) is not None:
+            apply_icon(button, name, button.accessible_name, preserve_layout=True,
+                       size=READER_LAYOUT.document_icon_extent)
+        row.insert(index, button)
+    row._document_tools = controls
+
+
 def surface(widget):
     if type(widget._impl).__module__.startswith('toga_iOS.'):
         from rubicon.objc import ObjCClass

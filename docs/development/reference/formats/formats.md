@@ -431,6 +431,22 @@ The existing `image_header` PNG/JPEG/WebP contract is unchanged.
 label alone. Dimensions are positive integers of up to six digits; malformed
 hints stay literal. Desktop and native Markdown renderers share this parser.
 
+## Raster input
+
+`formats.image_headers.raster_header(data, max_bytes=limit)` probes dimensions without decoding pixels. It accepts PNG, JPEG, WebP, GIF, BMP, TIFF and TGA headers. `formats.image_frames.pillow_frame` loads the first frame, applies orientation and optionally fits it to a target. It imports Pillow when called and returns a Pillow image owned by the caller.
+
+## Local WebP conversion
+
+Use `formats.image_conversion.convert_to_webp(path, max_long_edge=1600)` for a verified WebP beside the source. By default it retains the source, skips animated or multipage input, and publishes only when the output is smaller than 75 percent of the original. Pass `maximum_size_ratio=None` to accept any output size. Pass `replace_source=True` when replacing or discarding the original is part of the caller's workflow. Re-encoding an existing WebP at the same path requires this explicit option. The conversion rejects symbolic-link sources and refuses to overwrite a separate existing WebP destination.
+
+`formats.image_conversion.webp_available()` checks for Pillow and its WebP codec. Applications can use it to offer the conversion command only when available. Install Pillow in the environment that runs the conversion. Header probes and the rest of commonUtils can run without it.
+
+## JPEG EXIF comments
+
+Use `integrations.wrappers.piexifWrapper.jpg_set_exif_comments(path, comments)` for one JPEG or `set_jpg_exif_comments_batch(folder, recursive, comments, report=..., cancelled=...)` for a folder. The writer sets Windows XPComment (tag 40092), preserves the JPEG pixel data, saves a `.before-comments` sibling on the first edit, and reports whether each JPEG changed. A folder run honors cancellation between files and returns a batch result plus the per-file change flags.
+
+Comment editing imports the optional `piexif` package when called. It runs independently of Pillow and the WebP codec.
+
 ## Optional Pillow encoding
 
 `image_encoding.encode_image(source, allocate_output=..., extension=..., quality=...,
@@ -438,7 +454,7 @@ max_long_edge=None, max_height=None, preserve_alpha=True)` applies EXIF orientat
 ICC conversion when needed, proportional LANCZOS resizing, and JPEG/WebP encoding.
 It preserves remaining EXIF and updates existing dimension tags. WebP retains alpha
 when requested; JPEG discards alpha. WebP uses method 6; JPEG uses optimization.
-Pillow is required only by this optional module.
+Encoding and grayscale detection require Pillow. WebP encoding also requires a Pillow build with WebP support.
 
 `quality` may be an integer or a callback evaluated after source metadata is read.
 `image_is_color` provides chroma-based classification, including uniform tints.

@@ -171,8 +171,12 @@ def apple_backend(interface):
     from toga_iOS.widgets.imageview import ImageView
     from rubicon.objc import ObjCClass, CGRect, CGSize, CGPoint, UIEdgeInsets, SEL
     class Backend(ImageView):
+        def create_picture(self):
+            factory = getattr(self.interface, 'apple_picture_factory', None)
+            return factory() if factory else ObjCClass('UIImageView').alloc().init()
+
         def create(self):
-            self.picture = ObjCClass('UIImageView').alloc().init()
+            self.picture = self.create_picture()
             self.picture.contentMode = 1
             self.last_size = None
             self.lens = self.lens_picture = None
@@ -280,7 +284,7 @@ def apple_backend(interface):
                 self.lens_less.setEnabled(percent > levels[0])
                 self.lens_more.setEnabled(percent < levels[-1])
             else:
-                # Dragging only translates existing layers. Setting UIImageView
+                # Dragging only translates existing layers. Setting picture view
                 # and UIButton frames repeatedly schedules layout/content work.
                 self.lens.center = CGPoint(rect.origin.x + x + width / 2, rect.origin.y + y + height / 2)
                 self.lens_more.center = CGPoint(rect.origin.x + left + 16.5, rect.origin.y + top + 16.5)
@@ -297,7 +301,7 @@ def apple_backend(interface):
             self.lens.layer.borderWidth = 2
             self.lens.layer.borderColor = ObjCClass('UIColor').whiteColor.CGColor
             self.lens.backgroundColor = ObjCClass('UIColor').blackColor
-            self.lens_picture = ObjCClass('UIImageView').alloc().init()
+            self.lens_picture = self.create_picture()
             self.lens_picture.image = self.picture.image
             self.lens.addSubview(self.lens_picture)
             parent.addSubview(self.lens)
@@ -402,6 +406,7 @@ def android_backend(interface):
 
 
 class ImageCanvas(toga.ImageView):
+    apple_picture_factory = None  # Optional host-supplied UIView with an image property.
     magnifier_levels = MAGNIFIER_ZOOMS
     def __init__(self, *args, on_page=None, on_toggle=None, on_tap=None, page_swipes_at_edges=False, magnifier_enabled=False, magnifier_zoom=190, on_magnifier_zoom=None, page_axis='horizontal', description='Image. Pinch to zoom; swipe at fit size to change images.', **kwargs):
         if page_axis not in ('horizontal', 'vertical'):

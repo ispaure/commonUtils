@@ -137,3 +137,7 @@ UI and document picker remain future host integrations.
 a parent-owned, single-shot 300 ms timer. The callback receives no arguments by
 default; pass_text=True supplies the latest field text. Each edit restarts the
 timer. Explicit Find/Next/Previous commands can still execute immediately.
+
+## Still-image display
+
+`ui.pyside.raster.raster_image(data)` decodes image bytes to a QImage. Hosts can call `install_raster_decoder` to supply their own codec selection. `ui.pyside.image_view.ImageView` displays a QPixmap with fit-to-window or fit-to-width sizing, smooth wheel zoom and direct trackpad pinch. Create the view on the Qt GUI thread and call `set_pixmap` to display the image.

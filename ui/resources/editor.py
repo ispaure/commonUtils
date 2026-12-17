@@ -108,26 +108,34 @@ class ResourceTextWindow(qt.QMainWindow):
         if self.pending_close:
             self.close()
 
+    def close_revision(self):
+        return self.editor.document().revision()
+
+    def preflight_close(self):
+        from ..document_host import CloseOutcome
+        if self.operations.busy or self.operation.busy:
+            return CloseOutcome.PENDING
+        if self.editor.document().isModified():
+            buttons = qt.QMessageBox.StandardButton
+            answer = qt.QMessageBox.question(self, 'Unsaved private draft', 'Save your changes before closing?',
+                                             buttons.Save | buttons.Discard | buttons.Cancel)
+            if answer == buttons.Save:
+                return CloseOutcome.PENDING if self.save() else CloseOutcome.VETOED
+            if answer != buttons.Discard:
+                return CloseOutcome.VETOED
+        return CloseOutcome.ACCEPTED
+
     def closeEvent(self, event):
+        from ..document_host import CloseOutcome, close_is_approved
         from .picker import resource_tasks_pending
         if resource_tasks_pending(self):
             self.pending_close = True
             event.ignore()
             return
-        if self.operation.busy:
-            self.pending_close = True
-            event.ignore()
-            return
-        if self.editor.document().isModified():
-            answer = qt.QMessageBox.question(self, 'Unsaved private draft', 'Save your changes before closing?',
-                qt.QMessageBox.StandardButton.Save | qt.QMessageBox.StandardButton.Discard | qt.QMessageBox.StandardButton.Cancel)
-            if answer == qt.QMessageBox.StandardButton.Save:
-                self.pending_close = True
-                self.save()
-                event.ignore()
-                return
-            if answer != qt.QMessageBox.StandardButton.Discard:
-                self.pending_close = False
+        if not close_is_approved(self):
+            result = self.preflight_close()
+            if result is not CloseOutcome.ACCEPTED:
+                self.pending_close = result is CloseOutcome.PENDING
                 event.ignore()
                 return
         self.choice.close()

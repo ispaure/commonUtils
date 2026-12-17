@@ -30,7 +30,7 @@ def cancel_document_picker(window):
         picker[0].cancel()
 
 
-async def pick_document(app, *, title='Open document'):
+async def pick_document(app, *, title='Open document', images_only=False):
     current = get_os()
     if current is OS.ANDROID:
         from java import jclass
@@ -38,7 +38,7 @@ async def pick_document(app, *, title='Open document'):
         Activity = jclass('android.app.Activity')
         intent = Intent(Intent.ACTION_OPEN_DOCUMENT)
         intent.addCategory(Intent.CATEGORY_OPENABLE)
-        intent.setType('*/*')
+        intent.setType('image/*' if images_only else '*/*')
         intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         future = asyncio.get_running_loop().create_future()
         def complete(code, data):
@@ -48,13 +48,13 @@ async def pick_document(app, *, title='Open document'):
         uri = await future
         return (AndroidDocuments(app._impl.native.getContentResolver()), uri) if uri else None
     if current is OS.IOS:
-        return await pick_ios(app)
+        return await pick_ios(app, images_only=images_only)
     import toga
     path = await app.main_window.dialog(toga.OpenFileDialog(title))
     return (LocalDocuments(), path) if path else None
 
 
-async def pick_ios(app, export_path=None):
+async def pick_ios(app, export_path=None, *, images_only=False):
     global _ios_delegate_class
     from rubicon.objc import ObjCClass, ObjCProtocol, objc_method
     key = app.main_window.id
@@ -77,7 +77,7 @@ async def pick_ios(app, export_path=None):
     # private storage while access is held, so no permission/bookmark is retained.
     if export_path is None:
         picker = ObjCClass('UIDocumentPickerViewController').alloc().initWithDocumentTypes(
-            ['public.data'], inMode=1)
+            ['public.image' if images_only else 'public.data'], inMode=1)
     else:
         url = ObjCClass('NSURL').fileURLWithPath(str(export_path))
         picker = ObjCClass('UIDocumentPickerViewController').alloc().initWithURL(url, inMode=2)

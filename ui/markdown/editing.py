@@ -107,12 +107,12 @@ class MarkdownEditingMixin:
         set_painted_icon(action, FormattingIcon, 'quote')
         self._build_table_actions()
         self.format_buttons = {}
-        self.navigation_toolbar.insertWidget(2, self.editor_toolbar)
+        self.toolbar.insertWidget(2, self.editor_toolbar)
         for index, (glyph, action) in enumerate((('bold', self.bold_action), ('italic', self.italic_action),
                                                 ('undo', self.undo_action), ('redo', self.redo_action))):
             button = reader_button(self, action.text(), action=action)
             button.setToolButtonStyle(qt.Qt.ToolButtonStyle.ToolButtonIconOnly)
-            self.navigation_toolbar.insertWidget(2 + index, button)
+            self.toolbar.insertWidget(2 + index, button)
             self.format_buttons[glyph] = button
             button.hide()
         self.editor_toolbar.hide()
@@ -154,7 +154,7 @@ class MarkdownEditingMixin:
         self.find_button = reader_button(self, 'Find in this page', icon='search')
         self.find_button.setToolTip('Find in this page (Ctrl+F / ⌘F)')
         self.find_button.clicked.connect(self.show_find)
-        self.navigation_toolbar.addWidget(self.find_button)
+        self.toolbar.insertWidget(self.toolbar.indexOf(self.toc_button) + 1, self.find_button)
         self.find_bar.hide()
         for action in (self.cut_action, self.paste_action, self.bold_action, self.italic_action, self.code_action, self.link_action):
             action.setEnabled(False)

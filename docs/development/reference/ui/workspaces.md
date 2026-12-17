@@ -33,6 +33,89 @@ remove their workspace tab immediately, before cooperative shutdown begins.
 Their owners stay alive until `prepare_close()` succeeds after an `idle` signal.
 
 
+## Operations for workspace hosts
+
+| Intent | Public operation |
+| --- | --- |
+| Select a local dock | `workspace.activate_tab(dock)` selects it without raising or activating the containing window. It returns whether the dock is active. |
+| Read current ownership | `dock.workspace` identifies the current owner. `workspace.active_view` identifies the selected view in that owner. Observe `owner_changed` after a transfer and `active_changed` after selection. |
+| Configure the empty state | `workspace.set_empty_content(message_or_widget)` keeps the native docking target and transfers widget ownership to it. `workspace.empty_content` gives access to the current content. |
+| Close a tab | `workspace.request_tab_close(dock)` returns a cooperative close outcome. Hosted documents keep using `document_host.close_document(window)` when the document owns its close event. |
+| Move a tab or group | Call `destination.adopt(dock)` or `destination.adopt_group(docks)` and check the Boolean result. `return_to_main(dock)` handles explicit docking back. |
+| Check window shutdown | `workspace.closing` reports the committed shutdown phase. Use the close outcome and idle signals for pending tab decisions. |
+
+Existing activation, empty target, and closing internals remain available to
+older callers. Native floating under `policy=None` remains supported alongside
+policy-managed detached containers.
+
+## Desktop tab presentation
+
+Empty, single and grouped headers use the primary profile. The default strip
+is 32 logical pixels with 26 px close, new and return buttons. Grouped tabs
+have bounded, content-aware widths and scroll when the available strip is too
+narrow. Titles are centered, with close controls at the trailing edge of their
+tabs. The new-tab button stays at the trailing edge of the strip. Tab strips
+grow to fit larger fonts, and a policy's `header_height` sets a minimum.
+
+A detached container may use its native title for a single tab. A view can
+provide a `workspace_controls` layout for local new-tab and return buttons.
+Views without a layout retain a header when needed for the local new-tab
+command. A view can publish safe resource identity as `workspace_tab_tooltip`
+and unsaved state as the boolean `workspace_tab_dirty` property. The workspace
+uses a fixed-size dirty marker and keeps the detached caption up to date.
+See [scoped tabs](scoped_tabs.md) for nested groups.
+
+The native dock-tab adapter reads Qt's opaque tab data and matches it to live
+dock identities. Its lookup tables are local to one reconciliation or hit
+test, so recreated bars and transferred docks use the current layout. Unknown
+tab data is skipped. Recheck native dock mapping when changing the Qt or
+Shiboken version.
+
+
+A host can set `WorkspacePolicy.split_pane_width` to opt into width-aware
+horizontal splits. This is a logical-pixel readability floor per pane. The
+workspace also accounts for each view's minimum hint and the split dividers.
+When the existing partition outgrows the available width, the same docks
+share a tab strip. The split returns with a 24 px margin to avoid toggling
+during small resizes. In-strip reordering updates order within each remembered
+group. New and transferred tabs join their anchor group. An empty group is
+discarded. The checkpoint captures the intended split and selected tabs.
+
+## Close decisions and retirement
+
+Use `WorkspacePolicy.minimum_main_tabs` and `minimum_detached_tabs` to set the
+two container minima. The legacy `keep_one_tab` argument protects the main
+workspace. `allow_detach`, `allow_last_tab_detach`, `placements`, `max_tabs`
+and `max_groups` govern transfers. `allow_new_tabs` governs the new-tab
+command. The single-tab visibility settings and `header_height` govern the
+header. The default `close_strategy="view"` honors background retirement.
+Use `"visible"` to keep a pending workspace dock attached.
+
+A view with unsaved data implements `preflight_close()` and returns a
+`document_host.CloseOutcome`. Keep the view, buffer, selection and workers
+available when another tab can still veto. Save may write to storage during
+preflight. Discard takes effect after all user decisions succeed. A view can
+implement `finish_close_decision()` for fallible storage work at that point.
+An optional `close_revision()` returns an equality-comparable draft revision
+so edits made during a pending close invalidate earlier approval.
+
+`Workspace.request_tab_close(dock)` and `request_window_close()` return
+`ACCEPTED`, `VETOED` or `PENDING`. A successful preflight calls the view's
+`commit_close()`, or its legacy `prepare_close()`. The latter returns true when
+the view can be disposed. A pending view emits `idle` after progress and
+retains its resources until its owner can finish. The shutdown entry point
+`Workspace.prepare_close()` includes detached workspaces and retiring docks.
+A move publishes `owner_changed` at transfer commit. Docking hides carry no
+close decision.
+
+A hosted document keeps its native close handler. During commit it can use
+`document_host.close_is_approved(self)` to consume the preceding decision
+without prompting again. A document whose native close can only wait for work
+may declare `close_without_veto = True`. An external document with only a
+veto-capable native handler must decide first at commit. With two such
+handlers the host retains all tabs and asks for individual close. Implementing
+`preflight_close()` enables coordinated close for those documents.
+
 ## Split layout planning
 
 `workspace_layout.split_at` captures tab order, active tabs and visible geometry
@@ -43,6 +126,23 @@ geometry is unavailable. Qt application then builds the split skeleton, resizes
 it and restores tab groups/activation in that order. This is an internal layout
 representation; transfer approval, rollback and cooperative closing stay with
 `Workspace`.
+
+### Moving several docks
+
+Call `destination.adopt_group(docks, placement=..., anchor=...)` with live
+docks from one other workspace. It checks the combined tab count, dock group
+and last-tab policy before moving any widget. A side drop places the incoming
+split tree beside the target group. A center drop combines its active group
+with the target tabs. An explicit `before=True` or `False` places that group
+immediately before or after the anchor. An empty destination takes the source
+layout. Qt sizes these groups to fit the receiving window.
+
+A successful transfer keeps the same docks, views and worker owners. It
+publishes the new owners after arranging the entire layout, then schedules
+cleanup of the emptied source. A rejected transfer returns `False`. A layout
+failure restores both owners' tab lists, selection and Qt layout state before
+returning. Native title-bar drops and **Dock back to main window** use this
+operation for all tabs in the detached container.
 
 ## Passive archive contents
 
@@ -178,3 +278,53 @@ Presentation, `document_creation_scope(origin)`, open/retained checks and close
 completion callbacks resolve the same destination. Hosts own records, feature
 admission, session identity and navigation. Registration does not impose a feature
 registry or persistence policy on consumers.
+
+A host may return `False` from `present` to decline a transfer. In that case
+`show_document` returns `None`. Capture `document_creation_scope(origin)`
+before dispatching asynchronous work, enter it on GUI completion, and release
+the request if the host yields `False` for a retired origin.
+
+## Tab commands
+
+Primary tabs resolve their containing dock at invocation. Context actions use
+the clicked tab, and the focused tab group handles Control+Tab and its reverse.
+The primary launcher receives the current workspace. Hosts that publish editor
+Close or project/library Close shortcuts disable the overlapping workspace
+binding. `workspace_tab_actions()` can supply feature-owned label and callback
+pairs. The callback checks any storage permissions and resolves the resource
+again when it runs.
+
+Scoped adapters use `tab_commands.populate_scoped_menu()` with their own close
+operation and the shared group controller. A bulk tab command stops at the
+first refused or pending close. Native whole-window close retains its separate
+preflight and retirement contract.
+
+## Optional layout checkpoints
+
+`persistence.workspace_topology.validate` checks the version 1 document before
+any view opens. The first window is the main host. Each window has an ordered
+split tree of axes and relative sizes, or a tab group with ordered view/resource
+IDs, selected view and a group ID. A main window may be empty. Active group
+IDs are local to their window. Identifiers are opaque 32-character hexadecimal
+tokens. View IDs are unique across the snapshot. Separate views may refer to
+the same resource. Use these same nodes for confined groups with the host's own
+split and admission limits.
+
+For policy-backed Qt containers, `ui.workspaces.workspace_checkpoint.capture(main,
+identify)` calls the adapter with a view. Return its opaque view/resource pair for
+an admitted resource or None to omit it. The adapter owns path admission, secrets,
+payloads and save timing. No widget titles, tooltips or Qt state blobs enter this
+format. Window placement uses a hashed screen identifier, logical DPI, available
+screen rectangle and logical frame rectangle. Restoration scales work-area
+fractions and clamps the frame on a remaining screen. Qt supplies logical units
+at the current display scale.
+
+`restore(main, document, open_view, detached=True)` takes an empty host and
+calls `open_view(workspace, view_id, resource_id)` to obtain an admitted dock.
+Resource loads can finish asynchronously inside its view. A cancelled or
+unavailable open returns None. The result contains the missing view IDs so
+the caller can preserve their records. Passing `detached=False` places detached
+tabs in the active main group. A hidden restored host applies split proportions
+when its first viewport is shown. Capture and publication belong to the main
+host after completed transfers. Legacy floating QDockWidgets have no container
+checkpoint adapter.

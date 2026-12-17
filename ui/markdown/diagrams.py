@@ -113,18 +113,21 @@ class MermaidRenderer(qt.QObject):
                                        if self.errors else 'Mermaid diagrams rendered. Your Markdown file is unchanged.')
 
     def _finished(self, code, status):
-        if self.current is None:
+        if self.current is None or self.cancelled:
             return
         self.timer.stop()
         image = qt.QImage()
-        if self.workspace:
-            reader = qt.QImageReader(str(Path(self.workspace.name) / 'output.png'))
-            size = reader.size()
-            if size.isValid() and size.width() * size.height() <= 16_000_000:
-                image = reader.read()
-            # QImageReader retains its source handle on Windows until destroyed.
-            del reader
-        if code == 0 and status == qt.QProcess.ExitStatus.NormalExit and not image.isNull() and image.width() * image.height() <= 16_000_000:
+        if self.workspace and code == 0 and status == qt.QProcess.ExitStatus.NormalExit:
+            from ...filesystem.pinned import read_pinned_file
+            from ..pyside.raster import raster_image
+            try:
+                data = read_pinned_file(Path(self.workspace.name) / 'output.png',
+                                        limit=16 * 1024 * 1024, cancelled=lambda: self.cancelled)
+            except (OSError, ValueError):
+                pass
+            else:
+                image = raster_image(data, pixel_limit=16_000_000)
+        if not image.isNull() and image.width() * image.height() <= 16_000_000:
             self.images[self.current] = image
             while len(self.images) > 24:
                 self.images.popitem(last=False)

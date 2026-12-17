@@ -76,7 +76,9 @@ def update_preview_visibility(browser, selected):
     if browser.preview_panel.parentWidget() is not browser.splitter:
         browser.splitter.addWidget(browser.preview_panel)
         browser.preview_panel.setMinimumWidth(220)
-    visible = mode != 3 and browser.preview_toggle.isChecked() and browser.navigation.directory is not None
+    compact = getattr(browser, 'compact_toolbar', None)
+    visible = (mode != 3 and browser.preview_toggle.isChecked() and browser.navigation.directory is not None
+               and (compact is None or compact.side_preview))
     opening = visible and browser.preview_panel.isHidden()
     browser.preview_panel.setVisible(visible)
     if opening:

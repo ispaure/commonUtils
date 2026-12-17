@@ -248,9 +248,17 @@ class FileActions(TrashActionsMixin, qt.QObject):
             qt.QTimer.singleShot(0, self, lambda: self._discard_deselected_rename(pending))
 
     def _discard_deselected_rename(self, pending):
-        if (self._rename_selection is pending and pending[1].isValid()
-                and not self.browser.views.selected_rows()):
-            self._rename_selection = None
+        if (self._rename_selection is not pending or not pending[1].isValid()
+                or self.browser.views.selected_rows()):
+            return
+        try:
+            pending[0].lstat()
+        except FileNotFoundError:
+            # The stale model row can outlive both the path and its selection.
+            return
+        except OSError:
+            pass
+        self._rename_selection = None
 
     def _restore_rename_selection(self, pending):
         if self._rename_selection is not pending:

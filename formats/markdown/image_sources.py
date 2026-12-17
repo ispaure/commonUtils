@@ -12,13 +12,16 @@ __status__ = 'Production'
 
 # ----------------------------------------------------------------------------------------------------------------------
 
-def folder_image_source(provider, document, *, root=None, resolve=None, max_total_bytes=16 * 1024 * 1024):
+def folder_image_source(provider, document, *, root=None, resolve=None, max_total_bytes=16 * 1024 * 1024,
+                        raster_transform=None):
     """Resolve relative images, with optional library-root/attachment fallbacks."""
     import posixpath
     from urllib.parse import urlsplit
     from . import link_path_names
-    from ...formats.image_headers import image_header, gif_header
+    from ...formats.image_headers import raster_header
     MAX_IMAGE = 8 * 1024 * 1024
+    browser_formats = ('.png', '.jpg', '.jpeg', '.webp', '.gif')
+    extra_formats = ('.bmp', '.tga', '.tif', '.tiff') if raster_transform is not None else ()
     if type(max_total_bytes) is not int or max_total_bytes <= 0:
         raise ValueError('Image preview byte budget must be a positive integer.')
     budget_message = f'Images exceed the {max_total_bytes / (1024 * 1024):g} MiB preview budget.'
@@ -45,7 +48,7 @@ def folder_image_source(provider, document, *, root=None, resolve=None, max_tota
         if parsed.scheme or parsed.netloc or parsed.query:
             return None
         names = link_path_names(parsed.path)
-        if not names[0].lower().endswith(('.png', '.jpg', '.jpeg', '.webp', '.gif')):
+        if not names[0].lower().endswith(browser_formats + extra_formats):
             return None
         candidates = []
         for path_text in names:
@@ -97,17 +100,22 @@ def folder_image_source(provider, document, *, root=None, resolve=None, max_tota
             data = stream.read(MAX_IMAGE + 1)
         if provider.entry(path) != before:
             raise ValueError('Image changed while rendering Markdown.')
-        header = (gif_header(data, max_bytes=MAX_IMAGE) if data[:6] in (b'GIF87a', b'GIF89a')
-                  else image_header(data, max_bytes=MAX_IMAGE))
+        header = raster_header(data, max_bytes=MAX_IMAGE)
         if header.animated and header.format != 'gif':
             raise ValueError('Animated WebP images are not supported.')
-        if (header.width > 8192 or header.height > 8192
+        if (min(header.width, header.height) < 1 or header.width > 8192 or header.height > 8192
                 or header.width * header.height > 16_000_000):
             raise ValueError('Image dimensions exceed the mobile 16-megapixel limit.')
+        mime = 'image/' + header.format
+        if header.format not in ('gif', 'jpeg', 'png', 'webp'):
+            if raster_transform is None:
+                return None
+            mime, data = raster_transform(data)
+            if len(data) > MAX_IMAGE:
+                raise ValueError('The rendered image exceeds the 8 MiB size limit.')
         if used + len(data) > max_total_bytes:
             raise ValueError(budget_message)
         used += len(data)
-        mime = 'image/' + header.format
         image = mime, data
         cache[path] = before, image
         return image
@@ -115,12 +123,12 @@ def folder_image_source(provider, document, *, root=None, resolve=None, max_tota
 
 
 
-def local_image_source(document, root):
+def local_image_source(document, root, *, raster_transform=None):
     """Build a provider-scoped source for a local Markdown wiki page."""
     from pathlib import Path
     from ...runtime.resources.local import LocalFiles
     root, document = Path(root).resolve(), Path(document).resolve()
-    return folder_image_source(LocalFiles(root), document.relative_to(root).as_posix())
+    return folder_image_source(LocalFiles(root), document.relative_to(root).as_posix(), raster_transform=raster_transform)
 
 
 def image_failure_reason(error):

@@ -65,7 +65,12 @@ class AndroidFileListAppearanceTests(unittest.TestCase):
             impl.listener.onContext(0, impl.generation)
             impl.interface.on_select.assert_called_once()
             impl.interface.row_visible.assert_called_once_with(0)
-            impl.interface.on_primary_action.assert_called_once_with(row=current)
+            impl.interface.on_primary_action.assert_called_once()
+            arguments = impl.interface.on_primary_action.call_args.kwargs
+            self.assertIs(arguments['row'], current)
+            native.getRowActionView.assert_not_called()
+            self.assertIs(arguments['anchor'](), native.getRowActionView.return_value)
+            native.getRowActionView.assert_called_once_with(0, impl.generation)
 
     def test_palette_refresh_updates_group_outline_and_selection_together(self):
         modules = {

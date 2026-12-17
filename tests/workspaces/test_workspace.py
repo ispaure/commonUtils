@@ -22,6 +22,8 @@ from commonUtils.tests.qt_test_case import QtTestCase
 from unittest.mock import Mock, patch
 from commonUtils.ui import pyside as qt
 from commonUtils.ui.workspaces.workspace import Workspace
+from commonUtils.ui.workspaces.scoped_tabs import ScopedTabBar
+from commonUtils.ui.workspaces.tab_metrics import PRIMARY_TABS, SECONDARY_TABS
 
 
 class View(qt.QLabel):
@@ -278,57 +280,135 @@ class WorkspaceTests(QtTestCase):
         header = dock.tab_header
         self.assertEqual(workspace.findChildren(qt.QToolBar), [])
         self.assertGreater(header.width(), workspace.width() * .95)
+        self.assertEqual(header.title.x() + header.title._title_rect().center().x(),
+                         header._tab_rect().center().x())
         self.assertGreaterEqual(header.close_button.x(), header.title.geometry().right())
         self.assertGreater(header.new_button.x(), header.width() - header.new_button.width() - 3)
-        self.assertEqual(header.new_button.size(), qt.QSize(28, 28))
-        self.assertEqual(header.close_button.size(), qt.QSize(28, 28))
+        self.assertEqual(header.new_button.size(), qt.QSize(PRIMARY_TABS.button, PRIMARY_TABS.button))
+        self.assertEqual(header.close_button.size(), qt.QSize(PRIMARY_TABS.button, PRIMARY_TABS.button))
         self.assertFalse(header.close_button.icon().isNull())
-        image = header.close_button.icon().pixmap(20, 20).toImage()
+        image = header.close_button.icon().pixmap(header.close_button.iconSize()).toImage()
         pixels = [(x, y) for y in range(image.height()) for x in range(image.width())
                   if image.pixelColor(x, y).alpha() > 0]
         self.assertAlmostEqual((min(x for x, _ in pixels) + max(x for x, _ in pixels)) / 2,
                                (image.width() - 1) / 2, delta=1)
         self.assertAlmostEqual((min(y for _, y in pixels) + max(y for _, y in pixels)) / 2,
                                (image.height() - 1) / 2, delta=1)
-        self.assertEqual(header.height(), 30)
-        self.assertAlmostEqual(header.new_button.font().pointSizeF(), header.font().pointSizeF() * 1.5)
+        self.assertEqual(header.height(), PRIMARY_TABS.height_for(header))
+        self.assertEqual(header.new_button.iconSize(), qt.QSize(PRIMARY_TABS.glyph, PRIMARY_TABS.glyph))
+        self.assertIsNot(header.new_button.focusPolicy(), qt.Qt.FocusPolicy.NoFocus)
         header.close_button.click()
         self.settle()
         self.assertEqual(workspace.docks, [])
         self.assertTrue(workspace.empty_new_button.isVisible())
 
-    def test_tabs_share_width_after_resize_and_close_the_clicked_view(self):
+    def test_tabs_have_bounded_content_width_and_close_the_clicked_view(self):
         workspace = self.create()
         first = workspace.add_view('first')
+        workspace.active_dock.setWindowTitle('Short')
         workspace.active_dock.tab_header.new_button.click()
         self.settle()
         second = workspace.active_view
+        workspace.active_dock.setWindowTitle('A longer document title for a workspace tab')
         bar = self.tab_bar(workspace)
+        self.assertFalse(bar.drawBase())
+        for index in range(bar.count()):
+            spacer = bar.tabButton(index, qt.QTabBar.ButtonPosition.LeftSide)
+            close = bar.tabButton(index, qt.QTabBar.ButtonPosition.RightSide)
+            self.assertEqual(spacer.width(), close.width())
+            self.assertTrue(spacer.testAttribute(qt.Qt.WidgetAttribute.WA_TransparentForMouseEvents))
         for width in (900, 600, 1200):
-            workspace.parentWidget().resize(width, 600)
-            self.settle()
-            widths = [bar.tabRect(index).width() for index in range(2)]
-            self.assertEqual(widths[0], widths[1])
-            self.assertLess(abs(sum(widths) - (bar.width() - 32)), 3)
-            self.assertGreaterEqual(bar.workspace_plus.x(), bar.tabRect(1).right())
+            with self.subTest(width=width):
+                workspace.parentWidget().resize(width, 600)
+                self.settle()
+                widths = [bar.tabRect(index).width() for index in range(2)]
+                self.assertLess(widths[0], widths[1])
+                self.assertGreaterEqual(min(widths), PRIMARY_TABS.minimum_width)
+                self.assertLessEqual(max(widths), PRIMARY_TABS.maximum_width)
+                self.assertGreater(bar.workspace_plus.x(), bar.tabRect(1).right())
+                self.assertEqual(bar.workspace_plus.geometry().right(), bar.width() - 3)
         first_index = next(index for index in range(2) if workspace._tab_dock(bar, index).widget() is first)
         button = bar.tabButton(first_index, qt.QTabBar.ButtonPosition.RightSide)
         button.click()
         self.settle()
         self.assertEqual(len(workspace.docks), 1)
         self.assertIs(workspace.active_view, second)
-        self.assertEqual(workspace.active_dock.tab_header.height(), 30)
+        header = workspace.active_dock.tab_header
+        self.assertEqual(header.height(), PRIMARY_TABS.height_for(header))
 
-    def test_document_tabs_share_the_entire_width_without_a_new_tab_gap(self):
+    def test_document_tabs_without_new_tab_allocate_no_plus_or_scroll_gap(self):
         workspace = self.create()
         workspace.allow_new_tabs = False
         workspace.add_view('first'); workspace.add_view('second')
         self.settle()
         bar = self.tab_bar(workspace)
         for width in (900, 600, 1200):
-            workspace.parentWidget().resize(width, 600); self.settle()
-            self.assertLess(abs(sum(bar.tabRect(i).width() for i in range(2)) - bar.width()), 3)
-            self.assertFalse(bar.workspace_plus.isVisible())
+            with self.subTest(width=width):
+                workspace.parentWidget().resize(width, 600)
+                self.settle()
+                self.assertFalse(bar.workspace_plus.isVisible())
+                self.assertFalse(bar.findChild(qt.QToolButton, 'ScrollRightButton').isVisible())
+                self.assertEqual(bar.tabRect(0).right() + 1, bar.tabRect(1).left())
+                self.assertLess(bar.tabRect(1).right(), bar.width())
+
+    def test_primary_height_tracks_font_without_moving_dirty_controls(self):
+        workspace = self.create()
+        first = workspace.add_view()
+        for pixels in (12, 32, 48):
+            with self.subTest(font_pixels=pixels):
+                font = workspace.font()
+                font.setPixelSize(pixels)
+                workspace.setFont(font)
+                self.settle()
+                header = workspace.active_dock.tab_header
+                self.assertGreaterEqual(header.height(), pixels)
+                rect = header.close_button.geometry()
+                first.setProperty('workspace_tab_dirty', True)
+                workspace.header_presentation.refresh()
+                self.assertEqual(header.close_button.geometry(), rect)
+                self.assertIn('unsaved', header.close_button.accessibleName())
+                first.setProperty('workspace_tab_dirty', False)
+        workspace.add_view()
+        self.settle()
+        bar = self.tab_bar(workspace)
+        self.assertEqual(bar.height(), PRIMARY_TABS.height_for(bar))
+        self.assertEqual(bar.height(), bar.tabRect(0).height())
+
+    def test_secondary_height_and_controls_across_counts_and_font_sizes(self):
+        group = qt.QTabWidget()
+        bar = ScopedTabBar(group, group, lambda: [group], Mock())
+        group.setTabBar(bar)
+        group.setTabsClosable(True)
+        group.resize(560, 300)
+        group.show()
+        for pixels in (12, 24, 36):
+            with self.subTest(font_pixels=pixels):
+                font = group.font()
+                font.setPixelSize(pixels)
+                group.setFont(font)
+                view = qt.QLabel('buffer')
+                view.setProperty('workspace_tab_tooltip', '/fixture/nested/long-name.txt')
+                index = group.addTab(view, 'Long document name')
+                self.app.processEvents()
+                single_height = bar.height()
+                self.assertEqual(single_height, SECONDARY_TABS.height_for(bar))
+                self.assertLess(single_height, PRIMARY_TABS.height_for(bar))
+                self.assertEqual(bar.tabToolTip(index), view.property('workspace_tab_tooltip'))
+                button = bar.tabButton(index, qt.QTabBar.ButtonPosition.RightSide)
+                self.assertEqual(button.size(), qt.QSize(22, 22))
+                self.assertEqual(button.iconSize(), qt.QSize(14, 14))
+                rect = bar.tabRect(index)
+                view.setProperty('workspace_tab_dirty', True)
+                bar.refresh_tab_details(index)
+                self.assertEqual(rect, bar.tabRect(index))
+                self.assertIn('unsaved', button.accessibleName())
+                group.addTab(qt.QLabel('second'), 'Another document')
+                self.app.processEvents()
+                self.assertEqual(bar.height(), single_height)
+                self.assertEqual(bar.tabRect(index).height(), single_height)
+                self.assertTrue(bar.tabRect(index).contains(button.geometry()))
+                group.removeTab(1)
+                group.removeTab(0)
 
     def test_tab_context_menu_closes_target_and_cooperative_close_can_refuse(self):
         workspace = self.create()
@@ -339,18 +419,55 @@ class WorkspaceTests(QtTestCase):
         index = next(index for index in range(2) if workspace._tab_dock(bar, index).widget() is first)
         pos = bar.tabRect(index).center()
         event = qt.QContextMenuEvent(qt.QContextMenuEvent.Reason.Mouse, pos, bar.mapToGlobal(pos))
-        actions, callbacks = [], []
-        menu = Mock()
-        menu.addAction.side_effect = lambda title, callback: (actions.append(title), callbacks.append(callback))
-        menu.exec.side_effect = lambda position: callbacks[-1]()
-        with patch('commonUtils.ui.workspaces.workspace.qt.QMenu', return_value=menu), patch.object(first, 'prepare_close', return_value=False):
-            self.app.sendEvent(bar, event)
-        self.assertEqual(actions, ['Close tab'])
-        self.assertEqual(len(workspace.docks), 2)
-        with patch('commonUtils.ui.workspaces.workspace.qt.QMenu', return_value=menu):
-            self.app.sendEvent(bar, event)
+        menu = qt.QMenu(bar)
+        with patch.object(menu, 'exec', side_effect=lambda position: menu.actions()[0].trigger()):
+            with patch('commonUtils.ui.workspaces.workspace.qt.QMenu', return_value=menu), patch.object(first, 'prepare_close', return_value=False):
+                self.app.sendEvent(bar, event)
+            self.assertEqual([action.text() for action in menu.actions()],
+                             ['Close Tab', 'Close Others', 'Close All in Group'])
+            self.assertEqual(len(workspace.docks), 2)
+            self.assertEqual(workspace.active_dock.widget().state, 'second')
+            menu.clear()
+            with patch('commonUtils.ui.workspaces.workspace.qt.QMenu', return_value=menu):
+                self.app.sendEvent(bar, event)
         self.settle()
         self.assertEqual(len(workspace.docks), 1)
+        self.assertEqual(workspace.docks[0].widget().state, 'second')
+
+    def test_primary_cycling_and_close_others_keep_the_other_split(self):
+        import sys
+        from PySide6.QtTest import QTest
+        from commonUtils.ui.workspaces.workspace_policy import WorkspacePolicy
+
+        workspace = Workspace(qt.QLineEdit, policy=WorkspacePolicy())
+        self.hosts.append(workspace)
+        workspace.resize(1000, 650)
+        workspace.show()
+        first, second, third = [workspace.add_view(label) for label in ('First', 'Second', 'Third')]
+        a, b, c = [next(dock for dock in workspace.docks if dock.widget() is page)
+                   for page in (first, second, third)]
+        self.assertTrue(workspace.adopt(c, placement='right', anchor=b))
+        self.settle()
+        a.raise_()
+        workspace.raise_()
+        workspace.activateWindow()
+        self.app.setActiveWindow(workspace)
+        first.setFocus()
+        first.setCursorPosition(2)
+        self.wait_until(lambda: self.app.focusWidget() is first)
+        self.assertEqual(set(workspace.tab_group(a)), {a, b})
+        control = qt.Qt.KeyboardModifier.MetaModifier if sys.platform == 'darwin' else qt.Qt.KeyboardModifier.ControlModifier
+        QTest.keyClick(first, qt.Qt.Key.Key_Tab, control)
+        self.assertIs(workspace.active_view, second)
+        self.assertEqual(workspace.tab_group(c), [c])
+        QTest.keyClick(second, qt.Qt.Key.Key_Backtab, control | qt.Qt.KeyboardModifier.ShiftModifier)
+        self.assertIs(workspace.active_view, first)
+        self.assertEqual(first.cursorPosition(), 2)
+
+        menu = qt.QMenu(workspace)
+        workspace.populate_tab_menu(menu, b)
+        next(action for action in menu.actions() if action.text() == 'Close Others').trigger()
+        self.assertEqual(set(workspace.docks), {b, c})
 
     def test_title_changes_and_keyboard_actions_work_without_toolbar(self):
         workspace = self.create()
@@ -373,6 +490,7 @@ class WorkspaceTests(QtTestCase):
         self.settle()
         bar = self.tab_bar(workspace)
         plus = bar.workspace_plus
+        self.assertEqual(plus.geometry().right(), bar.width() - 3)
         for name in ('ScrollLeftButton', 'ScrollRightButton'):
             arrow = bar.findChild(qt.QToolButton, name)
             self.assertTrue(arrow.isVisible())
@@ -380,6 +498,34 @@ class WorkspaceTests(QtTestCase):
         plus.click()
         self.settle()
         self.assertEqual(len(workspace.docks), 17)
+
+    def test_overflow_controls_stay_separate_in_light_and_dark_palettes_with_larger_text(self):
+        original_palette = self.app.palette()
+        self.addCleanup(self.app.setPalette, original_palette)
+        for background, text in (('#fafafa', '#191919'), ('#202124', '#f2f2f2')):
+            with self.subTest(background=background):
+                palette = qt.QPalette(original_palette)
+                palette.setColor(qt.QPalette.ColorRole.Window, qt.QColor(background))
+                palette.setColor(qt.QPalette.ColorRole.WindowText, qt.QColor(text))
+                self.app.setPalette(palette)
+                workspace = self.create()
+                workspace.window().resize(650, 550)
+                for _ in range(16):
+                    workspace.add_view()
+                font = workspace.font()
+                font.setPixelSize(28)
+                workspace.setFont(font)
+                self.settle()
+                bar = self.tab_bar(workspace)
+                plus = bar.workspace_plus
+                self.assertTrue(plus.isVisible())
+                self.assertEqual(plus.palette().color(qt.QPalette.ColorRole.WindowText), qt.QColor(text))
+                self.assertEqual(bar.height(), PRIMARY_TABS.height_for(bar))
+                self.assertEqual(plus.geometry().right(), bar.width() - 3)
+                for name in ('ScrollLeftButton', 'ScrollRightButton'):
+                    arrow = bar.findChild(qt.QToolButton, name)
+                    self.assertTrue(arrow.isVisible())
+                    self.assertFalse(plus.geometry().intersects(arrow.geometry()))
 
     def test_single_header_keeps_native_double_click_detaching(self):
         from PySide6.QtTest import QTest

@@ -191,6 +191,8 @@ class ProcessProgressWindow(qt.QDialog):
         else:
             self.close()
 
+    close_without_veto = True
+
     def prepare_close(self):
         self.closing = True
         self.runner.cancel()

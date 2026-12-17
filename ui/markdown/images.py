@@ -27,7 +27,8 @@ def prepared_image(data, reason=''):
     """Decode prepared bytes or show the preparation/decoder failure."""
     if reason:
         return failed_image(reason)
-    image = qt.QImage.fromData(data) if data else qt.QImage()
+    from ..pyside.raster import raster_image
+    image = raster_image(data, pixel_limit=40_000_000) if data else qt.QImage()
     return failed_image('Invalid or unsupported image data.') if data and image.isNull() else image
 
 
@@ -79,7 +80,13 @@ def local_image_resource(kind, url, base):
     if kind == qt.QTextDocument.ResourceType.ImageResource:
         path = local_image_path(url, base)
         if path is not None:
-            return qt.QImage(str(path))
+            from ..pyside.raster import raster_image
+            from ...filesystem.pinned import read_pinned_file
+            try:
+                data = read_pinned_file(path.resolve(), limit=32 * 1024 * 1024, cancelled=lambda: False)
+            except (OSError, ValueError):
+                return qt.QImage()
+            return raster_image(data, pixel_limit=40_000_000)
         if base.resolved(url).isLocalFile():
             # Do not let Qt's default loader bypass a denied local lookup.
             return qt.QImage()

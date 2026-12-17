@@ -1,4 +1,4 @@
-"""Bounded PNG/JPEG/WebP header and GIF container probes; does not certify decoded pixel integrity."""
+"""Bounded still raster headers and GIF container probes."""
 
 # ----------------------------------------------------------------------------------------------------------------------
 # AUTHORSHIP INFORMATION - THIS FILE BELONGS TO MARC-ANDRE VOYER HELPER FUNCTIONS CODEBASE
@@ -178,3 +178,53 @@ def gif_header(data, *, max_bytes):
         else:
             raise ValueError('Invalid GIF block.')
     raise ValueError('Truncated GIF container.')
+
+
+def tiff_values(data, tags):
+    """Read bounded singleton SHORT/LONG tags from the primary TIFF directory."""
+    if data.startswith(b'Exif\0\0'):
+        data = data[6:]
+    values = {}
+    if len(data) >= 8 and data[:2] in (b'II', b'MM'):
+        order = 'little' if data[:2] == b'II' else 'big'
+        if int.from_bytes(data[2:4], order) == 42:
+            offset = int.from_bytes(data[4:8], order)
+            count = min(int.from_bytes(data[offset:offset + 2], order), 4096)
+            for entry in range(offset + 2, min(len(data) - 11, offset + 2 + count * 12), 12):
+                tag = int.from_bytes(data[entry:entry + 2], order)
+                kind = int.from_bytes(data[entry + 2:entry + 4], order)
+                entries = int.from_bytes(data[entry + 4:entry + 8], order)
+                if tag in tags and kind in (3, 4) and entries == 1:
+                    end = entry + (10 if kind == 3 else 12)
+                    values.setdefault(tag, int.from_bytes(data[entry + 8:end], order))
+    return tuple(values.get(tag, 0) for tag in tags)
+
+
+def raster_header(data, *, max_bytes):
+    """Probe first-frame dimensions without opening a GUI backend."""
+    if type(max_bytes) is not int or max_bytes < 0:
+        raise ValueError('Image byte limit must be a nonnegative integer.')
+    if not isinstance(data, bytes) or len(data) > max_bytes:
+        raise ValueError('Image exceeds the byte limit.')
+    if data.startswith((b'GIF87a', b'GIF89a')):
+        return gif_header(data, max_bytes=len(data))
+    if data.startswith(b'BM') and len(data) >= 26:
+        dib_size = int.from_bytes(data[14:18], 'little')
+        if dib_size == 12:
+            return ImageHeader('bmp', int.from_bytes(data[18:20], 'little'),
+                               int.from_bytes(data[20:22], 'little'))
+        if dib_size >= 40 and 14 + dib_size <= len(data):
+            return ImageHeader('bmp', int.from_bytes(data[18:22], 'little', signed=True),
+                               abs(int.from_bytes(data[22:26], 'little', signed=True)))
+    if data.startswith((b'II*\0', b'MM\0*')):
+        width, height = tiff_values(data, (256, 257))
+        return ImageHeader('tiff', width, height)
+    try:
+        return image_header(data, max_bytes=len(data))
+    except ValueError:
+        if (not data.startswith((b'BM', b'\xff\xd8', b'RIFF', b'\x89PNG')) and
+                len(data) >= 18 and data[1] in (0, 1) and data[2] in (1, 2, 3, 9, 10, 11)
+                and data[16] in (8, 15, 16, 24, 32) and not data[17] & 0xc0):
+            return ImageHeader('tga', int.from_bytes(data[12:14], 'little'),
+                               int.from_bytes(data[14:16], 'little'))
+        raise

@@ -23,7 +23,8 @@ its own extras; this repository does not supply one exhaustive install command.
 | Qt browser, workers and PySide UI | `PySide6`; create one QApplication before widgets |
 | ZIP operations | `pyzipper`; archive metadata can be imported without it |
 | External archive/RAR extraction | `patool` (`patoolib` import) and format-specific system extractors |
-| EXIF wrapper | `piexif` |
+| Raster decoding and encoding | Optional Pillow. WebP conversion requires its WebP codec. |
+| JPEG EXIF comment editing | Optional piexif. |
 | Platform workflows | Relevant system tools, such as PowerShell, `hdiutil` or Flatpak |
 
 Windows, macOS and Linux are supported at the library level; individual operations

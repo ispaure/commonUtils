@@ -42,7 +42,8 @@ class WikiViewerTests(QtTestCase):
             self.app.processEvents()
             self.assertFalse(viewer.wiki.up_button.isHidden())
             self.assertIs(viewer.wiki.up_button.parentWidget(), viewer.navigation)
-            self.assertLess(viewer.navigation.geometry().right(), viewer.toc_button.x())
+            origin = lambda widget: widget.mapTo(viewer, qt.QPoint(0, 0))
+            self.assertLess(origin(viewer.navigation).x() + viewer.navigation.width(), origin(viewer.toc_button).x())
             self.assertEqual(viewer.navigation_toolbar.indexOf(viewer.navigation), 0)
             original = viewer._render_page
             def render(*args):
@@ -74,8 +75,24 @@ class WikiViewerTests(QtTestCase):
             self.assertEqual((origin(search).x(), search.width()), (origin(tree).x(), tree.width()))
             # History controls start at the document's left edge, not the window's.
             self.assertEqual(origin(navigation).x(), origin(viewer.pages).x())
+            history, tools = viewer.navigation_bar, viewer.toolbar.parentWidget()
+            self.assertEqual(history.palette().color(history.backgroundRole()),
+                             tools.palette().color(tools.backgroundRole()))
+            self.assertEqual(origin(history).y(), origin(tools).y())
+            self.assertFalse(viewer.toc_button.icon().isNull())
+            self.assertEqual(viewer.toc_button.accessibleName(), 'Contents')
+            controls = (viewer.toc_button, viewer.find_button, viewer.speech.anchor, viewer.appearance_button)
+            positions = [viewer.toolbar.indexOf(control) for control in controls]
+            self.assertEqual(positions, sorted(positions))
+            self.assertEqual(positions[1], positions[0] + 1)
             self.assertFalse([label for label in viewer.wiki.findChildren(qt.QLabel)
                               if label.text() == 'Documentation Library'])
+            viewer.wiki_splitter.setSizes([880, 210])
+            self.app.processEvents()
+            self.assertEqual(origin(history).y() + history.height(), origin(tools).y())
+            viewer.wiki_splitter.setSizes([260, 830])
+            self.app.processEvents()
+            self.assertEqual(origin(history).y(), origin(tools).y())
             viewer.close()
 
     def test_source_fallback_applies_to_one_document_only(self):

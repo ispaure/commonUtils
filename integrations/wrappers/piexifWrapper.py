@@ -15,16 +15,18 @@ __status__ = 'Production'
 from io import BytesIO
 from pathlib import Path
 
-import piexif
 
 from ...filesystem.traversal import scan_directory
+from ...filesystem.local_access import check_local_path
 from ...persistence import atomic_write_bytes
+from ...runtime.operations import BatchResult, OperationCancelled, run_batch
 
 COMMENTS_TAG_ADDRESS = 40092
 
 
 def jpg_batch_set_exif_comments(target_dir, recursive, comments):
     """Set Windows EXIF comments on regular JPEG files."""
+    check_local_path(target_dir, recursive=recursive)
     for path in scan_directory(target_dir, recursive=recursive):
         if not path.is_symlink() and path.suffix.lower() in ('.jpg', '.jpeg'):
             jpg_set_exif_comments(path, comments)
@@ -32,7 +34,10 @@ def jpg_batch_set_exif_comments(target_dir, recursive, comments):
 
 def jpg_set_exif_comments(jpg_file, comments):
     """Return whether a comment changed; retain a recovery copy before publication."""
+    import piexif
+
     path = Path(jpg_file)
+    check_local_path(path)
     if path.is_symlink():
         raise ValueError('JPEG metadata edits cannot replace symbolic links.')
     original = path.read_bytes()
@@ -51,7 +56,26 @@ def jpg_set_exif_comments(jpg_file, comments):
             raise RuntimeError(f'JPEG changed during metadata editing: {path}')
 
     backup = path.with_name(path.name + '.before-comments')
+    check_local_path(backup)
     if not backup.exists():
         atomic_write_bytes(backup, original, overwrite=False)
     atomic_write_bytes(path, content, validate=unchanged)
     return True
+
+
+def set_jpg_exif_comments_batch(target_dir, recursive, comments, *,
+                                report=lambda done, total, message: None, cancelled=lambda: False):
+    """Return per-file results and whether each completed JPEG changed."""
+    check_local_path(target_dir, recursive=recursive)
+    report(0, 0, 'Scanning for JPEGs…')
+    try:
+        paths = scan_directory(target_dir, recursive=recursive, cancelled=cancelled)
+    except OperationCancelled:
+        return BatchResult(cancelled=True), {}
+    paths = [path for path in paths if path.suffix.lower() in ('.jpg', '.jpeg') and not path.is_symlink()]
+    changed = {}
+
+    def set_comment(path):
+        changed[path] = jpg_set_exif_comments(path, comments)
+
+    return run_batch(paths, set_comment, progress=report, cancelled=cancelled), changed

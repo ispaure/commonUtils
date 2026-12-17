@@ -153,6 +153,7 @@ imports and mock patch targets; former flat forwarding modules have been removed
 The UI facade and these packages preserve lazy Qt loading. Shared configuration
 continues to live at `ui/settings.ini`.
 
+- [Card graphs](card_graph.md): Qt card surfaces and Canvas 2D cards, ports and connectors.
 - [Docking workspaces](workspaces/workspaces.md): Docking, tab gestures, splitting, floating windows and native workspace menus.
 - [Background task presentation](tasks/tasks.md): Qt workers, cancellable operation progress, streamed processes and download dialogs. Runtime operations and streams remain outside the UI layer.
 - [Shared reader controls](readers/readers.md): Reader menus, fullscreen controls, read-aloud presentation and wheel navigation shared by document readers.

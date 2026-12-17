@@ -340,6 +340,10 @@ Set `page_swipes_at_edges=True` to accept Apple paging swipes within the outer
 24 points too. The host must also reserve paging through `chrome.set_page_swipes`
 to prevent navigation pop gestures from competing; tap edge filtering is retained.
 
+A host can set `ImageCanvas.apple_picture_factory` before constructing Apple canvases. The factory returns a `UIView` with a readable and writable `image` property and a `contentMode` setter. Both the page and magnifier use it.
+
+`ui.native.apple_raster.install_apple_views()` uses the layer-backed still-image view for Toga and ImageCanvas. Apple hosts compile `ui/native/ios/RasterView.m` into their app. Pass `use_uikit_view=True` for the UIKit image view. Decoding and deciding when to use that compatibility path belong to the host.
+
 Set `magnifier_enabled=True` to opt into the iOS/Android hold lens (off by
 default). Hold 400 ms, drag to move the lens, release to dismiss. The lens
 magnifies the image beneath its own center, using decoded pixels in memory,

@@ -268,9 +268,12 @@ class RecycledBrowser(NativeBrowser):
 
     def _list_context(self, widget, row, **kwargs):
         if not self._rendering and row.epoch == self.epoch:
-            self._spawn(self._select_row(row))
+            self._spawn(self._select_row(row, anchor=kwargs.get('anchor')))
 
-    async def _select_row(self, row):
+    def _row_context_commands(self, entry, anchor):
+        return self.on_item_actions(entry.payload)
+
+    async def _select_row(self, row, *, anchor=None):
         if (not self.closed and not self.navigation_busy and row.epoch == self.epoch
                 and self._list_rows.get(row.entry.identity) is row and self._entry_current(row.entry)):
             entry = await self.validate_cached_entry(row.entry)
@@ -279,7 +282,7 @@ class RecycledBrowser(NativeBrowser):
             await self.select(entry)
             if (self.on_item_actions is not None and self._entry_current(entry)
                     and self.selected == entry.identity):
-                result = self.on_item_actions(entry.payload)
+                result = self._row_context_commands(entry, anchor)
                 if inspect.isawaitable(result):
                     await result
 

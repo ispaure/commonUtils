@@ -16,12 +16,13 @@ from commonUtils.testing.stages import TestStage
 
 TEST_STAGE = TestStage.REGRESSION
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 from shiboken6 import isValid
 from commonUtils.tests.qt_test_case import QtTestCase
 from commonUtils.ui import pyside as qt
 from commonUtils.ui.workspaces.workspace import Workspace
 from commonUtils.ui.workspaces.workspace_policy import WorkspacePolicy
+from commonUtils.ui.workspaces.tab_metrics import PRIMARY_TABS
 from commonUtils.ui.workspaces.workspace_drag import tab_mime
 
 
@@ -64,6 +65,65 @@ class ContainerTests(QtTestCase):
         self.assertIs(dock.parentWidget(), owner)
         self.assertEqual(sum(dock in workspace.docks for workspace in
                              [owner.main_workspace, *(w.workspace for w in owner.main_workspace.detached_windows)]), 1)
+
+    def test_large_strips_reconcile_after_transfer_and_recreated_bars(self):
+        from commonUtils.ui.workspaces.native_tabs import dock_map, dock_tabs, native_bars
+
+        for count in (20, 50):
+            with self.subTest(count=count):
+                workspace = self.create(group=f'large-{count}')
+                workspace.set_empty_content('Choose a resource')
+                self.assertEqual(workspace.empty_content.text(), 'Choose a resource')
+                for index in range(count):
+                    workspace.add_view(f'Workspace entry {index}')
+                self.settle()
+                destination = workspace.create_detached_window()
+                destination.resize(700, 500)
+                destination.show()
+                docks = list(workspace.docks)
+                self.assertTrue(destination.workspace.adopt_group(docks[:3]))
+                self.assertFalse(workspace.activate_tab(docks[1]))
+                self.assertTrue(destination.workspace.activate_tab(docks[1]))
+                self.assertIs(destination.workspace.active_view, docks[1].widget())
+
+                for width in (750, 600, 900):
+                    workspace.window().resize(width, 650)
+                    self.settle()
+                    for owner, expected in ((workspace, count - 3), (destination.workspace, 3)):
+                        bar = next(bar for bar in native_bars(owner) if bar.count() == expected)
+                        tabs = dock_tabs(bar, dock_map(owner.docks))
+                        self.assertEqual(set(tabs), set(owner.docks))
+                        buttons = [bar.tabButton(i, qt.QTabBar.ButtonPosition.RightSide) for i in range(expected)]
+                        self.assertEqual(len(set(buttons)), expected)
+                        self.assertEqual([button.dock for button in buttons], list(tabs))
+                        self.assertTrue(bar.workspace_plus.isVisible())
+
+                self.assertTrue(destination.workspace.request_window_close())
+                self.settle()
+                self.assertNotIn(destination, workspace.detached_windows)
+
+    def test_preview_switch_ignores_destroyed_native_strip(self):
+        from commonUtils.ui.workspaces.drops import DropCoordinator, DropTarget
+
+        source = self.create()
+        destination = self.create()
+        bar = qt.QTabBar(source)
+        bar.addTab('Resource')
+        bar.resize(200, 32)
+        bar.show()
+        insertion = DropTarget(source, None, 'tabs', None, (bar, 0, True))
+        edge = DropTarget(destination, None, 'left', qt.QRect(10, 10, 30, 30))
+        try:
+            DropCoordinator(source).preview(insertion)
+            bar.deleteLater()
+            self.settle()
+            self.assertFalse(isValid(bar))
+            DropCoordinator(destination).preview(edge)
+            self.assertTrue(destination._drop_preview.isVisible())
+            DropCoordinator.clear()
+            self.assertTrue(destination._drop_preview.isHidden())
+        finally:
+            DropCoordinator.clear()
 
     def test_destination_hosts_resolve_creation_scope_and_close_callbacks_independently(self):
         from contextlib import contextmanager
@@ -236,11 +296,73 @@ class ContainerTests(QtTestCase):
             self.assertFalse(window.close()); self.settle()
             self.assertTrue(window.isVisible())
             self.assert_owner(dock, workspace)
-            self.assertTrue(workspace.keep_one_tab)
+            self.assertFalse(workspace.keep_one_tab)
             self.assertFalse(workspace._closing)
         self.assertTrue(window.close()); self.settle()
         self.assertFalse(isValid(window))
         self.assertEqual(len(main.docks), 1)
+
+    def test_detached_final_browser_tab_action_disposes_only_its_window(self):
+        main = self.create(browser=True)
+        main.add_view('main')
+        original = main.active_dock
+        for _ in range(3):
+            main.add_view('detached')
+            window = main.detach_active()
+            dock = window.workspace.active_dock
+            self.assertTrue(window.workspace.can_close_tab(dock))
+            self.assertFalse(original.close())
+            window.workspace.close_active()
+            self.settle()
+            self.assertFalse(isValid(window))
+            self.assertFalse(isValid(dock))
+            self.assertEqual(main.docks, [original])
+
+    def test_placement_capacity_and_detached_policy(self):
+        from dataclasses import replace
+        main = self.create()
+        main.policy = replace(main.policy, max_groups=1, placements=('tabs', 'left'),
+                              minimum_detached_tabs=1, header_height=42)
+        first = main.add_view('first')
+        dock = main.active_dock
+        main.header_presentation.refresh()
+        self.assertEqual(dock.tab_header.height(), 42)
+        main.add_view('second')
+        peer = main.active_dock
+        self.assertFalse(main.adopt(peer, placement='left', anchor=dock))
+        self.assertFalse(main.adopt(peer, placement='right', anchor=dock))
+        window = main.detach_active()
+        self.assertIs(window.workspace.active_dock, peer)
+        self.assertFalse(peer.close())
+        self.assertFalse(window.dock_to_main())
+        self.assertTrue(window.close())
+        self.settle()
+        main.policy = replace(main.policy, allow_detach=False)
+        self.assertIsNone(main.detach_dock(dock))
+        self.assertIs(main.active_view, first)
+
+    def test_pending_preflight_and_idle_commit_are_idempotent(self):
+        from commonUtils.ui.document_host import CloseOutcome
+        main = self.create()
+        view = main.add_view('worker')
+        window = main.detach_active()
+        workspace = window.workspace
+        dock = workspace.active_dock
+        decision = Mock(return_value=CloseOutcome.PENDING)
+        finish = Mock(return_value=CloseOutcome.ACCEPTED)
+        view.preflight_close = decision
+        view.commit_close = finish
+        self.assertFalse(dock.close())
+        self.assertFalse(dock.close())
+        decision.assert_called_once()
+        self.assert_owner(dock, workspace)
+        finish.assert_not_called()
+        decision.return_value = CloseOutcome.ACCEPTED
+        workspace._retry_view_close(dock)
+        self.settle()
+        finish.assert_called_once()
+        self.assertFalse(isValid(dock))
+        self.assertFalse(isValid(window))
 
     def test_window_close_waits_for_retiring_worker_before_deleting_container(self):
         main = self.create(browser=True)
@@ -268,7 +390,9 @@ class ContainerTests(QtTestCase):
         window._native_drag = drag
         drag.move(main.mapToGlobal(main.rect().center()))
         window.move(window.pos() + qt.QPoint(60, 60))
-        drag.finish(qt.QCursor.pos(), cancel=True)
+        escape = qt.QKeyEvent(qt.QEvent.Type.KeyPress, qt.Qt.Key.Key_Escape, qt.Qt.KeyboardModifier.NoModifier)
+        qt.QApplication.sendEvent(window, escape)
+        self.assertIsNone(window._native_drag)
         self.assertEqual(restored, [True])
         self.assertEqual(window.geometry(), geometry)
         self.assertEqual(len(window.workspace.docks), 1)
@@ -282,9 +406,147 @@ class ContainerTests(QtTestCase):
         self.assertEqual(len(main.docks), 3)
         self.assertEqual(window.workspace.docks, [])
 
+    def test_window_transaction_rolls_back_reparent_and_completed_layout(self):
+        from commonUtils.ui.workspaces import workspace_layout
+        main = self.create()
+        main.add_view('home')
+        main.add_view('detached')
+        window = main.detach_active()
+        source = window.workspace
+        for title in ('middle', 'last'):
+            source.add_view(title)
+        first, middle, last = source.docks
+        self.assertTrue(source.adopt(last, placement='right', anchor=first))
+        window.activateWindow()
+        field = qt.QLineEdit(last.widget())
+        field.show()
+        field.setFocus()
+        self.settle()
+        self.assertIs(self.app.focusWidget(), field)
+        snapshots = [(list(owner.docks), owner.active_dock) for owner in (source, main)]
+        views = [dock.widget() for dock in source.docks]
+        signals = []
+        for dock in source.docks:
+            dock.owner_changed.connect(signals.append)
+        for owner in (source, main):
+            owner.active_changed.connect(signals.append)
+            owner.tabs_changed.connect(lambda: signals.append('tabs'))
+        take = main._take_dock
+        def reject_second(origin, dock):
+            take(origin, dock)
+            if dock is middle:
+                raise RuntimeError('injected after second reparent')
+        apply = workspace_layout.apply_layout
+        def reject_layout(owner, tree):
+            apply(owner, tree)
+            raise RuntimeError('injected after layout')
+        for injection in (patch.object(main, '_take_dock', reject_second),
+                          patch.object(workspace_layout, 'apply_layout', reject_layout)):
+            with injection:
+                self.assertFalse(window.dock_to_main())
+            self.settle()
+            for owner, (order, active) in zip((source, main), snapshots):
+                self.assertEqual(owner.docks, order)
+                self.assertIs(owner.active_dock, active)
+                for dock in order:
+                    self.assert_owner(dock, owner)
+            self.assertEqual([dock.widget() for dock in source.docks], views)
+            self.assertEqual(source.tabifiedDockWidgets(first), [middle])
+            self.assertLess(middle.geometry().right(), last.geometry().left())
+            self.assertIs(self.app.focusWidget(), field)
+            self.assertTrue(window.isVisible())
+            self.assertEqual(signals, [])
+        self.assertTrue(window.dock_to_main())
+        self.settle()
+        self.assertIs(main.active_dock, last)
+        self.assertIs(self.app.focusWidget(), field)
+        self.assertFalse(isValid(window))
+        home = snapshots[1][0][0]
+        self.assertEqual(set(main.tabifiedDockWidgets(last)), {home})
+        self.assertEqual(main.tabifiedDockWidgets(first), [middle])
+        self.assertLess(middle.geometry().right(), last.geometry().left())
+
+    def test_moving_one_split_group_preserves_its_selected_tab(self):
+        source, target = self.create(), self.create()
+        for name in ('first', 'selected', 'other pane'):
+            source.add_view(name)
+        first, selected, other = source.docks
+        self.assertTrue(source.adopt(other, anchor=first, placement='right'))
+        selected.raise_()
+        other.raise_()
+        source._activate(other)
+        self.settle()
+        self.assertIs(source.active_dock, other)
+        self.assertTrue(target.adopt_group((first, selected)))
+        self.settle()
+        self.assertIs(target.active_dock, selected)
+        self.assertEqual(target.tabifiedDockWidgets(selected), [first])
+        self.assertIs(source.active_dock, other)
+
+    def test_group_preflight_and_explicit_native_tab_slot(self):
+        from dataclasses import replace
+        from commonUtils.ui.workspaces.workspace_drag import NativeWindowDrag
+        main = self.create(browser=True)
+        for title in ('home', 'anchor', 'end', 'moving'):
+            main.add_view(title)
+        window = main.detach_active()
+        source = window.workspace
+        source.add_view('companion')
+        self.settle()
+        moving, companion = source.docks
+        self.assertFalse(source.adopt_group(main.docks))  # browser keeps one main tab
+        incompatible = self.create(group='other')
+        self.assertFalse(incompatible.adopt_group(source.docks))
+        incompatible.window().hide()
+        main.policy = replace(main.policy, max_tabs=4)
+        self.assertFalse(window.dock_to_main())
+        self.assertEqual(source.docks, [moving, companion])
+        main.policy = replace(main.policy, max_tabs=5)
+        home, anchor, end = main.docks
+        bar = next(bar for bar in main.findChildren(qt.QTabBar) if bar.count() == 3)
+        point = bar.mapToGlobal(bar.tabRect(1).center() - qt.QPoint(4, 0))
+        drag = NativeWindowDrag(window, window.geometry())
+        window._native_drag = drag
+        committed_orders = []
+        main.tabs_changed.connect(lambda: committed_orders.append(tuple(main.docks)))
+        drag.finish(point)
+        self.settle()
+        bar = next(bar for bar in main.findChildren(qt.QTabBar) if bar.count() == 5)
+        self.assertEqual([main._tab_dock(bar, i) for i in range(5)],
+                         [home, moving, companion, anchor, end])
+        self.assertEqual(committed_orders[0], (home, moving, companion, anchor, end))
+        self.assertIs(main.active_dock, companion)
+        self.assertFalse(isValid(window))
+
+    def test_overlapping_targets_follow_the_visible_window(self):
+        from commonUtils.ui.workspaces.drops import DropCoordinator
+        source = self.create()
+        source.add_view('moving')
+        lower, upper = self.create(), self.create()
+        for owner in (lower, upper):
+            owner.window().move(100, 100)
+            owner.add_view('target')
+        point = upper.mapToGlobal(upper.rect().center())
+        resolver = DropCoordinator(source)
+        # The offscreen Qt backend cannot raise native windows. Hiding and
+        # showing the upper window supplies a real hit test on both backends.
+        for show_upper in (True, False, True):
+            upper.window().setVisible(show_upper)
+            self.settle()
+            target = resolver.resolve(source.active_dock, point, (lower, upper))
+            self.assertIs(target.workspace, upper if show_upper else lower)
+        if self.app.platformName() == 'cocoa':
+            for front in (lower, upper):
+                front.window().raise_()
+                front.window().activateWindow()
+                self.settle()
+                self.assertIs(resolver.resolve(source.active_dock, point, (lower, upper)).workspace, front)
+        upper.dock_group = 'incompatible'
+        self.assertIsNone(resolver.resolve(source.active_dock, point, (lower, upper)))
+
     def test_last_main_document_detaches_and_returns_through_visible_control(self):
         main = self.create(); original = main.add_view('original'); dock = main.active_dock
-        self.settle(); self.assertEqual(dock.tab_header.height(), 30)
+        self.settle(); self.assertEqual(dock.tab_header.height(), PRIMARY_TABS.height_for(dock.tab_header))
         window = main.detach_active(); self.settle()
         self.assertEqual(main.docks, [])
         self.assertTrue(main.empty_new_button.isVisible())
@@ -296,7 +558,7 @@ class ContainerTests(QtTestCase):
         self.assertIs(dock.widget(), original)
         self.assertTrue(isValid(original))
         self.assertFalse(isValid(window))
-        self.assertEqual(dock.tab_header.height(), 30)
+        self.assertEqual(dock.tab_header.height(), PRIMARY_TABS.height_for(dock.tab_header))
 
     def test_titles_selection_and_renames_are_local_to_each_window(self):
         main = self.create()
