@@ -324,7 +324,12 @@ class WorkspaceTests(QtTestCase):
                 widths = [bar.tabRect(index).width() for index in range(2)]
                 self.assertLess(widths[0], widths[1])
                 self.assertGreaterEqual(min(widths), PRIMARY_TABS.minimum_width)
-                self.assertLessEqual(max(widths), PRIMARY_TABS.maximum_width)
+                # Tabs share the row; with room to spare the long title is not cut.
+                self.assertLessEqual(sum(widths), bar.width())
+                if width == 1200:
+                    title = bar.tabText(1)
+                    self.assertGreater(bar.tabRect(1).width(), bar.fontMetrics().horizontalAdvance(title))
+                    self.assertGreater(widths[1], PRIMARY_TABS.maximum_width)
                 self.assertGreater(bar.workspace_plus.x(), bar.tabRect(1).right())
                 self.assertEqual(bar.workspace_plus.geometry().right(), bar.width() - 3)
         first_index = next(index for index in range(2) if workspace._tab_dock(bar, index).widget() is first)

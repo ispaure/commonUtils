@@ -40,3 +40,19 @@ CONTROL_GAP = 2
 PRIMARY_CONTROL_SLOT = PRIMARY_TABS.button + CONTROL_GAP
 
 PRIMARY_OVERFLOW_MAXIMUM = 176
+
+
+def fair_width(naturals, budget):
+    """The widest a tab may be so ``naturals`` (full-title widths) fit in ``budget``.
+
+    Tabs narrower than their share keep their full title; the longer ones share
+    what is left equally. When every tab fits, nothing is cut (``budget``).
+    """
+    widths = sorted(max(0, int(width)) for width in naturals)
+    remaining = max(0, int(budget))
+    for index, width in enumerate(widths):
+        share = remaining // (len(widths) - index)
+        if width > share:
+            return share
+        remaining -= width
+    return max(0, int(budget))

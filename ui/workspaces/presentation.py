@@ -17,7 +17,7 @@ from shiboken6 import isValid
 from .workspace_policy import header_visible
 from .native_tabs import dock_map, dock_tabs, native_bars
 from .headers import _WorkspaceTabStyle, _tab_button, set_tab_close_button, set_tab_dirty
-from .tab_metrics import CONTROL_GAP, PRIMARY_CONTROL_SLOT, PRIMARY_OVERFLOW_MAXIMUM, PRIMARY_TABS
+from .tab_metrics import CONTROL_GAP, PRIMARY_CONTROL_SLOT, PRIMARY_OVERFLOW_MAXIMUM, PRIMARY_TABS, fair_width
 
 
 class WorkspaceHeaderPresentation:
@@ -117,11 +117,13 @@ class WorkspaceHeaderPresentation:
                 minimum = max(minimum, bar.width() // bar.count() + 1)
                 maximum = PRIMARY_OVERFLOW_MAXIMUM
             else:
-                maximum = min(PRIMARY_TABS.maximum_width, target_width)
+                # Full titles while they fit; the longest titles share the rest.
+                maximum = max(target_width, fair_width(self._title_widths(bar), tab_budget))
             style = PRIMARY_TABS.tab_style(header_height, minimum, maximum,
                                           scroller=2 * slot + plus_width + CONTROL_GAP)
             if bar.styleSheet() != style:
                 bar.setStyleSheet(style)
+            bar.workspace_tab_limit = maximum
             for index, dock in enumerate(tabs):
                 if dock is None or not isValid(dock) or dock.workspace is not workspace:
                     continue
@@ -166,6 +168,23 @@ class WorkspaceHeaderPresentation:
         if order_changed:
             workspace._schedule_tab_headers()
             workspace.tabs_changed.emit()
+
+    @staticmethod
+    def _title_widths(bar):
+        """Each tab's width with its whole title. The native bars cannot report it
+        past the current limit, so a cut tab adds its title's width to the frame
+        (padding, icon, close button) measured on a tab that is not cut."""
+        limit = getattr(bar, 'workspace_tab_limit', None)
+        measure = bar.fontMetrics().horizontalAdvance
+        hints = [bar.tabSizeHint(index).width() for index in range(bar.count())]
+        def icon(index):
+            return PRIMARY_TABS.icon + 4 if not bar.tabIcon(index).isNull() else 0
+        frames = [hint - measure(bar.tabText(index)) - icon(index) for index, hint in enumerate(hints)
+                  if limit is None or hint < limit]
+        frame = max(frames, default=2 * PRIMARY_TABS.padding + PRIMARY_TABS.button + 32)
+        return [hint if limit is None or hint < limit
+                else measure(bar.tabText(index)) + icon(index) + frame
+                for index, hint in enumerate(hints)]
 
     @staticmethod
     def _place_control(bar, button, inset, y):
