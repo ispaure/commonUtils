@@ -35,6 +35,10 @@ runtime mechanisms and optional Toga/native components. Their availability does
 not establish device acceptance for a consumer application.
 See the [compatibility audit and deployment blockers](mobile-foundation.md).
 
+[iOS game-port modules](../../apple/Ports/Ports.md): Objective-C and C infrastructure
+(iCloud saves, external display, launcher and settings, input, diagnostics, retail
+import, app template) compiled directly into the iOS game ports.
+
 [Mobile test guide](mobile-testing.md): manually run the embedded Android/iOS
 smoke harness, inspect evidence and distinguish host checks from mobile results.
 
