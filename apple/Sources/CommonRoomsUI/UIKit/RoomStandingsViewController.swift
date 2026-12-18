@@ -64,6 +64,9 @@ open class RoomStandingsViewController: UIViewController
         views.append(RoomUIKit.label(strings.finalStandings, style: .headline))
         let rows = self.standings.entries.map { entry -> UIView in
             let rank = RoomUIKit.label("\(entry.rank)", style: .headline, color: entry.isWinner ? self.view.tintColor : RoomUIKit.secondaryLabel)
+            // One line each: wrapping labels beside the name make UIStackView split the row in
+            // thirds (its text-width disambiguation), which squeezes the whole column narrow.
+            rank.numberOfLines = 1
             rank.setContentHuggingPriority(.required, for: .horizontal)
             rank.widthAnchor.constraint(greaterThanOrEqualToConstant: 28).isActive = true
             var name = entry.name
@@ -72,6 +75,7 @@ open class RoomStandingsViewController: UIViewController
             let detail = RoomUIKit.label(entry.detail, style: .footnote, color: RoomUIKit.secondaryLabel)
             detail.isHidden = entry.detail == nil
             let score = RoomUIKit.label(strings.points(entry.score), style: .body, color: RoomUIKit.secondaryLabel)
+            score.numberOfLines = 1
             score.setContentHuggingPriority(.required, for: .horizontal)
             let row = RoomUIKit.stack([rank, RoomUIKit.stack([nameLabel, detail], spacing: 2), score], axis: .horizontal, alignment: .center)
             row.isLayoutMarginsRelativeArrangement = true
