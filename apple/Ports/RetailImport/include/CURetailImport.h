@@ -19,9 +19,9 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
-FOUNDATION_EXTERN CU_EXPORT NSErrorDomain const CURetailImportErrorDomain;
+CU_EXPORT NSErrorDomain const CURetailImportErrorDomain;
 // The manifest-relative name the error is about (NSString), when there is one.
-FOUNDATION_EXTERN CU_EXPORT NSErrorUserInfoKey const CURetailImportFileKey;
+CU_EXPORT NSErrorUserInfoKey const CURetailImportFileKey;
 
 typedef NS_ERROR_ENUM(CURetailImportErrorDomain, CURetailImportError) {
     CURetailImportErrorSourceUnavailable = 1, // the picked folder can't be opened
