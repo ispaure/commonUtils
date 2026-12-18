@@ -79,6 +79,8 @@ public final class RoomLobbyController
     public var minimumPlayers = 2
     /// Which nearby rooms can be joined (others are listed, but disabled).
     public var canJoin: (RoomListing) -> Bool = { _ in true }
+    /// A short note shown beside a nearby room ("DS", "3 of 8"), from its advertised values.
+    public var roomDetail: (RoomListing) -> String? = { _ in nil }
     /// Where the host's and guest's own events go for the app; nil is the room's queue.
     public var eventQueue: DispatchQueue? = .main
     public var transport: RoomTransport = RoomNetworkTransport()
