@@ -150,6 +150,23 @@ class DiscoveryTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(advertisement.record, {"ip": "192.168.1.8", "pin": "ab", "pw": "0"})
         self.assertIsNone(stop)
 
+    async def test_loopback_rooms_are_kept_only_when_asked(self):
+        driver = FakeDriver()
+        strict = LanDiscovery(driver, lambda: None)
+        strict.publish("Test room", "127.0.0.1", 4242)
+        self.assertEqual(driver.published, [])
+        strict.browse()
+        driver.event("a", "A", "127.0.0.1", 1)
+        self.assertEqual(strict.found, {})
+        strict.stop()
+        relaxed = LanDiscovery(driver, lambda: None, loopback=True)
+        relaxed.publish("Test room", "127.0.0.1", 4242)
+        self.assertEqual(driver.published, [Advertisement("Test room", "127.0.0.1", 4242, {})])
+        relaxed.browse()
+        driver.event("a", "A", "127.0.0.1", 1)
+        self.assertEqual(relaxed.found["a"].location, "127.0.0.1:1")
+        relaxed.stop()
+
     async def test_apps_can_map_advertisements_to_their_own_values(self):
         driver = FakeDriver()
 

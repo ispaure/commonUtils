@@ -144,13 +144,6 @@ class RelayEndpoint:
                 raise
 
 
-def configured_relay(package, variable):
-    """The relay for ``package``: ``variable`` from the environment, else its packaged room settings."""
-    from .config import load_room_settings
-
-    return load_room_settings(package, relay_variable=variable).relay
-
-
 class EncryptedChannel:
     """Use OpenSSL TLS 1.3 end to end, with the relay carrying only TLS records."""
 
