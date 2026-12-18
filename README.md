@@ -10,3 +10,5 @@ Start with the [documentation wiki](docs/docs.md) and the runnable
 [API reference](docs/development/reference/reference.md) when implementing an
 integration, or [component user guides](docs/user/user.md) for controls inside a
 host application.
+
+Native Swift iOS apps share code through the Swift packages in [`apple/`](apple/README.md).

@@ -16,6 +16,8 @@ Read [architecture](docs/development/architecture.md),
 - Every wiki page starts with an H1 title. Every folder has a same-named landing
   linked by its parent; `docs/docs.md` is the shared wiki root. Source-local
   README/user_docs files remain short compatibility links, not duplicate guides.
+- Swift packages live in `apple/` ([guide](docs/development/reference/apple/apple.md)). Keep files
+  listed in `apple/legacy-sources.txt` iOS 12-safe, and check them with the type-check in that guide.
 - Validate with isolated fixtures/caches and relevant shared/consumer tests. Report
   unavailable platform/consumer checks explicitly. See [testing](docs/development/reference/tests/tests.md).
 
