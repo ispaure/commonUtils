@@ -4,7 +4,8 @@ Use `ui.native.presentation.TOUCH_TARGET` for the standard 48-point or 48-dp
 control size. Rows that need more space can set a larger minimum.
 
 For independently compiled Swift extension components, see
-[native iOS widget values](widget-values.md).
+[native iOS widget values](widget-values.md). For host and join screens, see
+[native room screens](rooms/rooms.md).
 
 This optional package supplies Toga navigation and native image gestures.
 Importing `commonUtils.ui.native` or `navigation_state` loads no toolkit.

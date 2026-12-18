@@ -76,12 +76,12 @@ Test filenames stay unique, but the test directory is grouped by responsibility:
 | `formats/` | Image/EXIF encoding, text formats, tables and syntax data |
 | `runtime/` | Streams, processes, cancellation, persistence, progress and transfers |
 | `configuration/` | INI/settings layers, monitors and subscriptions |
-| `integrations/` | Captured commands, launcher contracts and Perforce wrappers |
+| `integrations/` | Captured commands, launcher contracts, Perforce wrappers and room invites, discovery and relays |
 | `browser/` | File/entry browsers, extensions, search and presentation |
 | `resources/` | Provider operations, selections and lifecycle |
 | `editors/` | Code editing, diff/merge views and transforms |
 | `markdown/` | Document synchronization, rendering, editing and wiki navigation |
-| `native/` | Native controls, layout, rendering and portable lifecycle |
+| `native/` | Native controls, layout, rendering, room screens and portable lifecycle |
 | `appearance/` | Shared controls, typography, reader chrome and display policy |
 | `workspaces/` | Tabs, placement, containers and workspace lifetime |
 | `tooling/` | Package boundaries, mobile staging, wiki layout and test harness contracts |

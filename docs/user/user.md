@@ -14,6 +14,7 @@ help for connection setup, document storage and feature enablement.
 | Review code changes or a merge | [Code editing and review](code_editor/code_editor.md) |
 | Understand a save conflict or cancelled operation | [Shared workflows and recovery](workflows.md) |
 | Use mobile list/tile controls | [Native browser](native_browser/native_browser.md) |
+| Host or join a multiplayer room | [Hosting and joining a room](native/online-rooms.md) |
 
 ## All component guides
 

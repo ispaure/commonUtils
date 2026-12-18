@@ -142,3 +142,5 @@ A host can opt into a private document view that avoids the ordinary HTML file
 cache. This does not itself prevent screenshots, screen recording or app-switcher
 previews. The host owns those protections, navigation restrictions and when to
 clear a document. Use its privacy guidance for the actual application policy.
+
+For multiplayer rooms, see [hosting and joining a room](online-rooms.md).

@@ -245,6 +245,18 @@ identity across package exports remain unchanged.
 `formats.markdown.wiki.MarkdownWiki` supplies a GUI-free local documentation
 catalog with folder landing pages, body-heading titles (after optional YAML frontmatter) and recursive text/name search.
 
+## Online rooms
+
+`integrations.rooms` supplies local discovery (`discovery.LanDiscovery`), address
+and hotspot selection (`network`), invite links and QR parsing
+(`invites.InviteLinks`, `invites.RoomInvites`, `qr.qr_png`), relay rooms with
+end-to-end TLS (`relay.RelayRoom`, `identity.create_identity`), the relay servers
+and the native drivers. Relay addresses and invite pages are app settings read
+through `config.load_room_settings`. `ui.native.rooms` supplies the shared host and
+join choices, connection progress, invite cards and winner celebration. See
+[room connections](reference/integrations/rooms/rooms.md) and
+[native room screens](reference/ui/native/rooms/rooms.md).
+
 ## Optional native Toga components
 
 `ui.native.adaptive.AdaptiveSidebar` supplies reusable allocated-width sidebar/detail

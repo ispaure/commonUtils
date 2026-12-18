@@ -1,4 +1,4 @@
-"""Google Nearby discovery and explicitly verified lobby connections."""
+"""Google Nearby discovery and explicitly verified room connections."""
 
 import asyncio
 import re
@@ -67,7 +67,8 @@ def native_nearby(app, platform, service, max_peers):
 
 
 class NearbyRooms:
-    def __init__(self, driver, verify, changed, *, socket_mode=False, limit=65536, room_name="lobby", room_plural="lobbies"):
+    def __init__(self, driver, verify, changed, *, socket_mode=False, limit=65536, room_name="room",
+                 room_plural="rooms"):
         self.driver = driver
         self.socket_mode = socket_mode
         self.limit = limit

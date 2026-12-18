@@ -1,13 +1,37 @@
-# Room connection adapters
+# Room connections, invites and native drivers
 
-Use these adapters on one owning asyncio event loop. The app supplies its service ID, invitation format, admission policy, protocol, certificates and relay endpoint.
+`commonUtils.integrations.rooms` lets a Toga app host or join a small room on
+the same Wi-Fi network or hotspot, through Google Nearby, or online through a
+relay. Use these modules from one owning asyncio event loop.
 
-- `commonUtils.integrations.rooms.qr.qr_png(text)` renders one invitation as a PNG with a quiet border. The app validates the scanner result before connecting.
-- `commonUtils.integrations.rooms.camera.CameraViewfinder` owns the native camera until capture, cancel or dismissal. Request camera permission before calling `scan`.
-- `commonUtils.integrations.rooms.nearby.NearbyRooms` handles Google Nearby discovery, verifies the pairing code through the app’s async callback, and assembles a stream from ordered byte payloads. Provide the same service ID on iOS and Android. The app owns the pair-confirmation dialog and transport error presentation.
-- `commonUtils.integrations.rooms.relay.RelayRoom` registers its room with a relay and establishes an end-to-end TLS 1.3 connection per guest. The guest verifies the host certificate before it reveals the invitation secret. `RelayInvite` provides the compact room ID, secret and pin encoding. The broker wire identifiers retain their original Catcade values for compatibility.
-- `socket_mode=True` supplies a blocking socket to an existing synchronous room protocol. Run its reads and writes on a worker thread. The default supplies an asyncio reader and writer. Close the application end when the room or a guest ends, then shut down the provider.
+The app keeps its own room protocol, admission rules, seat count, wording and
+relay settings. This package provides the transport, invite and native pieces
+those protocols share. It holds no relay address, web host or app identity;
+each app supplies them from its Build Manager settings
+([relay settings](relay.md#per-app-settings)).
 
-The build helpers install the shared Java and Apple sources in a generated Briefcase app. Consumers declare the camera and Nearby permissions, the Google dependencies, and the iOS Bonjour type matching their service ID. Optional dependencies are imported when a provider is used.
+| Module | Use |
+| --- | --- |
+| `network` | Private endpoint validation, host address and hotspot selection, network change monitor |
+| `discovery` | DNS-SD browse and publish (`LanDiscovery`, `FoundRoom`, `Advertisement`) for an app service type |
+| `invites` | Invite links, web wrapping, QR scan and paste parsing (`InviteLinks`, `RoomInvites`) |
+| `qr` | `qr_png(text, style)` with optional `QRStyle` colours |
+| `camera` | `CameraViewfinder` for QR scans and photos; `apple_image_png` downscaling |
+| `nearby` | `NearbyRooms` over Google Nearby with pairing-code confirmation |
+| `relay`, `identity`, `stream` | Relay rooms with end-to-end TLS 1.3 and per-room host certificates |
+| `config` | `RoomSettings`: relay address and invite page from build settings |
+| `activation` | Deliver opened invite links to the running app |
+| `relay_server`, `cloudflare/worker.js` | Self-hosted relay and a configurable Cloudflare Worker |
+| `native_build` | Install the chosen native drivers and invite activation in a Briefcase project |
+
+For the Toga host and join screens built on these modules, see
+[native room screens](../../ui/native/rooms/rooms.md).
+
+## Pages
+
+- [Invites, QR codes and activation](invites.md)
+- [Local discovery and addresses](discovery.md)
+- [Relay rooms, identities and per-app settings](relay.md)
+- [Native drivers and generated projects](native-builds.md)
 
 [Integrations](../integrations.md)
