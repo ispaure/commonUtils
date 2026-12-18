@@ -1,0 +1,37 @@
+# Swift files an iOS 12 app compiles directly into its own target (no SwiftPM), with the
+# compilation condition COMMONUTILS_LEGACY_IOS (SWIFT_ACTIVE_COMPILATION_CONDITIONS).
+# Paths are relative to this folder. One product per block; take CommonRooms alone, or
+# both blocks for the UIKit room screens. Modern-only files are not listed.
+#
+# Check them for iOS 12 from this folder:
+#   grep -v -e '^#' -e '^\[' legacy-sources.txt | grep . | xargs xcrun -sdk iphoneos swiftc \
+#     -typecheck -target arm64-apple-ios12.0 -swift-version 5 -D COMMONUTILS_LEGACY_IOS
+# Lines in [brackets] name the product the files below them belong to.
+
+[CommonRooms]
+Sources/CommonRooms/RoomBrowser.swift
+Sources/CommonRooms/RoomGuest.swift
+Sources/CommonRooms/RoomHost.swift
+Sources/CommonRooms/RoomInvite.swift
+Sources/CommonRooms/RoomLocalAddress.swift
+Sources/CommonRooms/RoomModel.swift
+Sources/CommonRooms/RoomNetworkTransport.swift
+Sources/CommonRooms/RoomObservers.swift
+Sources/CommonRooms/RoomProof.swift
+Sources/CommonRooms/RoomQRCode.swift
+Sources/CommonRooms/RoomQRScannerViewController.swift
+Sources/CommonRooms/RoomSeating.swift
+Sources/CommonRooms/RoomTransport.swift
+Sources/CommonRooms/RoomWire.swift
+
+[CommonRoomsUI]
+Sources/CommonRoomsUI/RoomLayout.swift
+Sources/CommonRoomsUI/RoomLobbyController.swift
+Sources/CommonRoomsUI/RoomStandings.swift
+Sources/CommonRoomsUI/RoomStrings.swift
+Sources/CommonRoomsUI/UIKit/RoomHostViewController.swift
+Sources/CommonRoomsUI/UIKit/RoomJoinViewController.swift
+Sources/CommonRoomsUI/UIKit/RoomLobbyViewController.swift
+Sources/CommonRoomsUI/UIKit/RoomStandingsViewController.swift
+Sources/CommonRoomsUI/UIKit/RoomUIKitSupport.swift
+Sources/CommonRoomsUI/UIKit/RoomWaitingViewController.swift
