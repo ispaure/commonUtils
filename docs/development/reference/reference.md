@@ -8,6 +8,7 @@ are Python imports; their files live directly under this repository's packages.
 
 ## Pages
 
+- [Apple Swift packages](apple/apple.md)
 - [Archive operations](archives/archives.md)
 - [INI configuration and settings editors](configuration/configuration.md)
 - [Filesystem utilities](filesystem/filesystem.md)
