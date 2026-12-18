@@ -230,6 +230,16 @@ public enum RoomServiceName
 
 // MARK: - Control messages (kind 0)
 
+extension RoomEnvelope
+{
+    /// A control envelope with `value` as its JSON body (nil if it cannot be encoded).
+    static func control<Value: Encodable>(_ tag: String, _ value: Value) -> Data?
+    {
+        guard let body = try? RoomJSON.encode(value) else { return nil }
+        return RoomEnvelope(kind: .control, seat: 0, tag: tag, body: body).encoded()
+    }
+}
+
 enum RoomControlTag
 {
     static let challenge = "challenge"

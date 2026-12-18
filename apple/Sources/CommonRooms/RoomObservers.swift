@@ -55,6 +55,19 @@ final class RoomObservers<Event>
         }
     }
 
+    /// Tells every handler, on `queue`, or right here when it is nil.
+    func notify(_ event: Event, on queue: DispatchQueue?)
+    {
+        if let queue = queue
+        {
+            queue.async { self.notify(event) }
+        }
+        else
+        {
+            self.notify(event)
+        }
+    }
+
     func notify(_ event: Event)
     {
         self.lock.lock()

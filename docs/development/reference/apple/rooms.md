@@ -96,7 +96,8 @@ the last room ended) and `pendingInvite` (an invite the app opened from a URL). 
 creates the `RoomHost` or `RoomGuest`; the app observes them through `onHostCreated` and
 `onGuestCreated` and starts its game in `onStart` (host) or on `roster.phase` (guests).
 Set `roomName`, `roomAttributes`, `advertisedAttributes`, `playerAttributes`, `admission`,
-`minimumPlayers` and `canJoin` to fit the game.
+`minimumPlayers`, `canJoin` and `roomDetail` (a note beside each nearby room) to fit the
+game. `RoomLobbyController.canStart(_:minimumPlayers:)` is the Start rule both UI kits use.
 
 | Screen | SwiftUI (iOS 17) | UIKit (iOS 12) |
 | --- | --- | --- |

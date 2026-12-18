@@ -159,7 +159,7 @@ public final class RoomGuest
                 if self.state == .reconnecting || self.state == .connecting { self.end(.left) }
                 return
             }
-            if let bye = self.control(RoomControlTag.bye, RoomBye(reason: .left)) { link.send(bye) }
+            if let bye = RoomEnvelope.control(RoomControlTag.bye, RoomBye(reason: .left)) { link.send(bye) }
             self.end(.left)
         }
     }
@@ -197,14 +197,7 @@ private extension RoomGuest
 {
     func emit(_ event: RoomGuestEvent)
     {
-        if let queue = self.callbackQueue
-        {
-            queue.async { self.observers.notify(event) }
-        }
-        else
-        {
-            self.observers.notify(event)
-        }
+        self.observers.notify(event, on: self.callbackQueue)
     }
 
     func setStatus(_ status: Status)
@@ -214,12 +207,6 @@ private extension RoomGuest
         self.statusSnapshot = status
         if case .joined = status {} else if case .reconnecting = status {} else { self.seatSnapshot = nil }
         self.snapshotLock.unlock()
-    }
-
-    func control<Value: Encodable>(_ tag: String, _ value: Value) -> Data?
-    {
-        guard let body = try? RoomJSON.encode(value) else { return nil }
-        return RoomEnvelope(kind: .control, seat: 0, tag: tag, body: body).encoded()
     }
 
     func connect()
@@ -310,7 +297,7 @@ private extension RoomGuest
                                   proof: key.isEmpty ? nil : RoomProof.make(key: key, appID: self.configuration.appID, nonce: challenge.nonce),
                                   resume: self.token, capabilities: self.configuration.capabilities.sorted(),
                                   attributes: self.playerAttributes)
-            if let payload = self.control(RoomControlTag.hello, hello) { self.link?.send(payload) }
+            if let payload = RoomEnvelope.control(RoomControlTag.hello, hello) { self.link?.send(payload) }
 
         case RoomControlTag.welcome:
             guard let welcome = try? RoomJSON.decode(RoomWelcome.self, from: envelope.body) else { return }
