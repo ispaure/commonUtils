@@ -275,6 +275,10 @@ static GCControllerButtonInput *CUMouseButton(GCMouseInput *input, unsigned inde
 }
 
 - (NSString *)statusStringWithStrings:(CUInputStatusStrings *)strings {
+    return [CUInputDevices statusStringWithStrings:strings];
+}
+
++ (NSString *)statusStringWithStrings:(CUInputStatusStrings *)strings {
     if (!strings) strings = [CUInputStatusStrings englishStrings];
     GCExtendedGamepad *pad = CUCurrentGamepad();
     NSString *controller = pad ? ((strings.showsControllerVendorName ? pad.controller.vendorName : nil) ?:

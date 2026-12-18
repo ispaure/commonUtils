@@ -174,6 +174,9 @@ extern NSString *const CUInputDevicesReasonKey;
 - (void)reconcileMouseButtons;
 
 - (NSString *)statusStringWithStrings:(nullable CUInputStatusStrings *)strings;
+// The same line without creating the shared monitor, whose mouse handlers
+// would replace an app's own GCMouse handlers (launchers, settings screens).
++ (NSString *)statusStringWithStrings:(nullable CUInputStatusStrings *)strings;
 - (BOOL)readGamepad:(CUGamepadState *_Nullable)state;
 @end
 

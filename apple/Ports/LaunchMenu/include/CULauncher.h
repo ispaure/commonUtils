@@ -129,7 +129,8 @@ CU_EXPORT NSArray<NSNumber *> *CUSettingsAllCategories(void);
 - (BOOL)launcher:(CULauncher *)launcher showsCategory:(CUSettingsCategory)category;
 // The subtitle under a category in the single-column index.
 - (nullable NSString *)launcher:(CULauncher *)launcher summaryForCategory:(CUSettingsCategory)category;
-// Before the home page is built: update playReady, importAvailable, importMessage, homeNotices.
+// Before each build of the home page (also when it returns from a pushed page
+// or the import picker): update playReady, importAvailable, importMessage, homeNotices.
 - (void)launcherWillShowHome:(CULauncher *)launcher;
 // Extra home actions, after Play and Import.
 - (void)launcher:(CULauncher *)launcher buildHomeActions:(CULauncherBuilder *)builder;
@@ -137,9 +138,11 @@ CU_EXPORT NSArray<NSNumber *> *CUSettingsAllCategories(void);
 - (void)launcher:(CULauncher *)launcher didLoadDraft:(NSMutableDictionary<NSString *, id> *)draft;
 // Save values stored elsewhere before the options; return whether something changed.
 - (BOOL)launcher:(CULauncher *)launcher saveExtraSettings:(NSMutableDictionary<NSString *, id> *)draft;
-// Each navigation frame (live previews).
+// Each navigation frame (live previews), with the gamepad the frame samples,
+// before its input is dispatched; also while a view controller is presented.
 - (void)launcher:(CULauncher *)launcher navigationTick:(GCExtendedGamepad *_Nullable)gamepad;
-// The navigation controller changed (rebuild per-controller rows).
+// The navigation controller changed (rebuild per-controller rows). Not called
+// while a view controller is presented.
 - (void)launcher:(CULauncher *)launcher gamepadChanged:(GCExtendedGamepad *_Nullable)gamepad;
 // A page is about to be replaced: release page-scoped state (previews, sensors).
 - (void)launcherWillRebuild:(CULauncher *)launcher;
@@ -198,6 +201,8 @@ CU_EXPORT NSArray<NSNumber *> *CUSettingsAllCategories(void);
 @property(nonatomic, readonly) BOOL fromPause;
 @property(nonatomic, readonly) BOOL settingsVisible;
 @property(nonatomic, readonly) CUSettingsCategory category;
+// The single-column category index is showing (then `category` is not on screen).
+@property(nonatomic, readonly) BOOL showingCategoryIndex;
 @property(nonatomic, readonly, nullable) NSMutableDictionary<NSString *, id> *draft;
 @property(nonatomic, readonly, nullable) GCExtendedGamepad *navigationGamepad;
 @property(nonatomic, readonly, nullable) NSProgress *importProgress;
@@ -205,20 +210,35 @@ CU_EXPORT NSArray<NSNumber *> *CUSettingsAllCategories(void);
 @property(nonatomic, readonly, weak, nullable) UIButton *focusedButton;
 // The number of pushed pages above the home or settings page.
 @property(nonatomic, readonly) NSUInteger pageDepth;
+// The palette of the current appearance (home or pause).
+@property(nonatomic, readonly) CULauncherPalette *palette;
+
+// A wrapping label in the current palette, not added to any page (for
+// custom rows). The text is shown as given.
+- (UILabel *)label:(NSString *)text style:(UIFontTextStyle)style;
 
 - (void)showHome;
 - (void)showPauseSettings;
 - (void)openSettingsAtCategory:(nullable NSNumber *)category;          // nil: the index (or first category)
 - (void)showDiagnostics;
 // Pushes a page (Back returns to the current one, focusing `returnFocus`).
+// It opens on its first control, without scrolling.
 - (void)pushPage:(NSString *)title returnFocus:(nullable NSString *)returnFocus
            build:(void (^)(CULauncherBuilder *builder))build;
+// Like pushPage, opening on the control identified by `focus` (scrolled into
+// view and announced to VoiceOver), with `backTitle` on the header's back
+// button (nil: "Back"; its identifier stays "Back").
+- (void)pushPage:(NSString *)title returnFocus:(nullable NSString *)returnFocus focus:(nullable NSString *)focus
+       backTitle:(nullable NSString *)backTitle build:(void (^)(CULauncherBuilder *builder))build;
 // Like pushPage, with hardware key presses offered to `presses` first (key
 // capture). Return YES when handled. Escape still goes back unless handled.
 - (void)pushCapturePage:(NSString *)title returnFocus:(nullable NSString *)returnFocus
                   build:(void (^)(CULauncherBuilder *builder))build
                 presses:(BOOL (^)(NSSet<UIPress *> *presses, BOOL began))presses;
 - (void)goBack;
+// Leaves the top pushed page focusing `identifier` (nil: its returnFocus).
+// Without a pushed page, the same as goBack.
+- (void)goBackFocusing:(nullable NSString *)identifier;
 // Saves the draft and rebuilds the current page, keeping `identifier`'s row
 // where it was on screen.
 - (void)refreshAt:(nullable NSString *)identifier;
