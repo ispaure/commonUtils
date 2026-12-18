@@ -76,7 +76,14 @@ public struct RoomJoinSections: View
             }
             ForEach(self.model.rooms, id: \.name) { room in
                 Button { self.model.join(room) } label: {
-                    Label(room.name, systemImage: "person.3")
+                    HStack {
+                        Label(room.name, systemImage: "person.3")
+                        Spacer()
+                        if let detail = self.model.controller.roomDetail(room)
+                        {
+                            Text(detail).font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
                 }
                 .disabled(!self.model.canJoin(room))
             }

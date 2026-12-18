@@ -173,6 +173,8 @@ open class RoomJoinViewController: UITableViewController, UITextFieldDelegate
             cell.accessoryView = spinner
         case .room(let room):
             cell.textLabel?.text = room.name
+            cell.detailTextLabel?.text = self.lobby.roomDetail(room)
+            cell.detailTextLabel?.textColor = RoomUIKit.secondaryLabel
             let joinable = self.lobby.canJoin(room)
             cell.textLabel?.textColor = joinable ? RoomUIKit.label : RoomUIKit.secondaryLabel
             cell.selectionStyle = joinable ? .default : .none
