@@ -1,0 +1,164 @@
+// Host test for the CloudSaves snapshot core (macOS, Foundation only).
+// Build and run: CloudSaves/tests/run_tests.sh <scratch dir>
+#import "CUSaveSnapshot.h"
+
+#include <stdio.h>
+
+static int failures, checks;
+#define CHECK(cond) do { ++checks; if (!(cond)) { ++failures; fprintf(stderr, "%s:%d: CHECK(%s)\n", __FILE__, __LINE__, #cond); } } while (0)
+
+static NSData *D(NSString *s) { return [s dataUsingEncoding:NSUTF8StringEncoding]; }
+
+static NSURL *TempRoot(void) {
+    NSURL *base = [NSFileManager.defaultManager.temporaryDirectory URLByAppendingPathComponent:
+        [NSString stringWithFormat:@"cu-cloud-%@", NSUUID.UUID.UUIDString] isDirectory:YES];
+    [NSFileManager.defaultManager createDirectoryAtURL:base withIntermediateDirectories:YES attributes:nil error:nil];
+    return base;
+}
+
+static void Write(NSURL *root, NSString *path, NSString *text) {
+    NSURL *url = [root URLByAppendingPathComponent:path];
+    [NSFileManager.defaultManager createDirectoryAtURL:url.URLByDeletingLastPathComponent
+        withIntermediateDirectories:YES attributes:nil error:nil];
+    [D(text) writeToURL:url atomically:NO];
+}
+
+static NSString *Read(NSURL *root, NSString *path) {
+    NSData *data = [NSData dataWithContentsOfURL:[root URLByAppendingPathComponent:path]];
+    return data ? [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding] : nil;
+}
+
+// A layout that also asks for an empty work folder next to each save.
+@interface WorkFolderLayout : CUFileTreeSaveLayout
+@end
+@implementation WorkFolderLayout
+- (NSArray<NSString *> *)directoriesForPath:(NSString *)path {
+    return [path hasSuffix:@".sav"] ? @[[path.stringByDeletingLastPathComponent stringByAppendingPathComponent:@"Working"]] : @[];
+}
+@end
+
+static void TestChoose(void) {
+    CHECK(cu_save_choose("a", true, NULL, NULL) == CU_SAVE_ACTION_UPLOAD);
+    CHECK(cu_save_choose("a", false, NULL, NULL) == CU_SAVE_ACTION_CURRENT);
+    CHECK(cu_save_choose("a", true, "a", "z") == CU_SAVE_ACTION_CURRENT);
+    CHECK(cu_save_choose("e", false, "r", NULL) == CU_SAVE_ACTION_DOWNLOAD);   // new device
+    CHECK(cu_save_choose("a", true, "r", "a") == CU_SAVE_ACTION_DOWNLOAD);     // only iCloud changed
+    CHECK(cu_save_choose("a", true, "b", "b") == CU_SAVE_ACTION_UPLOAD);       // only this device changed
+    CHECK(cu_save_choose("e", false, "b", "b") == CU_SAVE_ACTION_CHOOSE);      // emptied device never deletes iCloud
+    CHECK(cu_save_choose("a", true, "r", NULL) == CU_SAVE_ACTION_CHOOSE);
+    CHECK(cu_save_choose("a", true, "r", "z") == CU_SAVE_ACTION_CHOOSE);
+}
+
+static void TestDigestAndArchive(void) {
+    CUPlistSaveArchive *codec = [CUPlistSaveArchive new];
+    CUSaveFiles *files = @{@"b/c.sav":D(@"payload"), @"a.sav":D(@"x")};
+    // Independent vector: SHA-256 over sorted (BE64 length + bytes) of each path and payload.
+    CHECK([[codec digestOfFiles:files] isEqualToString:@"bfbda8ad91f5c93a621f45e51747c4570ba77f885b03dd6da2ee428101afb727"]);
+    NSURL *root = TempRoot();
+    NSURL *archive = [root URLByAppendingPathComponent:@"a.plist"];
+    NSError *error = nil;
+    CHECK([codec writeFiles:files toURL:archive limit:1 << 20 error:&error]);
+    CHECK([[codec readURL:archive limit:1 << 20 error:&error] isEqualToDictionary:files]);
+    CHECK(![codec readURL:archive limit:8 error:&error] && error.code == NSFileReadCorruptFileError);
+    error = nil;
+    CHECK(![codec writeFiles:files toURL:archive limit:8 error:&error] && error);
+    CHECK(![NSFileManager.defaultManager fileExistsAtPath:archive.path]);
+    [@{@"x":@3} writeToURL:archive atomically:NO];
+    CHECK(![codec readURL:archive limit:1 << 20 error:nil]);
+    [NSFileManager.defaultManager removeItemAtURL:root error:nil];
+}
+
+static void TestFileTreeLayout(void) {
+    NSURL *root = [TempRoot() URLByAppendingPathComponent:@"Save" isDirectory:YES];
+    CUFileTreeSaveLayout *layout = [[CUFileTreeSaveLayout alloc] initWithFilter:^BOOL(NSArray<NSString *> *parts) {
+        return [parts.lastObject hasSuffix:@".sav"];
+    }];
+    NSError *error = nil;
+    CHECK([[layout versionsAtRoot:root error:&error] isEqualToDictionary:@{}]);   // missing root: no saves
+    Write(root, @"p1/slot1.sav", @"same");
+    Write(root, @"p1/slot2.sav", @"same");
+    Write(root, @"p1/device.cfg", @"local");
+    Write(root, @".hidden.sav", @"no");
+    CUSaveVersions *versions = [layout versionsAtRoot:root error:&error];
+    CHECK(versions.count == 2 && versions[@"p1/slot1.sav"] && !versions[@"p1/device.cfg"]);
+    CHECK(CUSaveLatestDate(versions) != nil);
+    // Identical payloads count once against the limit.
+    CUSaveFiles *files = [layout captureAtRoot:root versions:versions limit:4 error:&error];
+    CHECK(files.count == 2 && [files[@"p1/slot2.sav"] isEqual:D(@"same")]);
+    CHECK(![layout captureAtRoot:root versions:versions limit:3 error:&error]);
+    // Stale versions are a failed capture.
+    NSMutableDictionary *stale = versions.mutableCopy;
+    stale[@"p1/slot1.sav"] = @[@0, @0, @0, @0];
+    CHECK(![layout captureAtRoot:root versions:stale limit:1 << 20 error:&error]);
+    CHECK([layout acceptsFiles:files]);
+    CHECK(![layout acceptsFiles:@{@"../x.sav":D(@"x")}]);
+    CHECK(![layout acceptsFiles:@{@"p1/device.cfg":D(@"x")}]);
+    CHECK(!CUSaveSafeComponents(@"a//b") && !CUSaveSafeComponents(@"a\\b") && CUSaveSafeComponents(@"a/b").count == 2);
+    layout.recursive = NO;
+    CHECK([layout versionsAtRoot:root error:&error].count == 0);
+    [NSFileManager.defaultManager removeItemAtURL:root.URLByDeletingLastPathComponent error:nil];
+}
+
+static void TestInstall(void) {
+    NSURL *base = TempRoot();
+    NSURL *root = [base URLByAppendingPathComponent:@"Save" isDirectory:YES];
+    WorkFolderLayout *layout = [[WorkFolderLayout alloc] initWithFilter:^BOOL(NSArray<NSString *> *parts) {
+        return [parts.lastObject hasSuffix:@".sav"];
+    }];
+    Write(root, @"p1/old.sav", @"old");
+    Write(root, @"p1/device.cfg", @"local");
+    CUSaveFiles *cloud = @{@"p1/new.sav":D(@"new")};
+    NSError *error = nil;
+    NSURL *backups = [base URLByAppendingPathComponent:@"Save Backups" isDirectory:YES];
+
+    // Replace drops the whole old tree by default and keeps it as "Previous sync".
+    CHECK(CUSaveInstallFiles(root, cloud, CUSaveInstallReplace, layout, nil, &error));
+    CHECK([Read(root, @"p1/new.sav") isEqual:@"new"] && !Read(root, @"p1/old.sav") && !Read(root, @"p1/device.cfg"));
+    BOOL directory = NO;
+    CHECK([NSFileManager.defaultManager fileExistsAtPath:[root URLByAppendingPathComponent:@"p1/Working"].path
+        isDirectory:&directory] && directory);
+    CHECK([Read([backups URLByAppendingPathComponent:@"Previous sync"], @"p1/old.sav") isEqual:@"old"]);
+
+    // A second routine download rotates "Previous sync".
+    CHECK(CUSaveInstallFiles(root, @{@"p1/third.sav":D(@"3")}, CUSaveInstallReplace, layout, nil, &error));
+    CHECK([Read([backups URLByAppendingPathComponent:@"Previous sync"], @"p1/new.sav") isEqual:@"new"]);
+
+    // Preserving keeps the device's unsynced files.
+    Write(root, @"p1/device.cfg", @"local");
+    CUSaveInstallOptions *options = [CUSaveInstallOptions new];
+    options.preservesUnsyncedFiles = YES;
+    CHECK(CUSaveInstallFiles(root, @{@"p1/fourth.sav":D(@"4")}, CUSaveInstallReplaceWithBackup, layout, options, &error));
+    CHECK([Read(root, @"p1/device.cfg") isEqual:@"local"] && [Read(root, @"p1/fourth.sav") isEqual:@"4"] &&
+          !Read(root, @"p1/third.sav"));
+    NSArray *names = [NSFileManager.defaultManager contentsOfDirectoryAtPath:backups.path error:nil];
+    BOOL dated = NO;
+    for (NSString *name in names) dated |= [name hasPrefix:@"This device "];
+    CHECK(dated);
+
+    // Backup leaves the live saves alone.
+    CHECK(CUSaveInstallFiles(root, @{@"p1/cloud.sav":D(@"c")}, CUSaveInstallBackup, layout, nil, &error));
+    CHECK(!Read(root, @"p1/cloud.sav"));
+    names = [NSFileManager.defaultManager contentsOfDirectoryAtPath:backups.path error:nil];
+    NSString *cloudCopy = nil;
+    for (NSString *name in names) if ([name hasPrefix:@"iCloud copy "]) cloudCopy = name;
+    CHECK(cloudCopy && [Read([backups URLByAppendingPathComponent:cloudCopy], @"p1/cloud.sav") isEqual:@"c"]);
+
+    // Unsafe paths are refused without touching the live tree.
+    CHECK(!CUSaveInstallFiles(root, @{@"../escape.sav":D(@"x")}, CUSaveInstallReplace, layout, nil, &error));
+    CHECK([Read(root, @"p1/fourth.sav") isEqual:@"4"]);
+    NSArray *leftovers = [[NSFileManager.defaultManager contentsOfDirectoryAtPath:base.path error:nil]
+        filteredArrayUsingPredicate:[NSPredicate predicateWithFormat:@"SELF BEGINSWITH '.'"]];
+    CHECK(leftovers.count == 0);
+    [NSFileManager.defaultManager removeItemAtURL:base error:nil];
+}
+
+int main(void) {
+    @autoreleasepool {
+        TestChoose();
+        TestDigestAndArchive();
+        TestFileTreeLayout();
+        TestInstall();
+    }
+    printf("cloud saves snapshot: %d checks, %d failures\n", checks, failures);
+    return failures ? 1 : 0;
+}
