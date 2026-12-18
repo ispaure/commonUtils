@@ -5,9 +5,6 @@ import base64
 from dataclasses import dataclass, field
 from hashlib import sha256
 from hmac import compare_digest
-from importlib.resources import files
-import json
-import os
 import re
 import secrets
 import ssl
@@ -20,25 +17,54 @@ from .stream import FRAGMENT_SIZE, IO_TIMEOUT, close_stream, protocol_stream
 
 HEADER_LIMIT = 192
 ROUTE_TIMEOUT = 12
-SECRET_SIZE = 32
-FINGERPRINT_SIZE = 32
+# 128-bit secrets and certificate pins keep an online QR code at version 5 (37 x 37 modules).
+SECRET_SIZE = 16
+FINGERPRINT_SIZE = 16
+# Earlier hosts issued 256-bit secrets and full SHA-256 pins. Guests still accept them.
+LEGACY_SECRET_SIZE = 32
+LEGACY_FINGERPRINT_SIZE = 32
+ROOM_SIZE = 16
+# Token length -> (secret, pin) sizes. The room ID always takes the first 16 bytes.
+TOKEN_SIZES = {64: (SECRET_SIZE, FINGERPRINT_SIZE), 107: (LEGACY_SECRET_SIZE, LEGACY_FINGERPRINT_SIZE)}
+# The broker and handshake identifiers keep their original Catcade values for compatibility.
 AUTH_OK = b"CATCADE-AUTH-1\x00"
+ROUTE_VERSION = b"CATCADE1"
 
 
 def hex_id(value, size=32):
     return bool(re.fullmatch(rb"[a-f0-9]{%d}" % size, value))
 
 
+def new_room_id():
+    return secrets.token_hex(ROOM_SIZE).encode("ascii")
+
+
 @dataclass(frozen=True)
 class RelayInvite:
+    """A relay room ID, the guest secret and the host certificate or its pin.
+
+    A 16-byte secret issues the compact v3 token (64 characters); a 32-byte
+    secret issues the earlier 107-character form. Both parse.
+    """
+
     room: bytes
     certificate: bytes = field(repr=False)
     secret: bytes = field(repr=False)
     fingerprint: bytes = field(default=b"", repr=False)
 
+    @classmethod
+    def issue(cls, certificate, *, secret_size=SECRET_SIZE, fingerprint=b""):
+        """A fresh room and secret for a host certificate (DER) or an explicit pin."""
+        return cls(new_room_id(), certificate, secrets.token_bytes(secret_size), fingerprint)
+
     @property
     def certificate_pin(self):
-        return self.fingerprint or sha256(self.certificate).digest()
+        size = FINGERPRINT_SIZE if len(self.secret) == SECRET_SIZE else LEGACY_FINGERPRINT_SIZE
+        return self.fingerprint or sha256(self.certificate).digest()[:size]
+
+    def pins(self, certificate):
+        pin = self.certificate_pin
+        return bool(pin) and compare_digest(sha256(certificate).digest()[:len(pin)], pin)
 
     @property
     def token(self):
@@ -47,11 +73,13 @@ class RelayInvite:
 
     @classmethod
     def from_token(cls, token):
-        if not re.fullmatch(r"[A-Za-z0-9_-]{107}", token):
+        sizes = TOKEN_SIZES.get(len(token)) if isinstance(token, str) else None
+        if sizes is None or not re.fullmatch(r"[A-Za-z0-9_-]+", token):
             raise ValueError("Invalid online invite.")
-        payload = base64.urlsafe_b64decode(token + "=")
-        result = cls(payload[:16].hex().encode("ascii"), b"", payload[16:16 + SECRET_SIZE],
-                     payload[-FINGERPRINT_SIZE:])
+        secret_size, pin_size = sizes
+        payload = base64.urlsafe_b64decode(token + "=" * (-len(token) % 4))
+        result = cls(payload[:ROOM_SIZE].hex().encode("ascii"), b"", payload[ROOM_SIZE:ROOM_SIZE + secret_size],
+                     payload[-pin_size:])
         if result.token != token:
             raise ValueError("Invalid online invite.")
         return result
@@ -97,7 +125,7 @@ class RelayEndpoint:
         stream = RelayWebSocket(socket)
         return stream, stream
 
-    async def route(self, command, room, *args):
+    async def route(self, command, room, *args, noun="room"):
         context = self.trust
         if context is None:
             import certifi
@@ -106,10 +134,10 @@ class RelayEndpoint:
         async with asyncio.timeout(ROUTE_TIMEOUT + 1):
             reader, writer = await self._open(context, room)
             try:
-                writer.write(b" ".join((b"CATCADE1", command, room, *args)) + b"\n")
+                writer.write(b" ".join((ROUTE_VERSION, command, room, *args)) + b"\n")
                 await writer.drain()
                 if await reader.readline() != b"OK\n":
-                    raise ValueError("The online room is unavailable or full.")
+                    raise ValueError(f"The online {noun} is unavailable or full.")
                 return reader, writer
             except BaseException:
                 await close_stream(writer)
@@ -117,20 +145,17 @@ class RelayEndpoint:
 
 
 def configured_relay(package, variable):
-    address = os.environ.get(variable)
-    if not address:
-        config = files(package).joinpath("online_relay.json")
-        if not config.is_file():
-            return None
-        address = json.loads(config.read_text(encoding="utf-8"))["address"]
-    return RelayEndpoint.parse(address)
+    """The relay for ``package``: ``variable`` from the environment, else its packaged room settings."""
+    from .config import load_room_settings
+
+    return load_room_settings(package, relay_variable=variable).relay
 
 
 class EncryptedChannel:
     """Use OpenSSL TLS 1.3 end to end, with the relay carrying only TLS records."""
 
-    def __init__(self, reader, writer, context, *, host, socket_mode=False, limit=65536):
-        self.reader, self.writer = reader, writer
+    def __init__(self, reader, writer, context, *, host, socket_mode=False, limit=65536, noun="room"):
+        self.reader, self.writer, self.noun = reader, writer, noun
         self.socket_mode, self.limit = socket_mode, limit
         self.incoming, self.outgoing = ssl.MemoryBIO(), ssl.MemoryBIO()
         self.tls = context.wrap_bio(self.incoming, self.outgoing, server_side=host)
@@ -166,7 +191,7 @@ class EncryptedChannel:
 
     async def _send(self, data):
         if self.tls.write(data) != len(data):
-            raise OSError("Could not send the encrypted room message.")
+            raise OSError(f"Could not send the encrypted {self.noun} message.")
         await self._flush()
 
     async def open(self, invite, *, host):
@@ -174,14 +199,14 @@ class EncryptedChannel:
             async with asyncio.timeout(ROUTE_TIMEOUT):
                 await self._drive_read(self.tls.do_handshake)
                 if host:
-                    supplied = await self._read_exact(SECRET_SIZE)
+                    supplied = await self._read_exact(len(invite.secret))
                     if not compare_digest(supplied, invite.secret):
                         raise ValueError("This online invite is invalid.")
                     await self._send(AUTH_OK)
                 else:
                     certificate = self.tls.getpeercert(binary_form=True)
-                    if not certificate or not compare_digest(sha256(certificate).digest(), invite.certificate_pin):
-                        raise ValueError("The online room identity does not match the invite.")
+                    if not certificate or not invite.pins(certificate):
+                        raise ValueError(f"The online {self.noun} identity does not match the invite.")
                     await self._send(invite.secret)
                     if await self._read_exact(len(AUTH_OK)) != AUTH_OK:
                         raise ValueError("This online invite is invalid.")
@@ -224,32 +249,42 @@ def _trusted_room(invite):
     return context
 
 
-async def connect_online(relay, invite, *, socket_mode=False, limit=65536):
+async def connect_online(relay, invite, *, socket_mode=False, limit=65536, noun="room", app=""):
+    """Join a relay room. ``noun`` and ``app`` word the errors, such as "lobby" and "Catcade"."""
     try:
         context = _trusted_room(invite)
-        reader, writer = await relay.route(b"JOIN", invite.room)
-        channel = EncryptedChannel(reader, writer, context, host=False, socket_mode=socket_mode, limit=limit)
+        reader, writer = await relay.route(b"JOIN", invite.room, noun=noun)
+        channel = EncryptedChannel(reader, writer, context, host=False, socket_mode=socket_mode, limit=limit,
+                                   noun=noun)
         return await channel.open(invite, host=False)
     except (ssl.SSLError, EOFError):
-        raise ValueError("Could not verify the private connection. Ask for a fresh invite.") from None
+        fresh = f"a fresh {app} invite" if app else "a fresh invite"
+        raise ValueError(f"Could not verify the private connection. Ask for {fresh}.") from None
     except OSError:
-        raise ValueError("Could not reach the online room. Check your internet connection and try again.") from None
+        raise ValueError(f"Could not reach the online {noun}. Check your internet connection and try again.") from None
 
 
 class RelayRoom:
-    def __init__(self, relay, context, invite, accept, lost, *, max_links, socket_mode=False, limit=65536):
+    """Host ``invite.room`` on a relay and hand each verified guest to ``accept``.
+
+    ``accept(reader, writer)`` (or ``accept(socket)`` with ``socket_mode``) receives
+    a guest; ``lost()`` is awaited when the relay drops the room before ``close()``.
+    """
+
+    def __init__(self, relay, context, invite, accept, lost, *, max_links, socket_mode=False, limit=65536,
+                 noun="room"):
         self.context = context
         self.invite = invite
         self.token = secrets.token_hex(32).encode("ascii")
         self.relay, self.accept, self.lost = relay, accept, lost
-        self.max_links, self.socket_mode, self.limit = max_links, socket_mode, limit
+        self.max_links, self.socket_mode, self.limit, self.noun = max_links, socket_mode, limit, noun
         self.owner = self.watch = None
         self.links = set()
         self.closing = False
 
     async def start(self):
         try:
-            reader, self.owner = await self.relay.route(b"HOST", self.invite.room, self.token)
+            reader, self.owner = await self.relay.route(b"HOST", self.invite.room, self.token, noun=self.noun)
         except OSError:
             raise ValueError("Could not reach the online relay. Check your internet connection and try again.") from None
         self.watch = asyncio.create_task(self._listen(reader))
@@ -273,9 +308,9 @@ class RelayRoom:
     async def _guest(self, peer):
         channel = None
         try:
-            reader, writer = await self.relay.route(b"LINK", self.invite.room, self.token, peer)
+            reader, writer = await self.relay.route(b"LINK", self.invite.room, self.token, peer, noun=self.noun)
             channel = EncryptedChannel(reader, writer, self.context, host=True,
-                                       socket_mode=self.socket_mode, limit=self.limit)
+                                       socket_mode=self.socket_mode, limit=self.limit, noun=self.noun)
             connection = await channel.open(self.invite, host=True)
             try:
                 self.accept(*connection)

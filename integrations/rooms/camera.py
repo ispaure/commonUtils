@@ -1,4 +1,4 @@
-"""Use the shared native viewfinder without writing a camera capture to storage."""
+"""Use the shared native viewfinder for QR scans and photos, with no gallery or file-backed capture."""
 
 import asyncio
 
@@ -88,3 +88,29 @@ class CameraViewfinder:
             view.close()
             if self.active and self.active[1] is view:
                 self.active = None
+
+
+def apple_image_png(image, edge):
+    """PNG bytes of a UIImage, upright and at most ``edge`` points on its longer side.
+
+    UIImage drawing applies camera orientation. Standard range and an opaque
+    context produce phone-size RGB pixels even for wide-gamut, high-density input.
+    Pass ``functools.partial(apple_image_png, edge=...)`` as ``apple_photo``.
+    """
+    from ctypes import c_void_p
+
+    from rubicon.objc import Block, CGRect, CGSize, ObjCClass
+    from toga_iOS.images import nsdata_to_bytes
+
+    scale = min(1., edge / max(image.size.width, image.size.height))
+    size = CGSize(max(1, round(image.size.width * scale)), max(1, round(image.size.height * scale)))
+    fmt = ObjCClass("UIGraphicsImageRendererFormat").alloc().init()
+    fmt.scale = 1.
+    fmt.opaque = True
+    fmt.preferredRange = 2  # UIGraphicsImageRendererFormatRangeStandard
+    renderer = ObjCClass("UIGraphicsImageRenderer").alloc().initWithSize(size, format=fmt)
+
+    def draw(context):
+        image.drawInRect(CGRect((0, 0), size))
+
+    return nsdata_to_bytes(renderer.PNGDataWithActions(Block(draw, None, c_void_p)))
