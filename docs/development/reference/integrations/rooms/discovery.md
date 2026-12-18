@@ -24,8 +24,8 @@ the Bonjour (iOS) or NsdManager (Android) driver for `service`, for example
 `"_myapp._tcp"`, or None on other platforms. Declare the same type in the iOS
 `NSBonjourServices` list.
 
-`LanDiscovery(driver, changed, *, found=None, text=DiscoveryText(), timeout=8)`
-owns one browse:
+`LanDiscovery(driver, changed, *, found=None, text=DiscoveryText(), timeout=8,
+missing_is_error=False, validate=private_endpoint, loopback=False)` owns one browse:
 
 - `browse()` restarts it; `stop()` ignores late callbacks.
 - `found` maps a service key to a `FoundRoom(name, address, port, attributes)`.
@@ -36,6 +36,10 @@ owns one browse:
 - `publish(name, address, port, attributes)` advertises a room. The TXT record
   carries `ip` and each attribute; keep attributes small and never put secrets
   in them.
+- Loopback rooms are skipped when listed and published, since a guest cannot
+  reach them. Pass `loopback=True` to keep them, for an app whose tests host
+  on `127.0.0.1`; `FoundRoom.checked(..., loopback=True)` does the same in a
+  custom `found`.
 
 `changed()` runs on the event loop after every visible change.
 

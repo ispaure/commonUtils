@@ -34,9 +34,11 @@ class FoundRoom:
     attributes: tuple = field(default=(), repr=False)
 
     @classmethod
-    def checked(cls, name, address, port, attributes=None, *, fallback="Room", validate=private_endpoint):
+    def checked(cls, name, address, port, attributes=None, *, fallback="Room", validate=private_endpoint,
+                loopback=False):
+        """Validate an advertisement. Loopback rooms are refused unless ``loopback`` (a host running tests)."""
         address, port = validate(address, port)
-        if IPv4Address(address).is_loopback:
+        if not loopback and IPv4Address(address).is_loopback:
             raise ValueError("Loopback rooms are joined manually.")
         label = "".join(character for character in str(name) if character.isprintable()).strip()[:NAME_LIMIT]
         values = tuple(sorted((str(key), str(value)) for key, value in (attributes or {}).items() if key != "ip"))
@@ -93,19 +95,21 @@ class LanDiscovery:
     port, attributes)`` turns an advertisement into the app's room value or raises
     to ignore it; it defaults to ``FoundRoom.checked``. ``validate(address, port,
     bind=False)`` returns ``(address, port)`` or raises for addresses the app refuses.
+    ``loopback`` lists and publishes loopback rooms too; drivers already prefer other addresses.
     """
 
     def __init__(self, native, changed, *, loop=None, found=None, text=DiscoveryText(), timeout=BROWSE_SECONDS,
-                 missing_is_error=False, validate=private_endpoint):
+                 missing_is_error=False, validate=private_endpoint, loopback=False):
         self.native = native
         self.changed = changed
         self.loop = loop
         self.make_found = found or (lambda name, address, port, attributes: FoundRoom.checked(
-            name, address, port, attributes, fallback=text.room.capitalize(), validate=validate))
+            name, address, port, attributes, fallback=text.room.capitalize(), validate=validate, loopback=loopback))
         self.text = text
         self.timeout = timeout
         self.missing_is_error = missing_is_error
         self.validate = validate
+        self.loopback = loopback
         self.found = {}
         self.token = None
         self.error = ""
@@ -195,7 +199,7 @@ class LanDiscovery:
         if self.native is None:
             return
         try:
-            room = FoundRoom.checked(name, address, port, validate=self.validate)
+            room = FoundRoom.checked(name, address, port, validate=self.validate, loopback=self.loopback)
             self.native.publish(Advertisement(room.name, room.address, room.port, dict(attributes or {})))
         except Exception:  # Includes the app validator's own errors; hosting does not depend on DNS-SD.
             pass
