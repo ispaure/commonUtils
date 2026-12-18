@@ -155,7 +155,7 @@ static NSString *DefaultSummary(CUSettingsCategory category) {
 @interface CULauncher () <UIDocumentPickerDelegate>
 @property(nonatomic, readwrite) BOOL fromPause, settingsVisible;
 @property(nonatomic, readwrite) CUSettingsCategory category;
-@property(nonatomic, readwrite, getter=showingCategoryIndex) BOOL showingIndex;
+@property(nonatomic, readwrite) BOOL showingCategoryIndex;
 @property(nonatomic) BOOL settingsConsole, hingeRefreshPending, invalidOptions;
 @property(nonatomic, readwrite, nullable) NSMutableDictionary<NSString *, id> *draft;
 @property(nonatomic, copy, nullable) NSDictionary<NSString *, id> *savedOptions;
@@ -715,9 +715,9 @@ static NSString *DefaultSummary(CUSettingsCategory category) {
             if (launcher.settingsVisible && [launcher usesConsole] != launcher.settingsConsole) {
                 NSString *focus = button.accessibilityIdentifier;
                 for (NSNumber *category in [launcher visibleCategories])
-                    if (launcher.showingIndex && [focus isEqual:[launcher text:CUSettingsCategoryTitle(category.integerValue)]]) {
+                    if (launcher.showingCategoryIndex && [focus isEqual:[launcher text:CUSettingsCategoryTitle(category.integerValue)]]) {
                         launcher.category = category.integerValue;
-                        launcher.showingIndex = NO;
+                        launcher.showingCategoryIndex = NO;
                     }
                 [launcher showSettingsAt:focus];
             } else [launcher focusButton:button scroll:YES];
@@ -1124,7 +1124,7 @@ static NSString *DefaultSummary(CUSettingsCategory category) {
     self.draft = draft;
     if ([self.delegate respondsToSelector:@selector(launcher:didLoadDraft:)]) [self.delegate launcher:self didLoadDraft:draft];
     self.savedOptions = [draft copy];
-    self.showingIndex = category == nil;
+    self.showingCategoryIndex = category == nil;
     if (category) self.category = category.integerValue;
     [self showSettingsAt:nil];
 }
@@ -1139,14 +1139,14 @@ static NSString *DefaultSummary(CUSettingsCategory category) {
     self.settingsVisible = YES;
     self.settingsConsole = [self usesConsole];
     NSArray<NSNumber *> *visible = [self visibleCategories];
-    if (self.settingsConsole && self.showingIndex) {
+    if (self.settingsConsole && self.showingCategoryIndex) {
         // The rail always has a selected category: the first, unless a reflow
         // picked the category focused in the index.
-        self.showingIndex = NO;
+        self.showingCategoryIndex = NO;
         self.category = visible.firstObject.integerValue;
     }
     if (![visible containsObject:@(self.category)]) self.category = visible.firstObject.integerValue;
-    BOOL index = self.showingIndex;
+    BOOL index = self.showingCategoryIndex;
     NSString *back = (!self.settingsConsole && !index && ![self enteredFromShortcut]) ? [self text:@"Settings"] :
         (self.fromPause ? [self text:@"Back"] : [self text:@"Launcher"]);
     [self addHeaderWithBack:back about:YES];
@@ -1205,7 +1205,7 @@ static NSString *DefaultSummary(CUSettingsCategory category) {
         NSString *title = [self text:CUSettingsCategoryTitle(category)];
         UIButton *button = [self buttonTitled:title icon:nil primary:NO action:^(CULauncher *launcher, UIButton *__unused b) {
             launcher.category = category;
-            launcher.showingIndex = NO;
+            launcher.showingCategoryIndex = NO;
             [launcher showSettingsAt:console ? title : nil];
         }];
         BOOL selected = console && category == self.category;
@@ -1298,9 +1298,9 @@ static NSString *DefaultSummary(CUSettingsCategory category) {
     if (page) {
         [self.pages removeLastObject];
         [self rebuildFocusing:identifier ?: page.returnFocus];
-    } else if (self.settingsVisible && !self.settingsConsole && !self.showingIndex && ![self enteredFromShortcut]) {
+    } else if (self.settingsVisible && !self.settingsConsole && !self.showingCategoryIndex && ![self enteredFromShortcut]) {
         NSString *previous = [self text:CUSettingsCategoryTitle(self.category)];
-        self.showingIndex = YES;
+        self.showingCategoryIndex = YES;
         [self showSettingsAt:previous];
     } else if (self.fromPause && self.dismissSettings) {
         self.dismissSettings(NO);
