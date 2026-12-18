@@ -22,10 +22,13 @@ import secrets
 import shutil
 import ssl
 import subprocess
+import sys
 from tempfile import TemporaryDirectory
+from types import SimpleNamespace
 import unittest
+from unittest.mock import patch
 
-from commonUtils.integrations.rooms.identity import RoomIdentity, create_identity, openssl_identity
+from commonUtils.integrations.rooms.identity import RoomIdentity, create_identity, native_key, openssl_identity
 from commonUtils.integrations.rooms.relay import RelayEndpoint, RelayInvite, RelayRoom, connect_online
 from commonUtils.integrations.rooms.relay_server import HEADER_LIMIT, Relay
 
@@ -54,6 +57,24 @@ class IdentityTests(unittest.TestCase):
         self.assertEqual(identity.context.minimum_version, ssl.TLSVersion.TLSv1_3)
         self.assertTrue(ssl.DER_cert_to_PEM_cert(identity.certificate).startswith("-----BEGIN CERTIFICATE-----"))
         self.assertNotEqual(openssl_identity().certificate, identity.certificate)
+
+    def test_android_without_the_native_driver_falls_back_to_openssl(self):
+        # Chaquopy raises the Java error for a class the app did not compile in.
+        class NoClassDefFoundError(Exception):
+            pass
+
+        def jclass(name):
+            raise NoClassDefFoundError(f"java.lang.NoClassDefFoundError: {name}")
+
+        with patch.dict(sys.modules, java=SimpleNamespace(jclass=jclass)):
+            self.assertIsNone(native_key("android"))
+            self.assertIsInstance(create_identity("android"), RoomIdentity)
+
+        def broken(name):
+            raise RuntimeError("java.lang.SecurityException: keystore unavailable")
+
+        with patch.dict(sys.modules, java=SimpleNamespace(jclass=broken)), self.assertRaises(RuntimeError):
+            native_key("android")
 
     @unittest.skipUnless(shutil.which("openssl"), "Certifying an external key needs the OpenSSL CLI.")
     def test_an_external_p256_key_is_certified_like_the_native_providers(self):

@@ -121,8 +121,11 @@ def native_key(platform):
 
         try:
             key = jclass("io.github.ispaure.commonutils.RoomIdentity")()
-        except Exception as error:  # Chaquopy reports a missing class as a Java exception.
-            if "ClassNotFound" in type(error).__name__ or "ClassNotFound" in str(error):
+        except Exception as error:
+            # Chaquopy reports a class missing from the APK as a Java NoClassDefFoundError
+            # (or ClassNotFoundException), whose name and message both carry the Java type.
+            if any(missing in f"{type(error).__name__} {error}"
+                   for missing in ("ClassNotFound", "NoClassDefFound")):
                 return None
             raise
         return pem_key(bytes(key.privatePKCS8())), bytes(key.publicSPKI()), lambda data: bytes(key.signature(data))
