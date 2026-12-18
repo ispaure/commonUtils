@@ -110,7 +110,8 @@ game. `RoomLobbyController.canStart(_:minimumPlayers:)` is the Start rule both U
 SwiftUI screens take a `RoomLobbyModel(controller:)`, an `@Observable` mirror of the
 controller. All text comes from `RoomStrings`: copy `RoomStrings.english` and replace the
 fields for another language. `RoomStandings(scores:)` ranks `RoomScore`s (ties share a
-rank; everyone ranked first wins). Layouts follow the available width
+rank; everyone ranked first wins); a score's optional `tiebreak` orders equal scores,
+lower first, such as a quiz's total answer time. Layouts follow the available width
 (`RoomLayout.sideBySideWidth`), not the device type, so iPhone, iPad, Split View and each
 side of a foldable get the layout that fits.
 
