@@ -52,6 +52,17 @@ public struct RoomJoinRequest
     public var hasInviteKey: Bool
     /// The guest is coming back to a seat it had.
     public var isReturning: Bool
+
+    public init(name: String, attributes: [String: String] = [:], capabilities: [String] = [], appProtocol: Int = 1,
+                hasInviteKey: Bool = false, isReturning: Bool = false)
+    {
+        self.name = name
+        self.attributes = attributes
+        self.capabilities = capabilities
+        self.appProtocol = appProtocol
+        self.hasInviteKey = hasInviteKey
+        self.isReturning = isReturning
+    }
 }
 
 public final class RoomHost
@@ -181,7 +192,7 @@ public final class RoomHost
         self.queue.async {
             guard self.state != .closed else { return }
             self.state = .closed
-            let bye = self.control(RoomControlTag.bye, RoomBye(reason: .closed))
+            let bye = RoomEnvelope.control(RoomControlTag.bye, RoomBye(reason: .closed))
             for connection in self.connections.values
             {
                 if connection.seat != nil, let bye = bye { connection.link.send(bye) }
@@ -223,7 +234,7 @@ public final class RoomHost
             guard seat != 0 else { return }
             if let id = self.seatLinks[seat], let connection = self.connections[id]
             {
-                if let bye = self.control(RoomControlTag.bye, RoomBye(reason: .kicked)) { connection.link.send(bye) }
+                if let bye = RoomEnvelope.control(RoomControlTag.bye, RoomBye(reason: .kicked)) { connection.link.send(bye) }
                 self.drop(connection)
             }
             if let player = self.seating.remove(seat: seat)
@@ -293,14 +304,7 @@ private extension RoomHost
 {
     func emit(_ event: RoomHostEvent)
     {
-        if let queue = self.callbackQueue
-        {
-            queue.async { self.observers.notify(event) }
-        }
-        else
-        {
-            self.observers.notify(event)
-        }
+        self.observers.notify(event, on: self.callbackQueue)
     }
 
     var txtRecord: [String: String] {
@@ -427,18 +431,12 @@ private extension RoomHost
     func publishRoster()
     {
         let roster = self.makeRoster()
-        if let payload = self.control(RoomControlTag.roster, roster)
+        if let payload = RoomEnvelope.control(RoomControlTag.roster, roster)
         {
             for id in self.seatLinks.values { self.connections[id]?.link.send(payload) }
         }
         self.updateSnapshot(open: self.state == .open)
         self.emit(.rosterChanged(roster))
-    }
-
-    func control<Value: Encodable>(_ tag: String, _ value: Value) -> Data?
-    {
-        guard let body = try? RoomJSON.encode(value) else { return nil }
-        return RoomEnvelope(kind: .control, seat: 0, tag: tag, body: body).encoded()
     }
 
     func fits(_ payload: Data, tag: String) -> Bool
@@ -464,7 +462,7 @@ private extension RoomHost
                                       app: self.configuration.appID, appProtocol: self.configuration.appProtocol,
                                       nonce: connection.nonce, access: self.configuration.access,
                                       capabilities: self.configuration.capabilities.sorted())
-        if let payload = self.control(RoomControlTag.challenge, challenge) { link.send(payload) }
+        if let payload = RoomEnvelope.control(RoomControlTag.challenge, challenge) { link.send(payload) }
 
         // A connection that never says hello does not hold the room's attention for long.
         let timeout = DispatchWorkItem { [weak self] in
@@ -582,7 +580,7 @@ private extension RoomHost
             let welcome = RoomWelcome(protocol: RoomProtocol.version, seat: seat, resume: admission.token,
                                       address: self.currentInvite?.host ?? self.addressProvider(),
                                       capabilities: shared, roster: self.makeRoster())
-            if let payload = self.control(RoomControlTag.welcome, welcome) { connection.link.send(payload) }
+            if let payload = RoomEnvelope.control(RoomControlTag.welcome, welcome) { connection.link.send(payload) }
 
             if case .resumed = admission
             {
@@ -598,7 +596,7 @@ private extension RoomHost
 
     func reject(_ connection: Connection, _ rejection: RoomRejection)
     {
-        if let payload = self.control(RoomControlTag.reject, rejection) { connection.link.send(payload) }
+        if let payload = RoomEnvelope.control(RoomControlTag.reject, rejection) { connection.link.send(payload) }
         self.drop(connection)
     }
 

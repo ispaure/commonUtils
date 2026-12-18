@@ -72,8 +72,7 @@ public final class RoomLobbyModel
     public var isHost: Bool { return self.state == .opening || self.state == .hosting }
     public var players: [RoomPlayer] { return self.roster?.players ?? [] }
     public var canStart: Bool {
-        guard self.isHost, let roster = self.roster, roster.phase == .lobby else { return false }
-        return roster.players.filter { $0.isConnected }.count >= self.controller.minimumPlayers
+        return self.isHost && RoomLobbyController.canStart(self.roster, minimumPlayers: self.controller.minimumPlayers)
     }
     public var maxPlayers: Int { return self.roster?.maxPlayers ?? self.controller.configuration.maxPlayers }
 

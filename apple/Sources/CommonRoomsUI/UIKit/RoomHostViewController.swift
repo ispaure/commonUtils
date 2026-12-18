@@ -31,6 +31,7 @@ open class RoomHostViewController: UIViewController
     private var closeButton: UIButton!
     private var columns: UIStackView!
     private var qrSide: NSLayoutConstraint!
+    private var shownInvite: RoomInvite?
 
     public init(lobby: RoomLobbyController)
     {
@@ -82,8 +83,9 @@ open class RoomHostViewController: UIViewController
     {
         let strings = self.lobby.strings
         let invite = self.lobby.invite
-        if let invite = invite
+        if let invite = invite, invite != self.shownInvite
         {
+            self.shownInvite = invite
             self.qrView.image = RoomQRCode.image(for: invite)
             self.qrView.accessibilityLabel = invite.url.absoluteString
             self.addressLabel.text = "\(invite.host):\(invite.port)"

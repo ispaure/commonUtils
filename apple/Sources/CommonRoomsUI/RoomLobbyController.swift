@@ -124,8 +124,14 @@ public final class RoomLobbyController
 
     /// Whether the host can start: enough connected players, still in the lobby.
     public var canStart: Bool {
-        guard self.isHost, let roster = self.roster, roster.phase == .lobby else { return false }
-        return roster.players.filter { $0.isConnected }.count >= self.minimumPlayers
+        return self.isHost && RoomLobbyController.canStart(self.roster, minimumPlayers: self.minimumPlayers)
+    }
+
+    /// The Start rule both UI kits use: still in the lobby, with enough connected players.
+    public static func canStart(_ roster: RoomRoster?, minimumPlayers: Int) -> Bool
+    {
+        guard let roster = roster, roster.phase == .lobby else { return false }
+        return roster.players.filter { $0.isConnected }.count >= minimumPlayers
     }
 
     private var trimmedName: String {
