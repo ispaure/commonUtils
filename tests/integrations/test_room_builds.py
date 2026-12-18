@@ -75,6 +75,10 @@ class GeneratedProjectTests(unittest.TestCase):
         self.assertIn('<data android:scheme="demo" android:host="invite" android:path="/" />', xml)
         self.assertIn('<data android:scheme="https" android:host="relay.example" android:path="/j" />', xml)
         self.assertNotIn("autoVerify", android_invite_manifest(MANIFEST, "demo"))
+        # An app's earlier manifest patch can leave </application> unindented.
+        patched = MANIFEST.replace("    </application>", '    <service android:name="Music" />\n</application>')
+        self.assertRegex(android_invite_manifest(patched, "demo"),
+                         r'<service android:name="Music" />\n        <activity\n(.*\n)*        </activity>\n</application>')
         java = android_invite_launcher(LAUNCHER)
         self.assertEqual(java.count("io.github.ispaure.commonutils.InviteActivity.deliver("), 2)
         self.assertIn("protected void onNewIntent(android.content.Intent intent)", java)

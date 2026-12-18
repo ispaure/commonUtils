@@ -149,10 +149,12 @@ def android_invite_activity(scheme, route=None):
 
 
 def android_invite_manifest(xml, scheme, route=None):
-    closing = "    </application>"
+    # Other build patches may already have inserted elements before </application>, changing its indentation.
+    closing = "</application>"
     if xml.count(closing) != 1:
         raise ValueError("The Android manifest no longer matches the Briefcase template.")
-    return xml.replace(closing, android_invite_activity(scheme, route) + closing)
+    line = xml.rfind("\n", 0, xml.index(closing)) + 1
+    return xml[:line] + android_invite_activity(scheme, route) + xml[line:]
 
 
 def android_invite_launcher(java):
