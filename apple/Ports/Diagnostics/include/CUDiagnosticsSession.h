@@ -26,7 +26,7 @@ typedef NS_ENUM(NSInteger, CUDiagnosticsFormat) {
     CUDiagnosticsFormatText = CU_DIAG_FORMAT_TEXT,
 };
 
-FOUNDATION_EXTERN CU_EXPORT NSErrorDomain const CUDiagnosticsErrorDomain;
+CU_EXPORT NSErrorDomain const CUDiagnosticsErrorDomain;
 typedef NS_ERROR_ENUM(CUDiagnosticsErrorDomain, CUDiagnosticsError) {
     CUDiagnosticsErrorUnavailable = 1,  // directory or lock unavailable, or the journal is not running
     CUDiagnosticsErrorExportFailed = 2, // the export file could not be written

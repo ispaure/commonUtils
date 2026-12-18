@@ -19,7 +19,14 @@
 #define CU_EXTERN_C_END
 #endif
 
-#define CU_EXPORT __attribute__((visibility("default")))
+// Exported functions keep C linkage from C++ and Objective-C++ too, also when
+// a header declares them outside a CU_EXTERN_C block (next to Objective-C API).
+// CU_EXPORT includes `extern`: use it alone, for functions and constants.
+#ifdef __cplusplus
+#define CU_EXPORT extern "C" __attribute__((visibility("default")))
+#else
+#define CU_EXPORT extern __attribute__((visibility("default")))
+#endif
 
 // Nullability for pointers in the C sections of headers that also declare
 // Objective-C API (which requires complete annotations). Plain C and C++
