@@ -34,6 +34,22 @@ final class StandingsTests: XCTestCase
         XCTAssertFalse(RoomStandings(scores: []).isTie)
     }
 
+    func testTiebreakOrdersEqualScores()
+    {
+        let standings = RoomStandings(scores: [
+            RoomScore(seat: 0, name: "A", score: 1800, tiebreak: 9000),
+            RoomScore(seat: 1, name: "B", score: 1800, tiebreak: 4200),
+            RoomScore(seat: 2, name: "C", score: 1800, tiebreak: 9000),
+            RoomScore(seat: 3, name: "D", score: 300),
+        ])
+        XCTAssertEqual(standings.entries.map { $0.seat }, [1, 0, 2, 3])
+        XCTAssertEqual(standings.entries.map { $0.rank }, [1, 2, 2, 4])
+        XCTAssertEqual(standings.winner?.name, "B")
+        XCTAssertFalse(standings.isTie)
+        let untimed = RoomStandings(scores: [RoomScore(seat: 0, name: "A", score: 5), RoomScore(seat: 1, name: "B", score: 5, tiebreak: 1)])
+        XCTAssertTrue(untimed.isTie)
+    }
+
     func testScoresTravelAsJSON() throws
     {
         let scores = [RoomScore(seat: 1, name: "Léa", score: 12, detail: "6 right")]

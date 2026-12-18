@@ -3,7 +3,8 @@
 //  CommonRoomsUI
 //
 //  Final standings from the players' scores: ranked best first, players with the same
-//  score share a rank (1, 1, 3), and everyone ranked first wins (more than one is a tie).
+//  score (and tie-break) share a rank (1, 1, 3), and everyone ranked first wins (more
+//  than one is a tie).
 //  The host can send its scores as a message so every device shows the same result.
 //
 //  Legacy-safe: Foundation only.
@@ -19,13 +20,17 @@ public struct RoomScore: Codable, Equatable
     public var score: Int
     /// An optional line under the name ("7 right answers").
     public var detail: String?
+    /// Orders equal scores, lower first (a quiz's total answer time in milliseconds, say).
+    /// Players share a rank only when their tie-breaks are equal too; none counts as equal.
+    public var tiebreak: Int?
 
-    public init(seat: Int, name: String, score: Int, detail: String? = nil)
+    public init(seat: Int, name: String, score: Int, detail: String? = nil, tiebreak: Int? = nil)
     {
         self.seat = seat
         self.name = name
         self.score = score
         self.detail = detail
+        self.tiebreak = tiebreak
     }
 }
 
@@ -43,7 +48,7 @@ public struct RoomStandings: Equatable
         public var isWinner: Bool { return self.rank == 1 }
     }
 
-    /// Best first; equal scores in seat order.
+    /// Best first; equal scores by tie-break, then in seat order.
     public let entries: [Entry]
 
     /// - Parameter lowerIsBetter: for games scored by time or strokes.
@@ -51,14 +56,25 @@ public struct RoomStandings: Equatable
     {
         let sorted = scores.sorted { a, b in
             if a.score != b.score { return lowerIsBetter ? a.score < b.score : a.score > b.score }
+            if let x = a.tiebreak, let y = b.tiebreak, x != y { return x < y }
             return a.seat < b.seat
         }
         var entries: [Entry] = []
+        var previous: RoomScore?
         for (index, score) in sorted.enumerated()
         {
             let rank: Int
-            if let previous = entries.last, previous.score == score.score { rank = previous.rank } else { rank = index + 1 }
+            if let last = entries.last, let before = previous, before.score == score.score,
+               before.tiebreak == nil || score.tiebreak == nil || before.tiebreak == score.tiebreak
+            {
+                rank = last.rank
+            }
+            else
+            {
+                rank = index + 1
+            }
             entries.append(Entry(rank: rank, seat: score.seat, name: score.name, score: score.score, detail: score.detail))
+            previous = score
         }
         self.entries = entries
     }
