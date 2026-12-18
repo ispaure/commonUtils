@@ -34,6 +34,10 @@ no options through `launcher:showsCategory:`; never rename or reorder them.
 | An iOS 27.1 division region (fold) with panes ≥ 200 × 128 and 240 × 128 pt | Rail in the first pane, detail in the second, at any text size |
 | An iOS 27.1 occlusion region inside the safe area | Content kept clear of it |
 
+The rail always has a selected category. Settings opened on the index select the
+first category when they show the rail; when the window widens while the index is
+up, the focused category is selected.
+
 `CULaunchLayout.h` exposes the rules as plain C (`CULauncherUsesConsole`,
 `CULauncherFoldPanes`, `CULauncherAvoidOcclusion`, `CUDeviceIsDuo`,
 `CUDuoCoverDisplay`) for the game's own layouts; tune them with
@@ -61,6 +65,9 @@ no options through `launcher:showsCategory:`; never rename or reorder them.
    [launcher showHome];
    ```
 
+   A port can also subclass `CULauncher`, call `initWithStore:style:` from its own
+   `init` and be its own delegate (NOLF2's `NOLFLauncher` does).
+
 3. Build each category in the delegate:
 
    ```objc
@@ -76,21 +83,40 @@ no options through `launcher:showsCategory:`; never rename or reorder them.
    ```
 
    Rows edit `builder.draft`; each change saves the draft (only changed keys, after
-   the validator) and calls `settingsChanged`. `page:build:` opens a nested page,
-   `pushCapturePage:…presses:` a key-capture page. Values stored elsewhere (binding
+   the validator) and calls `settingsChanged`. Values stored elsewhere (binding
    stores, layouts) load in `launcher:didLoadDraft:` and save in
-   `launcher:saveExtraSettings:`.
-4. Pause: `[launcher showPauseSettings]` shows quick settings with **Resume game**;
+   `launcher:saveExtraSettings:`. `launcher.showingCategoryIndex` tells the index
+   from a category page.
+4. Nested pages: `page:build:` adds a row that opens one. `pushPage:returnFocus:build:`
+   opens a page on its first control; `pushPage:returnFocus:focus:backTitle:build:`
+   opens it on a named control (scrolled into view and announced to VoiceOver) with
+   another back title (for example "Cancel" on a confirmation). Back returns focusing
+   `returnFocus`, or `goBackFocusing:` names the row. `pushCapturePage:…presses:` is a
+   key-capture page: hardware presses go to its block first. `refreshAt:` saves and
+   rebuilds the top page, `rebuildFocusing:` rebuilds without saving. For custom rows,
+   `-[CULauncher label:style:]` makes a label and `palette` gives the current colors;
+   `builder.addFocusable:` adds a custom control to focus order. Release page state
+   (previews, sensors) in `launcherWillRebuild:`.
+5. Pause: `[launcher showPauseSettings]` shows quick settings with **Resume game**;
    keys in `launchOnlyKeys` stay out of it. Set `requiresRelaunch` when an applied
    option needs a restart (Play is disabled with a note).
-5. Import: set `importAvailable`, `importMessage` and `importFolder`; the launcher
+6. Import: set `importAvailable`, `importMessage` and `importFolder` (in
+   `launcherWillShowHome:`, called before every build of the home page); the launcher
    picks the folder, shows a progress line and a Cancel button driven by the
    `NSProgress`, then the returned message.
-6. About & Diagnostics: `buildDescription`, `exportDiagnostics(note)` returning a
+7. About & Diagnostics: `buildDescription`, `exportDiagnostics(note)` returning a
    report URL (see the Diagnostics module), `discardDiagnostics`.
-7. Call `setNavigationActive:` from scene activation. While the launcher is in
-   a parent it navigates by controller (D-pad or left stick, A, B) and keyboard
-   (arrows, Return, Escape, Tab).
+8. Call `setNavigationActive:` from scene activation. While the launcher is in
+   a parent it navigates by controller (D-pad or left stick, A, B; 30 frames a
+   second, nothing sampled while the scene is not foreground active) and keyboard
+   (arrows, Return, keypad Enter, Escape). Each frame calls
+   `launcher:navigationTick:` with the gamepad it samples (live previews), then
+   dispatches that gamepad's input; `launcher:gamepadChanged:` follows a change of
+   controller.
+
+The connected-input line uses `+[CUInputDevices statusStringWithStrings:]`, so
+the launcher never creates the Input module's shared monitor and an app's own
+GCMouse handlers stay attached.
 
 ## Styling
 

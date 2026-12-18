@@ -126,6 +126,9 @@ target_link_libraries(game PRIVATE "-framework GameController" "-framework CoreM
   - `mouseChanged` runs when the tracked mouse changes.
 - `statusStringWithStrings:` builds the device status line, for example
   "Keyboard connected  ·  Mouse disconnected  ·  DualSense Wireless Controller".
+  The class method `+statusStringWithStrings:` builds it without creating the shared
+  monitor: use it in screens of an app that attaches its own GCMouse handlers, which
+  the monitor would replace (the LaunchMenu status line does).
   `CUInputStatusStrings stringsFromTable:bundle:` localizes it. Its keys are the English
   texts, and `separator` and `showsControllerVendorName` can be changed.
 - `readGamepad:` and `CUInputReadGamepad(&state)` take a `CUGamepadState` snapshot:

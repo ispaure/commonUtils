@@ -140,17 +140,23 @@ static NSString *DefaultSummary(CUSettingsCategory category) {
 
 @interface CULauncherPage : NSObject
 @property(nonatomic, copy) NSString *title;
-@property(nonatomic, copy, nullable) NSString *returnFocus;
+@property(nonatomic, copy, nullable) NSString *returnFocus, *backTitle;
 @property(nonatomic, copy) void (^build)(CULauncherBuilder *);
 @property(nonatomic, copy, nullable) BOOL (^presses)(NSSet<UIPress *> *, BOOL);
 @end
 @implementation CULauncherPage
 @end
 
+// The navigation display link's target: the link retains it, not the launcher.
+@interface CULauncherFrameTarget : NSObject
+@property(nonatomic, weak) CULauncher *launcher;
+@end
+
 @interface CULauncher () <UIDocumentPickerDelegate>
 @property(nonatomic, readwrite) BOOL fromPause, settingsVisible;
 @property(nonatomic, readwrite) CUSettingsCategory category;
-@property(nonatomic) BOOL showingIndex, settingsConsole, hingeRefreshPending, invalidOptions;
+@property(nonatomic, readwrite, getter=showingCategoryIndex) BOOL showingIndex;
+@property(nonatomic) BOOL settingsConsole, hingeRefreshPending, invalidOptions;
 @property(nonatomic, readwrite, nullable) NSMutableDictionary<NSString *, id> *draft;
 @property(nonatomic, copy, nullable) NSDictionary<NSString *, id> *savedOptions;
 @property(nonatomic, readwrite, nullable) NSProgress *importProgress;
@@ -173,15 +179,14 @@ static NSString *DefaultSummary(CUSettingsCategory category) {
 @property(nonatomic, strong) NSMutableArray<CULauncherPage *> *pages;
 @property(nonatomic, strong) NSMutableArray<UILabel *> *statusLabels;
 @property(nonatomic, strong) CUMenuNavigation *navigation;
+@property(nonatomic, strong, nullable) CADisplayLink *navigationLink;
 @property(nonatomic, strong) CUMenuKeyboard *keyboard;
 @property(nonatomic, strong) CULauncherBuilder *builder;
 - (UIButton *)buttonTitled:(NSString *)title icon:(NSString *)icon primary:(BOOL)primary
                     action:(void (^)(CULauncher *, UIButton *))action;
 - (void)styleRow:(UIButton *)button selected:(BOOL)selected;
-- (UILabel *)label:(NSString *)text style:(UIFontTextStyle)style;
 - (void)beginSection:(NSString *)title;
-- (CULauncherPalette *)palette;
-- (void)navigationTick:(CUMenuNavigation *)navigation;
+- (void)navigationFrame;
 - (void)menuEvent:(CUMenuEvent)event;
 - (void)showSettingsAt:(nullable NSString *)focus;
 @end
@@ -347,7 +352,7 @@ static NSString *DefaultSummary(CUSettingsCategory category) {
 - (void)addView:(UIView *)view { [self.stack addArrangedSubview:view]; }
 
 - (UILabel *)inputStatus {
-    UILabel *label = [self.launcher label:[CUInputDevices.shared statusStringWithStrings:
+    UILabel *label = [self.launcher label:[CUInputDevices statusStringWithStrings:
         [CUInputStatusStrings stringsFromTable:self.launcher.stringsTable bundle:self.launcher.stringsBundle]]
         style:UIFontTextStyleFootnote];
     label.textColor = self.launcher.palette.secondaryInk;
@@ -382,7 +387,6 @@ static NSString *DefaultSummary(CUSettingsCategory category) {
         _keyboard = [CUMenuKeyboard new];
         _builder = [[CULauncherBuilder alloc] initWithLauncher:self];
         __weak CULauncher *owner = self;
-        _navigation.tick = ^(CUMenuNavigation *navigation) { [owner navigationTick:navigation]; };
         _navigation.shouldDispatch = ^BOOL { return !owner.presentedViewController; };
         _navigation.deviceChanged = ^(GCExtendedGamepad *gamepad) {
             CULauncher *launcher = owner;
@@ -449,12 +453,24 @@ static NSString *DefaultSummary(CUSettingsCategory category) {
     if ([self.delegate respondsToSelector:@selector(launcher:navigationActive:)])
         [self.delegate launcher:self navigationActive:active];
     if (!active) {
-        [self.navigation stop];
+        [self.navigationLink invalidate];
+        self.navigationLink = nil;
+        [self.navigation reset];
         [self.keyboard pressesCancelled];
         return;
     }
     [self.view becomeFirstResponder];
-    if (!self.navigation.running) [self.navigation startWithPreferredFramesPerSecond:30];
+    if (!self.navigationLink) {
+        CULauncherFrameTarget *target = [CULauncherFrameTarget new];
+        target.launcher = self;
+        self.navigationLink = [CADisplayLink displayLinkWithTarget:target selector:@selector(frame:)];
+        self.navigationLink.preferredFramesPerSecond = 30;
+        [self.navigationLink addToRunLoop:NSRunLoop.mainRunLoop forMode:NSRunLoopCommonModes];
+    }
+}
+
+- (void)dealloc {
+    [_navigationLink invalidate];
 }
 
 #pragma mark Building blocks
@@ -698,9 +714,11 @@ static NSString *DefaultSummary(CUSettingsCategory category) {
             if (!button.window) return;
             if (launcher.settingsVisible && [launcher usesConsole] != launcher.settingsConsole) {
                 NSString *focus = button.accessibilityIdentifier;
-                for (NSNumber *category in CUSettingsAllCategories())
-                    if (launcher.showingIndex && [focus isEqual:[launcher text:CUSettingsCategoryTitle(category.integerValue)]])
+                for (NSNumber *category in [launcher visibleCategories])
+                    if (launcher.showingIndex && [focus isEqual:[launcher text:CUSettingsCategoryTitle(category.integerValue)]]) {
                         launcher.category = category.integerValue;
+                        launcher.showingIndex = NO;
+                    }
                 [launcher showSettingsAt:focus];
             } else [launcher focusButton:button scroll:YES];
         });
@@ -769,7 +787,9 @@ static NSString *DefaultSummary(CUSettingsCategory category) {
     else if (event & CU_MENU_RIGHT) [self stepHorizontal:1];
 }
 
-- (void)navigationTick:(CUMenuNavigation *)__unused navigation {
+// One frame: status lines, the delegate's previews, then controller input
+// from the same gamepad. Nothing is sampled while the scene is not active.
+- (void)navigationFrame {
     if (self.view.window.windowScene.activationState != UISceneActivationStateForegroundActive) return;
     NSProgress *progress = self.importProgress;
     UILabel *statusLabel = self.importLabel;
@@ -782,12 +802,14 @@ static NSString *DefaultSummary(CUSettingsCategory category) {
         }
     }
     if (self.statusLabels.count) {
-        NSString *status = [CUInputDevices.shared statusStringWithStrings:
+        NSString *status = [CUInputDevices statusStringWithStrings:
             [CUInputStatusStrings stringsFromTable:self.stringsTable bundle:self.stringsBundle]];
         for (UILabel *label in self.statusLabels) if (![label.text isEqualToString:status]) label.text = status;
     }
+    GCExtendedGamepad *gamepad = [CUMenuNavigation currentGamepad];
     if ([self.delegate respondsToSelector:@selector(launcher:navigationTick:)])
-        [self.delegate launcher:self navigationTick:[CUMenuNavigation currentGamepad]];
+        [self.delegate launcher:self navigationTick:gamepad];
+    [self.navigation sampleGamepad:gamepad];
 }
 
 - (void)focusNamed:(NSString *)identifier {
@@ -875,11 +897,11 @@ static NSString *DefaultSummary(CUSettingsCategory category) {
     self.draft = nil;
     self.savedOptions = nil;
     self.fromPause = NO;
-    if ([self.delegate respondsToSelector:@selector(launcherWillShowHome:)]) [self.delegate launcherWillShowHome:self];
     [self buildHome];
 }
 
 - (void)buildHome {
+    if ([self.delegate respondsToSelector:@selector(launcherWillShowHome:)]) [self.delegate launcherWillShowHome:self];
     [self beginPage];
     CULauncherPalette *palette = self.palette;
     UIStackView *cover = [UIStackView new];
@@ -1020,7 +1042,7 @@ static NSString *DefaultSummary(CUSettingsCategory category) {
 
 - (void)showDiagnostics {
     NSString *entry = [self text:@"About & Diagnostics"];
-    [self pushPage:entry returnFocus:entry build:^(CULauncherBuilder *builder) {
+    [self pushPage:entry returnFocus:entry focus:@"Back" backTitle:nil build:^(CULauncherBuilder *builder) {
         CULauncher *launcher = builder.launcher;
         [builder heading:entry];
         if (launcher.buildDescription) [builder text:launcher.buildDescription style:UIFontTextStyleBody];
@@ -1117,8 +1139,13 @@ static NSString *DefaultSummary(CUSettingsCategory category) {
     self.settingsVisible = YES;
     self.settingsConsole = [self usesConsole];
     NSArray<NSNumber *> *visible = [self visibleCategories];
+    if (self.settingsConsole && self.showingIndex) {
+        // The rail always has a selected category: the first, unless a reflow
+        // picked the category focused in the index.
+        self.showingIndex = NO;
+        self.category = visible.firstObject.integerValue;
+    }
     if (![visible containsObject:@(self.category)]) self.category = visible.firstObject.integerValue;
-    if (self.settingsConsole) self.showingIndex = NO;
     BOOL index = self.showingIndex;
     NSString *back = (!self.settingsConsole && !index && ![self enteredFromShortcut]) ? [self text:@"Settings"] :
         (self.fromPause ? [self text:@"Back"] : [self text:@"Launcher"]);
@@ -1220,12 +1247,18 @@ static NSString *DefaultSummary(CUSettingsCategory category) {
 #pragma mark Pages
 
 - (void)pushPage:(NSString *)title returnFocus:(NSString *)returnFocus build:(void (^)(CULauncherBuilder *))build {
+    [self pushPage:title returnFocus:returnFocus focus:nil backTitle:nil build:build];
+}
+
+- (void)pushPage:(NSString *)title returnFocus:(NSString *)returnFocus focus:(NSString *)focus
+       backTitle:(NSString *)backTitle build:(void (^)(CULauncherBuilder *))build {
     CULauncherPage *page = [CULauncherPage new];
     page.title = title;
     page.returnFocus = returnFocus;
+    page.backTitle = backTitle;
     page.build = build;
     [self.pages addObject:page];
-    [self rebuildFocusing:nil];
+    [self rebuildFocusing:focus];
 }
 
 - (void)pushCapturePage:(NSString *)title returnFocus:(NSString *)returnFocus
@@ -1243,7 +1276,8 @@ static NSString *DefaultSummary(CUSettingsCategory category) {
     CULauncherPage *page = self.pages.lastObject;
     if (page) {
         [self beginPage];
-        [self addHeaderWithBack:page.presses ? [self text:@"Cancel"] : [self text:@"Back"] about:NO];
+        NSString *back = page.backTitle ? [self text:page.backTitle] : page.presses ? [self text:@"Cancel"] : [self text:@"Back"];
+        [self addHeaderWithBack:back about:NO];
         page.build(self.builder);
         if (identifier) [self focusNamed:identifier];
         else [self focusButton:self.focusable.firstObject scroll:NO];
@@ -1256,10 +1290,14 @@ static NSString *DefaultSummary(CUSettingsCategory category) {
 }
 
 - (void)goBack {
+    [self goBackFocusing:nil];
+}
+
+- (void)goBackFocusing:(NSString *)identifier {
     CULauncherPage *page = self.pages.lastObject;
     if (page) {
         [self.pages removeLastObject];
-        [self rebuildFocusing:page.returnFocus];
+        [self rebuildFocusing:identifier ?: page.returnFocus];
     } else if (self.settingsVisible && !self.settingsConsole && !self.showingIndex && ![self enteredFromShortcut]) {
         NSString *previous = [self text:CUSettingsCategoryTitle(self.category)];
         self.showingIndex = YES;
@@ -1331,5 +1369,13 @@ static NSString *DefaultSummary(CUSettingsCategory category) {
 - (void)pressesCancelled:(NSSet<UIPress *> *)presses withEvent:(UIPressesEvent *)event {
     [self.keyboard pressesCancelled];
     [super pressesCancelled:presses withEvent:event];
+}
+@end
+
+@implementation CULauncherFrameTarget
+- (void)frame:(CADisplayLink *)link {
+    CULauncher *launcher = self.launcher;
+    if (launcher) [launcher navigationFrame];
+    else [link invalidate];
 }
 @end
