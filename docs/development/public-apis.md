@@ -15,6 +15,7 @@ part of the integration contract; see [integration contracts](contracts.md).
 | Inspect or transactionally edit SQLite records | [integrations.sqlite.Database](reference/integrations/sqlite.md) | Local resource access, editable schema and explicit save policy |
 | Run a process without widgets | `integrations.wrappers.cmdShellWrapper.run_command` | Argument list, timeouts and failure presentation |
 | Embed interactive controls | [UI reference](reference/ui/ui.md) | Application lifecycle, navigation and storage access |
+| Play together on a local network in a Swift iOS app | [CommonRooms](reference/apple/rooms.md) (Swift package in `apple/`) | Game messages, rules, strings and Info.plist keys |
 
 The sections below explain returns and failure boundaries. Start with the
 [runnable file example](getting-started.md#work-with-registered-file-objects) if
