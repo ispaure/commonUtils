@@ -31,6 +31,16 @@ NSDate *CUSaveLatestDate(CUSaveVersions *versions) {
     return latest ? [NSDate dateWithTimeIntervalSince1970:latest] : nil;
 }
 
+CUSaveDates *CUSaveVersionDates(CUSaveVersions *versions) {
+    NSMutableDictionary<NSString *, NSDate *> *dates = [NSMutableDictionary dictionary];
+    for (NSString *path in versions) {
+        NSArray<NSNumber *> *version = versions[path];
+        if ([version isKindOfClass:NSArray.class] && version.count > 1 && [version[1] isKindOfClass:NSNumber.class])
+            dates[path] = [NSDate dateWithTimeIntervalSince1970:(NSTimeInterval)version[1].longLongValue];
+    }
+    return dates;
+}
+
 BOOL CUSaveReadCandidates(NSDictionary<NSString *, NSURL *> *candidates, id<CUSaveLayout> layout,
                           NSUInteger *remaining, NSMutableSet<NSData *> *payloads,
                           NSMutableDictionary<NSString *, NSData *> *files, NSError **error) {
@@ -234,7 +244,8 @@ static NSURL *UniqueBackup(NSURL *backups, NSString *prefix) {
     return url;
 }
 
-static BOOL WriteTree(NSURL *folder, CUSaveFiles *files, id<CUSaveLayout> layout, NSError **error) {
+static BOOL WriteTree(NSURL *folder, CUSaveFiles *files, CUSaveDates *dates, id<CUSaveLayout> layout,
+                      NSError **error) {
     NSFileManager *fm = NSFileManager.defaultManager;
     for (NSString *path in files) {
         if (!CUSaveSafeComponents(path)) return CUSaveInvalidSnapshot(error);
@@ -248,6 +259,9 @@ static BOOL WriteTree(NSURL *folder, CUSaveFiles *files, id<CUSaveLayout> layout
         for (NSURL *directory in directories)
             if (![fm createDirectoryAtURL:directory withIntermediateDirectories:YES attributes:nil error:error]) return NO;
         if (![files[path] writeToURL:destination options:NSDataWritingWithoutOverwriting error:error]) return NO;
+        NSDate *date = dates[path];
+        if ([date isKindOfClass:NSDate.class] &&
+            ![fm setAttributes:@{NSFileModificationDate:date} ofItemAtPath:destination.path error:error]) return NO;
     }
     return YES;
 }
@@ -276,6 +290,11 @@ static BOOL CopyUnsynced(NSURL *from, NSURL *to, NSString *prefix, id<CUSaveLayo
 
 BOOL CUSaveInstallFiles(NSURL *root, CUSaveFiles *files, CUSaveInstall action, id<CUSaveLayout> layout,
                         CUSaveInstallOptions *options, NSError **error) {
+    return CUSaveInstallFilesWithDates(root, files, nil, action, layout, options, error);
+}
+
+BOOL CUSaveInstallFilesWithDates(NSURL *root, CUSaveFiles *files, CUSaveDates *dates, CUSaveInstall action,
+                                 id<CUSaveLayout> layout, CUSaveInstallOptions *options, NSError **error) {
     NSFileManager *fm = NSFileManager.defaultManager;
     options = options ?: [CUSaveInstallOptions new];
     NSURL *backups = options.backupsDirectory ?: [root.URLByDeletingLastPathComponent URLByAppendingPathComponent:
@@ -284,7 +303,7 @@ BOOL CUSaveInstallFiles(NSURL *root, CUSaveFiles *files, CUSaveInstall action, i
     if (action == CUSaveInstallBackup) {
         NSURL *copy = UniqueBackup(backups, options.cloudBackupPrefix);
         if (![fm createDirectoryAtURL:copy withIntermediateDirectories:YES attributes:nil error:error]) return NO;
-        if (!WriteTree(copy, files, layout, error)) {
+        if (!WriteTree(copy, files, dates, layout, error)) {
             [fm removeItemAtURL:copy error:nil];
             return NO;
         }
@@ -295,7 +314,7 @@ BOOL CUSaveInstallFiles(NSURL *root, CUSaveFiles *files, CUSaveInstall action, i
         [NSString stringWithFormat:@".%@-sync-%@", root.lastPathComponent, NSUUID.UUID.UUIDString] isDirectory:YES];
     if (![fm createDirectoryAtURL:stage withIntermediateDirectories:NO attributes:nil error:error]) return NO;
     BOOL ok = (!options.preservesUnsyncedFiles || CopyUnsynced(root, stage, nil, layout, error)) &&
-        WriteTree(stage, files, layout, error);
+        WriteTree(stage, files, dates, layout, error);
     // Swap the complete new tree with the live one in one step.
     if (ok && renamex_np(stage.fileSystemRepresentation, root.fileSystemRepresentation, RENAME_SWAP) != 0) {
         if (error) *error = [NSError errorWithDomain:NSPOSIXErrorDomain code:errno userInfo:nil];

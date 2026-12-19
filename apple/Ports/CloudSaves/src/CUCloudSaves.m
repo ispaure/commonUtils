@@ -273,7 +273,11 @@ static CUCloudSaves *sharedSync;
     NSError *error = nil;
     NSURL *assetURL = [NSFileManager.defaultManager.temporaryDirectory URLByAppendingPathComponent:
         [NSString stringWithFormat:@"%@-%@.plist", config.assetFilePrefix, NSUUID.UUID.UUIDString]];
-    if (![config.codec writeFiles:files toURL:assetURL limit:config.maxArchiveBytes error:&error]) {
+    id<CUSaveArchiveCodec> codec = config.codec;
+    BOOL written = [codec respondsToSelector:@selector(writeFiles:dates:toURL:limit:error:)] ?
+        [codec writeFiles:files dates:CUSaveVersionDates(versions) toURL:assetURL limit:config.maxArchiveBytes error:&error] :
+        [codec writeFiles:files toURL:assetURL limit:config.maxArchiveBytes error:&error];
+    if (!written) {
         [self finish:error ?: [self syncError:[self text:@"The local save snapshot could not be prepared."]]];
         return;
     }
@@ -308,26 +312,30 @@ static CUCloudSaves *sharedSync;
     [self withOperation:save];
 }
 
-- (void)readArchiveFor:(CKRecord *)remote completion:(void (^)(CUSaveFiles *, NSError *))completion {
+- (void)readArchiveFor:(CKRecord *)remote completion:(void (^)(CUSaveFiles *, CUSaveDates *, NSError *))completion {
     CUCloudSavesConfiguration *config = self.configuration;
     [self fetchFields:@[@"archive", @"digest"] completion:^(CKRecord *record, NSError *error) {
         if (error || ![record.recordChangeTag isEqual:remote.recordChangeTag]) {
-            completion(nil, error ?: [self syncError:[self text:@"The iCloud copy changed during sync. Check iCloud Saves again."]]);
+            completion(nil, nil, error ?: [self syncError:[self text:@"The iCloud copy changed during sync. Check iCloud Saves again."]]);
             return;
         }
         CKAsset *asset = record[@"archive"];
         NSError *failure = nil;
-        CUSaveFiles *files = asset.fileURL ?
-            [config.codec readURL:asset.fileURL limit:config.maxArchiveBytes error:&failure] : nil;
+        CUSaveDates *dates = nil;
+        id<CUSaveArchiveCodec> codec = config.codec;
+        CUSaveFiles *files = !asset.fileURL ? nil :
+            [codec respondsToSelector:@selector(readURL:limit:dates:error:)] ?
+            [codec readURL:asset.fileURL limit:config.maxArchiveBytes dates:&dates error:&failure] :
+            [codec readURL:asset.fileURL limit:config.maxArchiveBytes error:&failure];
         if (files && ![config.layout acceptsFiles:files]) {
             files = nil;
             CUSaveInvalidSnapshot(&failure);
         }
         if (!files || ![[config.codec digestOfFiles:files] isEqual:remote[@"digest"]]) {
-            completion(nil, failure ?: [self syncError:[self text:@"The iCloud save snapshot could not be verified."]]);
+            completion(nil, nil, failure ?: [self syncError:[self text:@"The iCloud save snapshot could not be verified."]]);
             return;
         }
-        completion(files, nil);
+        completion(files, dates, nil);
     }];
 }
 
@@ -338,10 +346,11 @@ static CUCloudSaves *sharedSync;
         return;
     }
     CUCloudSavesConfiguration *config = self.configuration;
-    [self readArchiveFor:remote completion:^(CUSaveFiles *files, NSError *error) {
+    [self readArchiveFor:remote completion:^(CUSaveFiles *files, CUSaveDates *dates, NSError *error) {
         NSError *failure = error;
         CUSaveInstall action = keepBackup ? CUSaveInstallReplaceWithBackup : CUSaveInstallReplace;
-        if (!files || !CUSaveInstallFiles(config.saveRoot, files, action, config.layout, config.installOptions, &failure)) {
+        if (!files || !CUSaveInstallFilesWithDates(config.saveRoot, files, dates, action, config.layout,
+                                                   config.installOptions, &failure)) {
             [self finish:failure ?: [self syncError:[self text:@"The iCloud saves could not be installed."]]];
             return;
         }
@@ -383,10 +392,10 @@ static CUCloudSaves *sharedSync;
             handler:^(UIAlertAction *__unused action) {
                 if (self.request != request) return;
                 // Keep the iCloud copy the player chose not to use.
-                [self readArchiveFor:remote completion:^(CUSaveFiles *files, NSError *error) {
+                [self readArchiveFor:remote completion:^(CUSaveFiles *files, CUSaveDates *dates, NSError *error) {
                     NSError *failure = error;
-                    if (!files || !CUSaveInstallFiles(config.saveRoot, files, CUSaveInstallBackup, config.layout,
-                                                      config.installOptions, &failure)) {
+                    if (!files || !CUSaveInstallFilesWithDates(config.saveRoot, files, dates, CUSaveInstallBackup,
+                                                               config.layout, config.installOptions, &failure)) {
                         [self finish:failure ?: [self syncError:[self text:@"The previous iCloud saves could not be backed up."]]];
                         return;
                     }
