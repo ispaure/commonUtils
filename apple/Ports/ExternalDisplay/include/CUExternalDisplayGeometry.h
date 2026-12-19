@@ -87,6 +87,13 @@ static inline CGFloat CUCursorPixel(CGFloat pictureWidth, CGFloat scale) {
     return fmax(1, round(pictureWidth * scale / 1024.0)) / scale;
 }
 
+// Whether the external scene's window shows: always, unless the app lets iOS
+// mirror the device while neither the game picture (`presenting`) nor a
+// mirrored view goes out (`keepsSystemMirroring`, see CUExternalDisplay).
+static inline bool CUExternalWindowVisible(bool keepsSystemMirroring, bool presenting, bool mirroring) {
+    return !keepsSystemMirroring || presenting || mirroring;
+}
+
 #ifdef __cplusplus
 }
 #endif

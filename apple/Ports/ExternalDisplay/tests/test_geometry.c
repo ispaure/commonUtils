@@ -43,6 +43,10 @@ int main(void) {
     CHECK(CGRectEqualToRect(CUAspectFitRect(tv, wide.size), CGRectMake(0, 60, 1920, 960)));
     CHECK(CUMirrorPointerPoint(CGPointMake(260, 145), wide, tv, &m) && CGPointEqualToPoint(m, CGPointMake(480, 300)));
     CHECK(CUCursorPixel(1440, 1) == 1 && CUCursorPixel(1920, 2) == 2 && CUCursorPixel(100, 0) == 1);
+    // The window shows unless the app keeps the system's mirroring while idle.
+    CHECK(CUExternalWindowVisible(false, false, false));
+    CHECK(!CUExternalWindowVisible(true, false, false));
+    CHECK(CUExternalWindowVisible(true, true, false) && CUExternalWindowVisible(true, false, true));
     printf("external display geometry: %d checks, %d failures\n", checks, failures);
     return failures ? 1 : 0;
 }

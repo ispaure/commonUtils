@@ -49,7 +49,7 @@ Generalized from NOLF2 (`ios_window.mm`: `GameExternalView`, `GameExternalScene`
 | `CUExternalDisplayAttached`, `CUExternalDisplayMetalLayer(takeFrame)` | Attachment (connected and in the foreground) and the layer with frame pacing |
 | `CUExternalDisplaySetPresenting`, `CUExternalDisplaySetPicture`, `CUExternalDisplaySetPointer` | Engine state |
 | `CUExternalDisplaySetFrameCallback`, `CUExternalDisplaySetAttachmentCallback` | C callbacks per refresh and on attachment changes |
-| `CUExternalDisplay.shared` | `surface` (`CUExternalDisplayView`: Metal layer at native pixels), `scene`, `presenting`, `mirrorSource`, `mirrorFramesPerSecond`, `cursorImage`, `cursorHotspot`, blocks `surfaceConnected` (add overlays), `frameRequested`, `attachmentChanged`, `log` |
+| `CUExternalDisplay.shared` | `surface` (`CUExternalDisplayView`: Metal layer at native pixels), `scene`, `presenting`, `keepsSystemMirroring`, `mirrorSource`, `mirrorFramesPerSecond`, `cursorImage`, `cursorHotspot`, blocks `surfaceConnected` (add overlays), `frameRequested`, `attachmentChanged`, `log` |
 | `CUExternalDisplaySceneDelegate` | The scene delegate for Info.plist and the accessory |
 
 Display links: iOS 27 uses `-[UIWindowScene displayLinkWithTarget:selector:]`,
@@ -64,7 +64,9 @@ detaches until it returns.
   `CUExternalDisplayMetalLayer`; its pacer becomes `frameRequested`.
 - Portal 2 moves SDL's Metal view instead of drawing into a layer: add the view to
   `surface` in `surfaceConnected` and frame it with `CUAspectFitRect`, or switch its
-  Metal path to the layer API.
+  Metal path to the layer API. Its OpenGL fallback cannot do either, so it sets
+  `keepsSystemMirroring`: the external window then shows only while `presenting`
+  or mirroring, and iOS mirrors the device otherwise.
 
 ## Verification
 
