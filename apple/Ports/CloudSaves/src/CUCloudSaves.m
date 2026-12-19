@@ -486,7 +486,9 @@ static CUCloudSaves *sharedSync;
                     [self finish:[self syncError:[self text:@"This version of the game cannot read the iCloud saves."]]];
                     return;
                 }
-                switch (cu_save_choose(digest.UTF8String, local.count != 0, cloudDigest.UTF8String, base.UTF8String)) {
+                const BOOL hasLocal = [config.layout respondsToSelector:@selector(hasSavesInFiles:)] ?
+                    [config.layout hasSavesInFiles:local] : local.count != 0;
+                switch (cu_save_choose(digest.UTF8String, hasLocal, cloudDigest.UTF8String, base.UTF8String)) {
                     case CU_SAVE_ACTION_CURRENT:
                         [self acknowledge:digest account:account versions:versions];
                         break;
@@ -538,7 +540,8 @@ static CUCloudSaves *sharedSync;
     BOOL enabled = self.enabled;
     UIAlertController *alert = [UIAlertController alertControllerWithTitle:[self text:@"iCloud Saves"]
         message:enabled ? [self text:@"Sync is on for this device."] :
-            [self text:@"Sync saved games across devices signed in to the same iCloud account."]
+            [self text:self.configuration.enableDescription ?:
+                @"Sync saved games across devices signed in to the same iCloud account."]
         preferredStyle:UIAlertControllerStyleAlert];
     __weak UIViewController *owner = presenter;
     __weak UIAlertController *prompt = alert;
@@ -577,6 +580,11 @@ static CUCloudSaves *sharedSync;
     if (!self.request) {
         CUSaveVersions *versions = [config.layout versionsAtRoot:config.saveRoot error:nil];
         if (!versions || [versions isEqual:self.lastVersions]) return;
+        NSDate *latest = config.settleInterval > 0 ? CUSaveLatestDate(versions) : nil;
+        if (latest && -latest.timeIntervalSinceNow < config.settleInterval) {
+            self.nextCheck = now + config.settleInterval + 1;
+            return;
+        }
     }
     if (background && self.backgroundTask == UIBackgroundTaskInvalid) {
         self.backgroundTask = [UIApplication.sharedApplication beginBackgroundTaskWithName:config.backgroundTaskName

@@ -59,6 +59,11 @@ typedef NSDictionary<NSString *, NSArray<NSNumber *> *> CUSaveVersions;
 // Extra directories (relative) that must exist once `path` is installed,
 // such as a work folder the engine opens even when it is empty.
 - (NSArray<NSString *> *)directoriesForPath:(NSString *)path;
+// Whether captured `files` hold saves of their own. A device whose synced
+// files are only shared settings (an options file) counts as empty, so it
+// downloads iCloud's copy instead of offering it against another device's
+// saves. Default (not implemented): any synced file counts.
+- (BOOL)hasSavesInFiles:(CUSaveFiles *)files;
 @end
 
 // Every regular, non-hidden file below the root that `filter` accepts. The
@@ -69,6 +74,8 @@ typedef NSDictionary<NSString *, NSArray<NSNumber *> *> CUSaveVersions;
 - (instancetype)init NS_UNAVAILABLE;
 // Descend into subfolders (default YES). With NO only the root's own files count.
 @property(nonatomic) BOOL recursive;
+// Which synced paths are saves of their own (-hasSavesInFiles:). nil (default): every synced path.
+@property(nonatomic, copy, nullable) BOOL (^savesFilter)(NSArray<NSString *> *components);
 @end
 
 // Modification dates of synced files: relative path to date.
