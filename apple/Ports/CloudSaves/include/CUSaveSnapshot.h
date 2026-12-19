@@ -71,6 +71,9 @@ typedef NSDictionary<NSString *, NSArray<NSNumber *> *> CUSaveVersions;
 @property(nonatomic) BOOL recursive;
 @end
 
+// Modification dates of synced files: relative path to date.
+typedef NSDictionary<NSString *, NSDate *> CUSaveDates;
+
 // Archive and digest format. The digest decides "same saves" across devices,
 // so every device of one game must use the same codec.
 @protocol CUSaveArchiveCodec <NSObject>
@@ -78,6 +81,15 @@ typedef NSDictionary<NSString *, NSArray<NSNumber *> *> CUSaveVersions;
 - (NSString *)digestOfFiles:(CUSaveFiles *)files;
 - (BOOL)writeFiles:(CUSaveFiles *)files toURL:(NSURL *)url limit:(NSUInteger)limit error:(NSError **)error;
 - (nullable CUSaveFiles *)readURL:(NSURL *)url limit:(NSUInteger)limit error:(NSError **)error;
+@optional
+// Formats that record each file's modification date (games that list saves
+// by file date, such as Portal 2). CUCloudSaves then archives the dates of
+// the captured versions (CUSaveVersionDates) and gives downloaded files their
+// recorded dates (CUSaveInstallFilesWithDates). Dates do not enter the digest.
+- (BOOL)writeFiles:(CUSaveFiles *)files dates:(nullable CUSaveDates *)dates toURL:(NSURL *)url
+             limit:(NSUInteger)limit error:(NSError **)error;
+- (nullable CUSaveFiles *)readURL:(NSURL *)url limit:(NSUInteger)limit dates:(CUSaveDates *_Nullable *_Nullable)dates
+                            error:(NSError **)error;
 @end
 
 // The format NOLF2 and FlatOut 2 publish: a binary property list mapping
@@ -100,6 +112,8 @@ CU_EXPORT BOOL CUSaveReadCandidates(NSDictionary<NSString *, NSURL *> *candidate
 CU_EXPORT BOOL CUSaveInvalidSnapshot(NSError **error);
 // Newest element-1 timestamp in a version map, nil when empty.
 CU_EXPORT NSDate *_Nullable CUSaveLatestDate(CUSaveVersions *versions);
+// Each path's element-1 timestamp (whole seconds), for paths that have one.
+CU_EXPORT CUSaveDates *CUSaveVersionDates(CUSaveVersions *versions);
 
 typedef NS_ENUM(NSInteger, CUSaveInstall) {
     CUSaveInstallBackup,              // keep `files` as a dated "iCloud copy" backup; the live saves stay
@@ -124,6 +138,11 @@ typedef NS_ENUM(NSInteger, CUSaveInstall) {
 // complete set either way.
 CU_EXPORT BOOL CUSaveInstallFiles(NSURL *root, CUSaveFiles *files, CUSaveInstall action, id<CUSaveLayout> layout,
                                   CUSaveInstallOptions *_Nullable options, NSError **error);
+// The same, then gives each installed file its date in `dates` (paths without
+// one keep the time of the install).
+CU_EXPORT BOOL CUSaveInstallFilesWithDates(NSURL *root, CUSaveFiles *files, CUSaveDates *_Nullable dates,
+                                           CUSaveInstall action, id<CUSaveLayout> layout,
+                                           CUSaveInstallOptions *_Nullable options, NSError **error);
 
 NS_ASSUME_NONNULL_END
 #endif

@@ -70,6 +70,11 @@ NS_ASSUME_NONNULL_BEGIN
 @property(nonatomic, readonly, nullable) CUExternalDisplayView *surface;
 @property(nonatomic, readonly, nullable) UIWindowScene *scene;
 @property(nonatomic) BOOL presenting;
+// Hide the external window while neither the game picture (`presenting`) nor
+// `mirrorSource` goes out, so iOS keeps mirroring the device there: for a
+// renderer that cannot draw into the surface (an OpenGL fallback) or a player
+// who turned the display off. Default NO: the display stays black instead.
+@property(nonatomic) BOOL keepsSystemMirroring;
 
 // Mirror this device view on the display instead of the game picture
 // (snapshots at mirrorFramesPerSecond, aspect-fitted). The module tracks
