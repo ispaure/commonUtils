@@ -58,6 +58,14 @@ class IdentityTests(unittest.TestCase):
         self.assertTrue(ssl.DER_cert_to_PEM_cert(identity.certificate).startswith("-----BEGIN CERTIFICATE-----"))
         self.assertNotEqual(openssl_identity().certificate, identity.certificate)
 
+    @unittest.skipUnless(sys.platform.startswith("linux"), "Only Linux falls back to the system OpenSSL 3.")
+    def test_a_statically_linked_ssl_module_uses_the_system_openssl(self):
+        # python-build-standalone links _ssl into the interpreter, with no library to load.
+        import _ssl
+
+        with patch.object(_ssl.__spec__, "origin", "built-in"):
+            self.assertIsInstance(openssl_identity(name="Demo room"), RoomIdentity)
+
     def test_android_without_the_native_driver_falls_back_to_openssl(self):
         # Chaquopy raises the Java error for a class the app did not compile in.
         class NoClassDefFoundError(Exception):
