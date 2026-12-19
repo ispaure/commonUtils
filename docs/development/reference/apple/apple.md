@@ -14,6 +14,9 @@ builds one library per product. An app links only the products it uses.
 | `CommonRooms` | Local-network multiplayer: invites and QR codes, Bonjour discovery, framed TCP connections, a host-authoritative lobby with seats, resume and app messages, the QR scanner | [Rooms](rooms.md) |
 | `CommonRoomsUI` | Host, join, waiting-room and final-standings screens in SwiftUI and UIKit, over one lobby controller and app-supplied strings | [Rooms](rooms.md#screens) |
 
+The game ports (C, C++ and Objective-C engines built with CMake or clang) use the
+Objective-C and C modules in [`apple/Ports`](../../../../apple/Ports/Ports.md) instead.
+
 ## Modern first, with an iOS 12 fallback
 
 The packages are written for current iOS (async/await, SwiftUI, Observation, NWBrowser).
