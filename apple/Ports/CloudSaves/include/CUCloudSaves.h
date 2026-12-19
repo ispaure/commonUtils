@@ -59,6 +59,11 @@ NS_ASSUME_NONNULL_BEGIN
 @property(nonatomic, strong) id<CUSaveArchiveCodec> codec;            // CUPlistSaveArchive
 @property(nonatomic, strong) CUSaveInstallOptions *installOptions;
 @property(nonatomic) NSUInteger maxArchiveBytes;                      // 128 MiB
+// After an iCloud account change, sync stops until the player turns iCloud
+// Saves on again from -manageFrom:. With a toggle the app cannot watch (a
+// Settings bundle switch), set this instead: the next sync then compares the
+// saves as a first sync would (a conflict asks, nothing is replaced unasked).
+@property(nonatomic) BOOL followsAccountChanges;                      // NO
 
 // Names in user-facing text: where the iCloud Saves button lives, and the
 // temporary asset and background task names.
