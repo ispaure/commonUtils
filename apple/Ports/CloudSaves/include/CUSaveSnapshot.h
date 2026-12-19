@@ -23,6 +23,13 @@ typedef enum {
 CU_EXPORT CUSaveAction cu_save_choose(const char *CU_NULLABLE local, bool has_local,
                                         const char *CU_NULLABLE remote, const char *CU_NULLABLE base);
 
+// Whether a build may open its CloudKit container. A provisioning profile
+// decides when one is embedded (it must list the container); without one, a
+// device build is an App Store or TestFlight install whose entitlements are
+// the declared ones, but a Simulator build is unsigned or ad-hoc signed and
+// CKContainer would raise: refused unless the app allows the Simulator.
+CU_EXPORT bool cu_cloud_saves_signing_allows(bool simulator, bool simulator_allowed, bool has_profile,
+                                             bool profile_lists_container);
 CU_EXTERN_C_END
 
 #ifdef __OBJC__
@@ -59,6 +66,11 @@ typedef NSDictionary<NSString *, NSArray<NSNumber *> *> CUSaveVersions;
 // Extra directories (relative) that must exist once `path` is installed,
 // such as a work folder the engine opens even when it is empty.
 - (NSArray<NSString *> *)directoriesForPath:(NSString *)path;
+// Whether captured `files` hold saves of their own. A device whose synced
+// files are only shared settings (an options file) counts as empty, so it
+// downloads iCloud's copy instead of offering it against another device's
+// saves. Default (not implemented): any synced file counts.
+- (BOOL)hasSavesInFiles:(CUSaveFiles *)files;
 @end
 
 // Every regular, non-hidden file below the root that `filter` accepts. The
@@ -69,6 +81,8 @@ typedef NSDictionary<NSString *, NSArray<NSNumber *> *> CUSaveVersions;
 - (instancetype)init NS_UNAVAILABLE;
 // Descend into subfolders (default YES). With NO only the root's own files count.
 @property(nonatomic) BOOL recursive;
+// Which synced paths are saves of their own (-hasSavesInFiles:). nil (default): every synced path.
+@property(nonatomic, copy, nullable) BOOL (^savesFilter)(NSArray<NSString *> *components);
 @end
 
 // Modification dates of synced files: relative path to date.

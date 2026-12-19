@@ -79,6 +79,14 @@ BOOL CUSaveReadCandidates(NSDictionary<NSString *, NSURL *> *candidates, id<CUSa
     return self;
 }
 
+- (BOOL)hasSavesInFiles:(CUSaveFiles *)files {
+    for (NSString *path in files) {
+        NSArray<NSString *> *parts = CUSaveSafeComponents(path);
+        if (parts && (!self.savesFilter || self.savesFilter(parts))) return YES;
+    }
+    return NO;
+}
+
 - (BOOL)syncsPath:(NSString *)path {
     NSArray<NSString *> *parts = CUSaveSafeComponents(path);
     return parts && (self.recursive || parts.count == 1) && _filter(parts);
