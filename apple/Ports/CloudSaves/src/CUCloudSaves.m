@@ -36,10 +36,11 @@
 }
 @end
 
-static BOOL ProfileListsContainer(NSString *container) {
+static BOOL ProfileListsContainer(NSString *container, BOOL simulatorAllowed) {
     NSString *path = [NSBundle.mainBundle pathForResource:@"embedded" ofType:@"mobileprovision"];
     // App Store and TestFlight installs carry no profile; their entitlements are the declared ones.
-    if (!path) return YES;
+    // A Simulator build carries none either and is not signed for iCloud.
+    if (!path) return cu_cloud_saves_signing_allows(TARGET_OS_SIMULATOR, simulatorAllowed, false, false);
     NSData *raw = [NSData dataWithContentsOfFile:path];
     NSData *open = [@"<?xml" dataUsingEncoding:NSASCIIStringEncoding];
     NSData *close = [@"</plist>" dataUsingEncoding:NSASCIIStringEncoding];
@@ -52,7 +53,8 @@ static BOOL ProfileListsContainer(NSString *container) {
     id entitlements = [profile isKindOfClass:NSDictionary.class] ? profile[@"Entitlements"] : nil;
     id containers = [entitlements isKindOfClass:NSDictionary.class] ?
         entitlements[@"com.apple.developer.icloud-container-identifiers"] : nil;
-    return [containers isKindOfClass:NSArray.class] && [containers containsObject:container];
+    return cu_cloud_saves_signing_allows(TARGET_OS_SIMULATOR, simulatorAllowed, true,
+        [containers isKindOfClass:NSArray.class] && [containers containsObject:container]);
 }
 
 static NSError *RecordError(NSError *error, CKRecordID *recordID) {
@@ -149,7 +151,8 @@ static CUCloudSaves *sharedSync;
             id value = [NSBundle.mainBundle objectForInfoDictionaryKey:config.containerInfoPlistKey];
             if ([value isKindOfClass:NSString.class] && [value hasPrefix:@"iCloud."]) container = value;
         }
-        if (container && config.verifiesProvisioningProfile && !ProfileListsContainer(container)) {
+        if (container && config.verifiesProvisioningProfile &&
+            !ProfileListsContainer(container, config.availableInSimulator)) {
             [self log:[NSString stringWithFormat:@"iCloud saves unavailable: this build is not signed for %@", container]];
             container = nil;
         }
@@ -486,7 +489,9 @@ static CUCloudSaves *sharedSync;
                     [self finish:[self syncError:[self text:@"This version of the game cannot read the iCloud saves."]]];
                     return;
                 }
-                switch (cu_save_choose(digest.UTF8String, local.count != 0, cloudDigest.UTF8String, base.UTF8String)) {
+                const BOOL hasLocal = [config.layout respondsToSelector:@selector(hasSavesInFiles:)] ?
+                    [config.layout hasSavesInFiles:local] : local.count != 0;
+                switch (cu_save_choose(digest.UTF8String, hasLocal, cloudDigest.UTF8String, base.UTF8String)) {
                     case CU_SAVE_ACTION_CURRENT:
                         [self acknowledge:digest account:account versions:versions];
                         break;
@@ -538,7 +543,8 @@ static CUCloudSaves *sharedSync;
     BOOL enabled = self.enabled;
     UIAlertController *alert = [UIAlertController alertControllerWithTitle:[self text:@"iCloud Saves"]
         message:enabled ? [self text:@"Sync is on for this device."] :
-            [self text:@"Sync saved games across devices signed in to the same iCloud account."]
+            [self text:self.configuration.enableDescription ?:
+                @"Sync saved games across devices signed in to the same iCloud account."]
         preferredStyle:UIAlertControllerStyleAlert];
     __weak UIViewController *owner = presenter;
     __weak UIAlertController *prompt = alert;
@@ -577,6 +583,11 @@ static CUCloudSaves *sharedSync;
     if (!self.request) {
         CUSaveVersions *versions = [config.layout versionsAtRoot:config.saveRoot error:nil];
         if (!versions || [versions isEqual:self.lastVersions]) return;
+        NSDate *latest = config.settleInterval > 0 ? CUSaveLatestDate(versions) : nil;
+        if (latest && -latest.timeIntervalSinceNow < config.settleInterval) {
+            self.nextCheck = now + config.settleInterval + 1;
+            return;
+        }
     }
     if (background && self.backgroundTask == UIBackgroundTaskInvalid) {
         self.backgroundTask = [UIApplication.sharedApplication beginBackgroundTaskWithName:config.backgroundTaskName

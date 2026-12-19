@@ -38,6 +38,12 @@ static NSString *Read(NSURL *root, NSString *path) {
 @end
 
 static void TestChoose(void) {
+    // Signing: a profile decides; without one, devices are trusted and the Simulator only on request.
+    CHECK(cu_cloud_saves_signing_allows(false, false, false, false));
+    CHECK(!cu_cloud_saves_signing_allows(true, false, false, false));
+    CHECK(cu_cloud_saves_signing_allows(true, true, false, false));
+    CHECK(cu_cloud_saves_signing_allows(true, false, true, true));
+    CHECK(!cu_cloud_saves_signing_allows(false, true, true, false));
     CHECK(cu_save_choose("a", true, NULL, NULL) == CU_SAVE_ACTION_UPLOAD);
     CHECK(cu_save_choose("a", false, NULL, NULL) == CU_SAVE_ACTION_CURRENT);
     CHECK(cu_save_choose("a", true, "a", "z") == CU_SAVE_ACTION_CURRENT);
@@ -94,6 +100,12 @@ static void TestFileTreeLayout(void) {
     CHECK(![layout acceptsFiles:@{@"../x.sav":D(@"x")}]);
     CHECK(![layout acceptsFiles:@{@"p1/device.cfg":D(@"x")}]);
     CHECK(!CUSaveSafeComponents(@"a//b") && !CUSaveSafeComponents(@"a\\b") && CUSaveSafeComponents(@"a/b").count == 2);
+    // Without a saves filter every synced file is a save; with one, shared settings alone are not.
+    CHECK([layout hasSavesInFiles:@{@"p1/options.sav":D(@"o")}] && ![layout hasSavesInFiles:@{}]);
+    layout.savesFilter = ^BOOL(NSArray<NSString *> *parts) { return [parts.lastObject hasPrefix:@"slot"]; };
+    CHECK(![layout hasSavesInFiles:@{@"p1/options.sav":D(@"o")}]);
+    CUSaveFiles *both = @{@"p1/options.sav":D(@"o"), @"p1/slot1.sav":D(@"s")};
+    CHECK([layout hasSavesInFiles:both]);
     layout.recursive = NO;
     CHECK([layout versionsAtRoot:root error:&error].count == 0);
     [NSFileManager.defaultManager removeItemAtURL:root.URLByDeletingLastPathComponent error:nil];
