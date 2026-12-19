@@ -1,0 +1,124 @@
+#!/usr/bin/env python3
+"""Merge the shared Info.plist base with a port's own keys.
+
+Dictionaries merge recursively; any other value in an overlay replaces the
+base's. ``@NAME@`` tokens in strings are filled from ``--define NAME=VALUE``
+and every token must be filled. ``--remove`` deletes a key path
+(``/``-separated, e.g. ``NSBonjourServices`` or
+``UIApplicationSceneManifest/UISceneConfigurations/UIWindowSceneSessionRoleExternalDisplayNonInteractive``).
+
+    cu_info_plist.py --base ../AppTemplate/Info.base.plist --overlay ios/Info.port.plist \\
+        --define APP_NAME=NOLF2 --define BUNDLE_ID='$(PRODUCT_BUNDLE_IDENTIFIER)' ... \\
+        --remove UIFileSharingEnabled -o build/Info.plist
+
+Xcode build settings such as ``$(PRODUCT_BUNDLE_IDENTIFIER)`` pass through
+unchanged for the Xcode generator to expand.
+"""
+import argparse
+import copy
+from pathlib import Path
+import plistlib
+import re
+import sys
+
+TOKEN = re.compile(r"@([A-Z][A-Z0-9_]*)@")
+
+
+class PlistError(ValueError):
+    """Merge input or output problem."""
+
+
+def merge(base, overlay):
+    """A new dictionary: base with overlay merged in (dicts recursively, other values replaced)."""
+    result = copy.deepcopy(base)
+    for key, value in overlay.items():
+        if isinstance(value, dict) and isinstance(result.get(key), dict):
+            result[key] = merge(result[key], value)
+        else:
+            result[key] = copy.deepcopy(value)
+    return result
+
+
+def remove(data, path):
+    """Delete a '/'-separated key path; returns whether it existed."""
+    parts = [part for part in path.split("/") if part]
+    node = data
+    for part in parts[:-1]:
+        node = node.get(part) if isinstance(node, dict) else None
+        if node is None:
+            return False
+    if not parts or not isinstance(node, dict) or parts[-1] not in node:
+        return False
+    del node[parts[-1]]
+    return True
+
+
+def fill(value, defines, missing):
+    """Replace @NAME@ tokens throughout `value`; unknown names are added to `missing`."""
+    if isinstance(value, str):
+        def replace(match):
+            name = match.group(1)
+            if name in defines:
+                return defines[name]
+            missing.add(name)
+            return match.group(0)
+        return TOKEN.sub(replace, value)
+    if isinstance(value, dict):
+        return {fill(key, defines, missing): fill(item, defines, missing) for key, item in value.items()}
+    if isinstance(value, list):
+        return [fill(item, defines, missing) for item in value]
+    return value
+
+
+def build(base, overlays=(), defines=None, removals=()):
+    """Merge, remove, then fill tokens. Raises PlistError for unfilled tokens."""
+    data = copy.deepcopy(base)
+    for overlay in overlays:
+        data = merge(data, overlay)
+    for path in removals:
+        remove(data, path)
+    missing = set()
+    data = fill(data, dict(defines or {}), missing)
+    if missing:
+        raise PlistError("Define " + ", ".join(sorted(missing)) + " (or remove the keys that use them).")
+    return data
+
+
+def load(path):
+    with Path(path).open("rb") as stream:
+        data = plistlib.load(stream)
+    if not isinstance(data, dict):
+        raise PlistError(f"{path} is not a dictionary property list")
+    return data
+
+
+def _define(text):
+    name, separator, value = text.partition("=")
+    if not separator or not TOKEN.fullmatch(f"@{name}@"):
+        raise argparse.ArgumentTypeError("expected NAME=VALUE with an upper-case NAME")
+    return name, value
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--base", type=Path, required=True, help="Info.base.plist")
+    parser.add_argument("--overlay", type=Path, action="append", default=[], help="Port keys (repeatable, in order)")
+    parser.add_argument("--define", type=_define, action="append", default=[], help="Fill @NAME@ with VALUE")
+    parser.add_argument("--remove", action="append", default=[], help="Delete a key path (repeatable)")
+    parser.add_argument("--binary", action="store_true", help="Write a binary plist (default XML)")
+    parser.add_argument("-o", "--output", type=Path, required=True)
+    args = parser.parse_args(argv)
+    try:
+        data = build(load(args.base), [load(path) for path in args.overlay], dict(args.define), args.remove)
+        payload = plistlib.dumps(data, fmt=plistlib.FMT_BINARY if args.binary else plistlib.FMT_XML, sort_keys=True)
+        if not args.output.is_file() or args.output.read_bytes() != payload:
+            args.output.parent.mkdir(parents=True, exist_ok=True)
+            args.output.write_bytes(payload)
+    except (OSError, PlistError, plistlib.InvalidFileException, TypeError) as error:
+        print(f"Info.plist: {error}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

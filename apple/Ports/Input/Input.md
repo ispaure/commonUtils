@@ -1,0 +1,363 @@
+# Input
+
+For developers of the iOS game ports (NOLF2, NOLF, Portal 2, FlatOut 2 and new ones) who
+build with CMake or plain clang. After reading this you can add hardware controller,
+keyboard and mouse input, controller and touch haptics, gyro aim, per-controller
+bindings and controller/keyboard menu navigation to a port by compiling a few sources,
+without copying another port's code, and keep an existing port's behaviour and stored
+settings unchanged.
+
+The module holds only code written for the ports (none from the upstream engines).
+Game-specific parts stay in each port: touch overlays, action names, engine key codes,
+decision/quick-action routing and option validation.
+
+## Layout and naming
+
+| Path | Contents |
+| --- | --- |
+| `include/` | Public headers. `CUInput.h` includes them all; `CUInputBase.h` adds Objective-C-only nullability helpers to `CUPortsBase.h`. |
+| `src/*.c` | Pure C cores, no Apple framework, host-testable. |
+| `src/*.m` | Objective-C (ARC) services on GameController, Core Haptics, Core Motion and UIKit. |
+| `tests/` | `run_tests.sh` (macOS host tests), `check_compile.sh` (iOS device and simulator). |
+
+Every header compiles from C, C++, Objective-C and Objective-C++. Objective-C
+declarations sit behind `__OBJC__`.
+
+Naming:
+
+- `cu_snake_case` is a pure C core: deterministic, no global state, safe on any thread.
+- `CUCamelCase()` is a C function backed by an Objective-C service, usually a shared
+  instance. Each header says which thread it may be called from.
+- `CUClassName` is the Objective-C class behind those functions.
+
+## Adoption
+
+1. Add the sources. Use the pure C files on their own, or add the Objective-C service
+   you need together with them:
+
+   | You need | Compile |
+   | --- | --- |
+   | Stick, pointer and mouse-axis math | `src/cu_input_math.c` |
+   | Gyro aim | `src/cu_gyro.c`, `src/CUGyroLook.m` |
+   | Menu navigation | `src/cu_menu_nav.c`, `src/CUMenuNavigation.m` |
+   | Device monitor, pointer lock, gamepad snapshot | `src/CUInputDevices.m` |
+   | Controller haptics | `src/CUControllerHaptics.m` |
+   | Touch haptics | `src/CUTouchHaptics.m` |
+   | Per-controller bindings | `src/CUControllerBindings.m` |
+
+2. Add the include directories `apple/Ports/Common/include` and `apple/Ports/Input/include`.
+3. Compile the `.m` files with `-fobjc-arc`. They need no C++.
+4. Link `GameController`, `CoreHaptics`, `CoreMotion`, `UIKit`, `QuartzCore` and `Foundation`.
+5. Info.plist: no key is required. Core Motion rotation rates need no permission.
+   `NSMotionUsageDescription` is needed only if you set
+   `CUGyroLook.requiresMotionUsageDescription = YES` (NOLF's defensive rule). If you do,
+   and the key is missing, gyro aim stays unavailable.
+   Add `GCSupportsControllerUserInteraction` and `GCSupportedGameControllers` as your
+   port already does for controllers.
+6. Minimum deployment target: iOS 16. iOS 27 APIs compile only with the iOS 27 SDK
+   (`CU_HAS_IOS27_SDK`) and run behind `@available`. With an older Xcode or an older
+   OS, the module takes its fallback path.
+
+CMake sketch:
+
+```cmake
+set(CU_PORTS ${COMMON_UTILS}/apple/Ports)
+target_sources(game PRIVATE
+    ${CU_PORTS}/Input/src/cu_input_math.c ${CU_PORTS}/Input/src/cu_gyro.c
+    ${CU_PORTS}/Input/src/CUGyroLook.m ${CU_PORTS}/Input/src/CUInputDevices.m)
+target_include_directories(game PRIVATE ${CU_PORTS}/Common/include ${CU_PORTS}/Input/include)
+set_source_files_properties(${CU_PORTS}/Input/src/CUGyroLook.m ${CU_PORTS}/Input/src/CUInputDevices.m
+    PROPERTIES COMPILE_FLAGS "-fobjc-arc")
+target_link_libraries(game PRIVATE "-framework GameController" "-framework CoreMotion" "-framework UIKit")
+```
+
+## API reference
+
+### CUInputMath.h (pure C)
+
+- Stick math. Axes follow GameController: +y is up. Direction bits are `CU_DIR_LEFT 1`,
+  `RIGHT 2`, `UP 4`, `DOWN 8`.
+  - `cu_stick_directions(x, y, dead_zone, CU_STICK_DIAGONAL_RATIO /*.38*/)`: eight headings.
+  - `cu_stick_axis_directions(x, y, CU_STICK_MENU_AXIS_THRESHOLD /*.32*/)`: thresholds per axis.
+  - `cu_stick_runs(x, y, was, CU_STICK_RUN_ON /*.65*/, CU_STICK_RUN_OFF /*.55*/)`: run
+    detection with hysteresis.
+  - `cu_stick_radial(x, y, dead, &ox, &oy)`: a radial dead zone that rescales the rest of
+    the travel to 0..1.
+  - `cu_stick_look(x, y, dead, speed, CU_STICK_LOOK_RATE_X /*700*/, CU_STICK_LOOK_RATE_Y /*520*/, elapsed, &dx, &dy)`:
+    right-stick look in screen axes.
+- `cu_pointer_buttons`: begin, end, use_raw and reset. UIKit indirect-pointer touches
+  become button edges, and buttons that deliver raw GCMouse edges are ignored. This is
+  NOLF2's `IOSPointerButtons`.
+- `cu_handheld_mouse_axes(foldable, split, division_empty, portrait, upside_down)` and
+  `cu_mouse_raw_delta(x, y, axes, &ox, &oy)`: correct raw GCMouse deltas (+y up) for
+  screen axes, including a foldable's folded portrait display with an external screen.
+- `cu_clampf`.
+
+### CUInputDevices.h
+
+- `CUInputDevices.shared` observes the connect, disconnect and become-current
+  notifications for GCMouse, GCKeyboard and GCController. Each notification triggers a
+  refresh on the main queue, which:
+  - calls `devicesChanged(devices, reason)`,
+  - posts `CUInputDevicesDidChangeNotification` (`userInfo[CUInputDevicesReasonKey]` is
+    the GameController notification name),
+  - calls the C callback set with `CUInputSetDevicesChangedCallback`.
+- Device properties:
+  - `gamepad` is `GCController.current.extendedGamepad`, else the first extended gamepad.
+  - `keyboard` is the coalesced keyboard.
+  - `mouse` is `GCMouse.current`, else the previous mouse while it is still connected,
+    else the first mouse. It is attached only while `active` (default YES).
+- `presentKinds` reports `CU_INPUT_KEYBOARD 1 | CU_INPUT_MOUSE 2 | CU_INPUT_GAMEPAD 4`
+  (NOLF2's diagnostic bits). `hardwarePresent` is true when any is present.
+- Overlay policy:
+  - `hardwareCoversTouch` is true for a gamepad, or for a keyboard with a mouse.
+  - `prefersHiddenTouchOverlay` is true for a gamepad when the last input was not a
+    finger, or for a keyboard with a mouse.
+  - `lastInputKind` is unknown, finger, controller or keyboard-mouse. Mouse activity sets
+    it. Call `noteInputKind:` for touches, gamepad changes and key presses.
+- Mouse:
+  - The `mouseMoved`, `mouseButtonChanged` and `mouseScrolled` blocks run on the main
+    queue.
+  - Thread-safe accumulators: `takeMouseDeltaX:y:` (raw axes, +y up),
+    `takeScrollX:y:` and `mouseButtons`. Bits 0, 1 and 2 are left, right and middle;
+    bits 3 and up are auxiliary buttons.
+  - `mouseDeliveredRawMotion` stays true until the next `resetMouseState`.
+  - `reconcileMouseButtons` releases buttons whose release was lost.
+  - `mouseChanged` runs when the tracked mouse changes.
+- `statusStringWithStrings:` builds the device status line, for example
+  "Keyboard connected  ·  Mouse disconnected  ·  DualSense Wireless Controller".
+  The class method `+statusStringWithStrings:` builds it without creating the shared
+  monitor: use it in screens of an app that attaches its own GCMouse handlers, which
+  the monitor would replace (the LaunchMenu status line does).
+  `CUInputStatusStrings stringsFromTable:bundle:` localizes it. Its keys are the English
+  texts, and `separator` and `showsControllerVendorName` can be changed.
+- `readGamepad:` and `CUInputReadGamepad(&state)` take a `CUGamepadState` snapshot:
+  `CU_PAD_*` buttons, sticks, triggers and an opaque device id. Call them on the main
+  thread.
+- `CUPointerLock`: the view controller returns `lock.prefersPointerLocked` from
+  `-prefersPointerLocked`. `setWantsLock:` calls `setNeedsUpdateOfPrefersPointerLocked`
+  only when the request changes, and `locked` reads the scene's `pointerLockState`.
+  Engines can use `CUPointerLock.shared` through `CUPointerLockSetWanted` and
+  `CUPointerLockIsLocked`.
+- C API: `CUInputPresentDevices`, `CUInputHardwarePresent` and
+  `CUInputHardwareCoversTouch` work on any thread. `CUInputMouseTakeDelta`,
+  `CUInputMouseButtons`, `CUInputTakeScroll` and `CUInputTakeScroll2` also work on any
+  thread. The others are `CUInputSetActive`, `CUInputReadGamepad`, `CUInputLastKind`
+  and `CUInputNoteKind`.
+- `cu_input_hardware_covers_touch(kinds)` is the pure overlay policy.
+
+### CUControllerHaptics.h
+
+- Event pulses:
+  - `registerPulse:forEvent:` registers a `CUHapticPulse`: a transient with intensity
+    and sharpness, plus an optional continuous tail at `intensity * .42`, sharpness .12.
+    `CUHapticPulseMake(i, s, tail)` builds one.
+  - `playEvent:` plays it. Players are cached per event.
+  - `playPulse:` plays an ad-hoc pulse.
+  - A pulse requested while the engine is starting plays only if the engine starts
+    within `pendingReplayWindow` (.12 s).
+- Continuous rumble (FlatOut 2):
+  - `setContinuousLevel:` takes 0..1 per frame and drives a looping 30 s continuous
+    event (sharpness `continuousSharpness` .25) through the intensity control. 0 stops it.
+  - `setContinuousLow:high:` drives the left and right handle motors when the controller
+    has them (`supportsDualMotors`), with sharpness .1 and .6. Otherwise the default
+    motor takes `max(low, high)`.
+- Lifecycle:
+  - `useController:` re-targets and releases the old engine. With
+    `startsEngineEagerly` (YES) the engine starts right away.
+  - `followsCurrentController` (NO) re-targets to `GCController.current`, else the first
+    controller, before every request.
+  - Stop and reset handlers drop the players, and the next request restarts the engine.
+    A failed start retries after `retryDelay` (1 s).
+  - `stop` releases the engines. `enabled = NO` does too and ignores requests.
+    `enabledDefaultsKey` with `enabledDefaultValue` binds `enabled` to a boolean
+    NSUserDefaults key and observes changes.
+  - `log` is an optional diagnostics block.
+- C API (any thread; calls are dispatched to main): `CUControllerHapticsSetEnabled`,
+  `CUControllerHapticsBindDefaultsKey`, `CUControllerHapticsSetFollowsCurrentController`,
+  `CUControllerHapticsUseCurrentController` and `CUControllerHapticsUseNoController`.
+  Also `CUControllerHapticsRegisterPulse`, `CUControllerHapticsPlay`,
+  `CUControllerHapticsPulse(intensity, sharpness, tail_seconds)`,
+  `CUControllerHapticsSetLevel`, `CUControllerHapticsSetLevels` and
+  `CUControllerHapticsStop`.
+
+### CUTouchHaptics.h
+
+- `CUTouchHaptics.shared` holds prepared impact generators (light, medium, heavy, soft and
+  rigid), a selection generator and a notification generator.
+- Modern path (iOS 17.5 and later): with `view` set and `prefersViewAttachedGenerators`
+  (YES), the generators are created for that view. Otherwise the module uses the classic
+  initializers.
+- C API (any thread): `CUTouchHapticsSetEnabled`, `CUTouchHapticsPrepare`,
+  `CUTouchHapticsImpact(style, intensity)` (an intensity below 0 plays the default),
+  `CUTouchHapticsSelection` and `CUTouchHapticsNotify`.
+
+### CUGyroLook.h
+
+The pure C core:
+
+- `cu_gyro_look_rates(config, rate[3], gravity|NULL, frame, elapsed, sensitivity, &look)`
+  is stateless.
+- `cu_gyro_step(&state, config, &sample, frame, sensitivity, now, &look)` is stateful. It
+  keeps the clock and the optional bias calibration.
+- `cu_gyro_reset(&state, now)` and `cu_gyro_reset_timing(&state)` reset it.
+- `cu_gyro_frame_for_interface_orientation(UIInterfaceOrientation)` maps an orientation
+  to a frame.
+- Output: `look.dx` and `look.dy` in screen axes (+x right, +y down), plus `yaw_rate`,
+  `pitch_rate` and `seconds`.
+
+| `cu_gyro_config` field | Default (NOLF2) | Meaning |
+| --- | --- | --- |
+| `counts_per_radian` | 180 | Output units per radian at sensitivity 1 |
+| `max_sensitivity` | 4 | Clamp; sensitivity ≤ 0 rejects |
+| `deadband` | .012 rad/s | Subtracted from each rate's magnitude |
+| `soft_threshold` | 0 | Below it a rate is scaled by \|rate\|/threshold (Portal 2: .05) |
+| `max_gap` | .1 s | Longest accepted sample interval |
+| `max_sample_age` | 0 (off) | Reject samples older than this relative to `now` (NOLF: .1) |
+| `max_rate` | 0 (off) | Reject implausible samples (NOLF: 100 rad/s) |
+| `yaw_mode` | `CU_GYRO_YAW_LOCAL` | `WORLD`: yaw around the real vertical (needs gravity) |
+| `min_gravity`, `world_blend_none`, `world_blend_full` | .3, .5, .8 | World-yaw gravity validity and blend back to screen-up when lying on a side |
+| `quarter_turn` | false | Wide display: device axes turned (x' = -y, y' = x) |
+| `invert_x`, `invert_y` | false | Flip output |
+| `calibrate_bias` | false | Raw-gyro bias from still periods (NOLF) |
+| `stationary_limit`, `stationary_stability`, `calibration_time`, `calibration_samples` | .1, .035, .25 s, 8 | Calibration thresholds |
+
+Presets: `cu_gyro_config_default` (NOLF2), `cu_gyro_config_world` (Portal 2: world yaw,
+.05 soft band, `1.5 * 57.29578 / .066` counts/rad) and `cu_gyro_config_calibrated`
+(NOLF: raw gyro, bias calibration, no dead band, .1 s age, 100 rad/s limit).
+
+The `CUGyroLook` source wraps a Core Motion manager.
+
+- `stepEnabled:dx:dy:` runs once per frame (NOLF2's `sampleGyro`). Without `enabled`, a
+  scene, a known orientation or a sensor, it stops the updates. Otherwise it starts them
+  and returns the movement.
+- `active`, `takeLookX:y:` and `takeLook:` let the app drive start, stop and draining
+  itself.
+- Properties:
+  - `view` is the aim view. `frame` is used when there is no view.
+  - `sensitivity` (1) and `updateInterval` (1/60).
+  - `source`: `DeviceMotion`, or `RawGyro` paired with `calibrate_bias`.
+  - `queueDelivery` (NO): poll the latest sample each frame (NOLF2), or integrate every
+    sample on a private queue (Portal 2, thread-safe draining).
+  - `requiresMotionUsageDescription`.
+- Modern path, iOS 27: `CMMotionManager.deviceMotionBody = view`, and the frame is VIEW,
+  so foldable displays and folds are handled by Core Motion.
+- Fallback switch: `prefersViewRelativeMotion = NO`, an older OS, an older SDK or the raw
+  source. The frame then comes from `view.window.windowScene.effectiveGeometry.interfaceOrientation`.
+- A change of screen, orientation or native display size resets the clock. With
+  `calibrate_bias` it restarts calibration.
+- C API on a shared instance: `CUGyroLookAvailable`, `CUGyroLookSetConfig`,
+  `CUGyroLookSetSensitivity`, `CUGyroLookSetFrame`, `CUGyroLookSetView`,
+  `CUGyroLookSetViewRelative`, `CUGyroLookSetQueueDelivery(queue, hz)`,
+  `CUGyroLookSetActive`, `CUGyroTakeLook(&dx, &dy)` and `CUGyroLookRecenter`.
+
+### CUControllerBindings.h
+
+`CUControllerBindingStore` keeps a dictionary in NSUserDefaults, keyed by device:
+
+```
+<defaultsKey>: {
+  "<GCController.productCategory>/<vendorName or empty>": {
+    "<mappingKey, default Buttons>": [action index per slot ...],
+    "<any option key>": NSNumber override, ...
+  }, ...
+}
+```
+
+The default slot order is A, B, X, Y, right trigger, left trigger, left shoulder, right
+shoulder. A mapping is used only if it has `slotCount` entries, all distinct, each equal
+to an integer from 0 to `actionCount-1`. Otherwise `standardMapping` applies. A missing
+option falls back to the app's global value.
+
+- Pure transforms (for settings drafts): `profilesFromValue:`,
+  `optionsForDevice:inProfiles:`, `mappingFromOptions:`, `isValidMapping:`,
+  `profiles:bySettingValue:forOption:device:`, `profiles:byRemovingDevice:`,
+  `mapping:byCyclingAction:unassignedSlot:newSlot:` (NOLF2's remap gesture) and
+  `+doubleOption:options:fallback:minimum:maximum:`.
+- Defaults-backed: `storedProfiles`, `storeProfiles:`, `optionsForGamepad:`,
+  `mappingForGamepad:`, `doubleOption:forGamepad:fallback:minimum:maximum:`,
+  `setValue:forOption:gamepad:` and `resetGamepad:`.
+- `+deviceKeyForGamepad:`, `+slotLabelsForGamepad:fallback:` (localized button names)
+  and `+defaultSlotLabels`.
+- C API through `CUControllerBindingStore.shared`:
+  `CUControllerBindingsCurrentMapping(actions, capacity)` and
+  `CUControllerBindingsCurrentOption("Key", fallback, min, max)`.
+
+### CUMenuNavigation.h
+
+- Events: `CU_MENU_ACTIVATE 1`, `BACK 2`, `UP 4`, `DOWN 8`, `LEFT 16` and `RIGHT 32`
+  (NOLF2's bits). Opt-in events: `PREVIOUS`/`NEXT` (shoulders),
+  `PAGE_PREVIOUS`/`PAGE_NEXT` (triggers), `ALTERNATE` (X), `DETAIL` (Y), `MENU` and
+  `OPTIONS`.
+- Pure C core:
+  - `cu_menu_nav_held(config, buttons, stick_x, stick_y)`: the left stick counts when it
+    is strictly beyond `stick_threshold` (.65).
+  - `cu_menu_nav_step(&state, config, device, held, now, &changed)` returns edges. The
+    first frame on a new device returns nothing, and buttons held across the change stay
+    silent until released.
+  - `cu_menu_nav_first(pressed)` picks one event in NOLF2's priority: back, activate, up,
+    down, left, right, then the rest.
+  - `cu_menu_key_event(hid_usage)` maps keys.
+  - `cu_menu_nav_config`: `repeat_delay` and `repeat_interval` (0, no auto-repeat, as in
+    NOLF2), `repeat_mask` (directions) and `event_mask` (`CU_MENU_BASIC`).
+- `CUMenuNavigation`:
+  - Blocks: `handler(event)`, `deviceChanged(gamepad)`, `tick(navigation)` (runs before
+    each display-link sample) and `shouldDispatch()` (state stays current while it
+    returns NO).
+  - `startWithPreferredFramesPerSecond:` (NOLF2: 30) and `stop`, or call
+    `sampleGamepad:` / `sampleCurrentGamepad` yourself.
+  - `+currentGamepad` and `+buttonsForGamepad:`.
+- `CUMenuKeyboard`: `pressesBegan:handler:` maps the arrows, Return, keypad Enter and
+  Escape, once per held key, and returns the unhandled presses for `super`.
+  `pressesEnded:` and `pressesCancelled` clear held keys. `keyMap` can be replaced.
+
+## Compatibility
+
+- Targets iOS 16 (`UIWindowScene.effectiveGeometry`). GCMouse, GCKeyboard and controller
+  haptics exist from iOS 14. A build for an older device class, such as an iPad mini 3
+  on iOS 12, cannot use this module as is. Such a build would need the pure C cores only,
+  with its own device glue.
+- iOS 27 path: Core Motion `deviceMotionBody` (gyro). iOS 17.5 path: view-attached
+  feedback generators. Both have explicit fallback switches.
+- iPads without a Taptic Engine ignore touch haptics. Controllers without haptics log
+  "<vendor> has no rumble" through `log`, and the haptics calls do nothing.
+- The simulator has no motion sensors: `CUGyroLook.available` is NO.
+
+## Verification
+
+- `apple/Ports/Input/tests/run_tests.sh [out-dir]` runs the host tests on macOS:
+  - the gyro core against Portal 2's reference and checks;
+  - equivalence with NOLF2's `IOSGyroLook`, stick, mouse-axis and pointer-button code,
+    and with NOLF's `AppleGyroCalibration`;
+  - menu navigation against NOLF2's `sampleNavigation` rule;
+  - the binding store's format and NSUserDefaults round trip, in an isolated suite.
+- `apple/Ports/Input/tests/check_compile.sh [out-dir]` compiles every source for iOS
+  device and simulator (arm64, iOS 16, `-Wall -Wextra -Werror`, guarded availability).
+  It also compiles every header from C, C++, Objective-C and Objective-C++ with
+  `-Wpedantic`.
+
+## Adopting in the existing ports
+
+These are the settings that keep each port's behaviour and stored data unchanged.
+
+- NOLF2:
+  - Gyro: `cu_gyro_config_default` and `CUGyroLook` (poll, 1/60 s, `view = aimView`),
+    with sensitivity from `NOLFGyroSensitivity`.
+  - Controller haptics: register events 0–4 as (.28,.50,0), (.49,.64,0), (.88,.47,.055),
+    (.42,.25,.036) and (.72,.18,.080).
+  - Bindings store: `@"NOLFControllerBindings"`, standard mapping
+    `@[@0,@1,@2,@8,@4,@5,@6,@7]`, `actionCount` 9. The option keys stay
+    `NOLFStickSensitivity` (.25–2.5) and `NOLFStickDeadZone` (.04–.40).
+  - Menu navigation: the default configuration at 30 fps.
+- Portal 2: `cu_gyro_config_world`, with `counts_per_radian *= P2_GYRO_SPEED`,
+  `soft_threshold = P2_GYRO_TIGHTEN`, `quarter_turn = wide display`. Use the queue
+  delivery at 100 Hz and `CUGyroLookSetFrame` from its orientation: +1 is landscape
+  left, -1 landscape right, 2 portrait.
+- FlatOut 2: `CUControllerHapticsSetFollowsCurrentController(true)`,
+  `CUControllerHapticsSetLevel(level)` and `log` for its `[FO2 PAD FF]` lines. Its
+  keyboard bindings (game action-map file) stay in the port.
+- NOLF: `cu_gyro_config_calibrated` and `source = CUGyroSourceRawGyro`, with
+  `requiresMotionUsageDescription = YES`. Feed `yaw_rate`, `pitch_rate` and `seconds`
+  to `ClientTouchInput::AddGyroLook`. `CUInputDevices` covers the coalesced keyboard and
+  mouse checks in ClientInputDevices. Its DirectInput device enumeration stays in the
+  port.
