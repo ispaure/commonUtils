@@ -75,7 +75,16 @@ NS_ASSUME_NONNULL_BEGIN
 @property(nonatomic, copy, nullable) NSString *stringsTable;
 @property(nonatomic, strong, nullable) NSBundle *stringsBundle;
 
+// The manage prompt's description while sync is off (nil: "Sync saved games
+// across devices signed in to the same iCloud account.").
+@property(nonatomic, copy, nullable) NSString *enableDescription;
+
 @property(nonatomic) NSTimeInterval uploadInterval;                   // 10 s between change checks
+// A background upload waits until every synced file has been unchanged this
+// long (0: no wait), for games that rewrite a save in place (truncate, then
+// write) so a snapshot never catches one half-written. The next check comes
+// one second after the wait would end.
+@property(nonatomic) NSTimeInterval settleInterval;
 @property(nonatomic) NSTimeInterval retryDelay;                       // 30 s after a failed background sync
 @property(nonatomic, copy, nullable) void (^log)(NSString *message);  // default NSLog
 @end

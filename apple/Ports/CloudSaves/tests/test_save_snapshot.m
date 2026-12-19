@@ -94,6 +94,12 @@ static void TestFileTreeLayout(void) {
     CHECK(![layout acceptsFiles:@{@"../x.sav":D(@"x")}]);
     CHECK(![layout acceptsFiles:@{@"p1/device.cfg":D(@"x")}]);
     CHECK(!CUSaveSafeComponents(@"a//b") && !CUSaveSafeComponents(@"a\\b") && CUSaveSafeComponents(@"a/b").count == 2);
+    // Without a saves filter every synced file is a save; with one, shared settings alone are not.
+    CHECK([layout hasSavesInFiles:@{@"p1/options.sav":D(@"o")}] && ![layout hasSavesInFiles:@{}]);
+    layout.savesFilter = ^BOOL(NSArray<NSString *> *parts) { return [parts.lastObject hasPrefix:@"slot"]; };
+    CHECK(![layout hasSavesInFiles:@{@"p1/options.sav":D(@"o")}]);
+    CUSaveFiles *both = @{@"p1/options.sav":D(@"o"), @"p1/slot1.sav":D(@"s")};
+    CHECK([layout hasSavesInFiles:both]);
     layout.recursive = NO;
     CHECK([layout versionsAtRoot:root error:&error].count == 0);
     [NSFileManager.defaultManager removeItemAtURL:root.URLByDeletingLastPathComponent error:nil];

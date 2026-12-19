@@ -48,7 +48,10 @@ game has read its saves (`canRestore`); otherwise it waits for the next launch.
 4. Describe the synced files:
    - Flat or simple folders: `[[CUFileTreeSaveLayout alloc] initWithFilter:^BOOL(NSArray *parts){…}]`
      (every regular, non-hidden file the filter accepts; versions are
-     `[inode, mtime s, mtime ns, size]` per file).
+     `[inode, mtime s, mtime ns, size]` per file). Set `savesFilter` when some
+     synced files are shared settings rather than saves: a device holding only
+     those counts as empty and downloads instead of asking (FlatOut 2's
+     `options.sav`).
    - Structured saves: implement `CUSaveLayout` (see NOLF2's `NOLFSaveLayout`). Use
      `CUSaveSafeComponents`, `CUSaveReadCandidates` (payload deduplication and the
      size budget) and `CUSaveInvalidSnapshot`.
@@ -80,7 +83,9 @@ game has read its saves (`canRestore`); otherwise it waits for the next launch.
 | `settingsLocationName` | `Saves & Progression` | where messages send the player (the LaunchMenu category) |
 | `assetFilePrefix`, `backgroundTaskName` | `Saves`, `Sync saves` | |
 | `stringsTable`, `stringsBundle` | main bundle `Localizable` | English text is the key |
+| `enableDescription` | "Sync saved games across devices signed in to the same iCloud account." | the manage prompt while sync is off |
 | `uploadInterval`, `retryDelay` | 10 s, 30 s | |
+| `settleInterval` | 0 | a background upload waits until every synced file has been unchanged this long (FlatOut 2: 2 s, its saves are rewritten in place) |
 | `log` | `NSLog` | |
 
 ## Compatibility
