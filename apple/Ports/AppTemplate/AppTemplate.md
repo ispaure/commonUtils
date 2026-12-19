@@ -214,7 +214,8 @@ if __name__ == "__main__":
 With `purpose="tests/ios/with_simulator.py"` the Manager's ledger shows
 the same purpose as before; NOLF2's unmodified
 `tests/unit/test_with_simulator.py` passes against the wrapper (checked
-2026-12-18 in a scratch port layout). Sarahmon has no such test. Adjust the `vendor/commonUtils` path if the port mounts commonUtils
+2026-12-18 in a scratch port layout), as does Sarahmon's unmodified
+`tests/test_with_simulator.py` against its wrapper (2026-12-18). Adjust the `vendor/commonUtils` path if the port mounts commonUtils
 elsewhere.
 
 ## Adopt the template
@@ -270,4 +271,4 @@ Real signing, device installs and Build Manager leases need a manual run.
   to `cu_source_revision.py --header`.
 - **NOLF**: adopt the base keys for the external display and ProMotion; stamp
   `NOLFSourceRevision` with `--full --dirty-suffix ''`.
-- **Sarahmon**: replace `tests/ios/with_simulator.py` with the wrapper.
+- **Sarahmon**: `tests/ios/with_simulator.py` is the wrapper (2026-12-18).
