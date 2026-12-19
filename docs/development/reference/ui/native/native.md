@@ -5,7 +5,8 @@ control size. Rows that need more space can set a larger minimum.
 
 For independently compiled Swift extension components, see
 [native iOS widget values](widget-values.md). For host and join screens, see
-[native room screens](rooms/rooms.md).
+[native room screens](rooms/rooms.md). For touch feedback and hardware-keyboard
+shortcuts, see [native haptics and key commands](input.md).
 
 This optional package supplies Toga navigation and native image gestures.
 Importing `commonUtils.ui.native` or `navigation_state` loads no toolkit.
@@ -815,6 +816,9 @@ Call `bind(roots)` with explicit Toga subtrees when controls are added; retained
 controls are not rebound. Text inputs are excluded. `dispose()` makes installed
 callbacks inert without retaining every bound row. These helpers do not decide
 which toolbars, status fields or editor controls should collapse for the IME.
+
+Hardware-keyboard shortcuts for focused native views live in
+`ui.native.key_commands`; see [key commands](input.md#hardware-key-commands).
 
 ## Pinch text sizing
 
