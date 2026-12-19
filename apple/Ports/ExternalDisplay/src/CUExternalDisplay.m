@@ -79,7 +79,8 @@ static UIImage *CursorImage(CUExternalDisplay *display) {
     self.window = [[UIWindow alloc] initWithWindowScene:windowScene];
     self.window.backgroundColor = UIColor.blackColor;
     self.window.rootViewController = controller;
-    self.window.hidden = NO;
+    CUExternalDisplay *display = CUExternalDisplay.shared;
+    self.window.hidden = !CUExternalWindowVisible(display.keepsSystemMirroring, display.presenting, display.mirrorSource != nil);
     [surface layoutIfNeeded];
 #if CU_HAS_IOS27_SDK
     if (@available(iOS 27.0, *))
@@ -151,6 +152,8 @@ static UIImage *CursorImage(CUExternalDisplay *display) {
     UIView *source = display.mirrorSource;
     const BOOL showGame = display.presenting && !source;
     self.surface.hidden = !showGame;
+    const BOOL visible = CUExternalWindowVisible(display.keepsSystemMirroring, display.presenting, source != nil);
+    if (self.window.hidden == visible) self.window.hidden = !visible;
     display.frameDue = showGame;
     if (showGame) {
         if (display.frameRequested) display.frameRequested();

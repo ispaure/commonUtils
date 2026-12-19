@@ -27,7 +27,10 @@ iCloud's and the baseline:
 An emptied device never deletes the iCloud copy. Uploads use
 `CKRecordSaveIfServerRecordUnchanged`, so a publish from another device in between
 fails safely and asks for a new review. An iCloud account change stops sync until
-the player turns iCloud Saves off and on again. A download installs only before the
+the player turns iCloud Saves off and on again (from `manageFrom:`); a port whose
+switch lives in a Settings bundle, where the app cannot see it turned off and on,
+sets `followsAccountChanges` and the new account's first sync compares the saves
+without a baseline. A download installs only before the
 game has read its saves (`canRestore`); otherwise it waits for the next launch.
 
 ## Adoption
@@ -88,6 +91,13 @@ defaults keys and layout: the archive and digest formats are NOLF2's (and FlatOu
 folder names are now dated (`iCloud copy 2026-12-18 17.20.05`) instead of UUIDs;
 games never read backups. Portal 2 uses its own archive format: wrap
 `save_archive.c` in a `CUSaveArchiveCodec` to keep its records readable.
+
+A codec whose format records file dates implements the optional
+`writeFiles:dates:toURL:limit:error:` and `readURL:limit:dates:error:`: uploads
+then archive each file's version timestamp (`CUSaveVersionDates`) and downloads
+and backups give the files their recorded dates (`CUSaveInstallFilesWithDates`),
+so a game that orders its save list by file date (Portal 2) keeps that order on
+every device. Dates never enter the digest.
 
 ## Verification
 
