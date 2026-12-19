@@ -467,7 +467,7 @@ static CUCloudSaves *sharedSync;
             NSString *account = user.recordName;
             id previous = [baseline[@"account"] isKindOfClass:NSString.class] ? baseline[@"account"] : nil;
             BOOL accountChanged = previous && ![previous isEqual:account];
-            if (accountChanged && !allowAccountChange) {
+            if (accountChanged && !allowAccountChange && !config.followsAccountChanges) {
                 self.needsReview = YES;
                 [self finish:[self syncError:[NSString stringWithFormat:
                     [self text:@"Your iCloud account changed. To switch accounts, open %@, then turn iCloud Saves off and back on."],

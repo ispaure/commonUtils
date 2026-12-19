@@ -27,7 +27,10 @@ iCloud's and the baseline:
 An emptied device never deletes the iCloud copy. Uploads use
 `CKRecordSaveIfServerRecordUnchanged`, so a publish from another device in between
 fails safely and asks for a new review. An iCloud account change stops sync until
-the player turns iCloud Saves off and on again. A download installs only before the
+the player turns iCloud Saves off and on again (from `manageFrom:`); a port whose
+switch lives in a Settings bundle, where the app cannot see it turned off and on,
+sets `followsAccountChanges` and the new account's first sync compares the saves
+without a baseline. A download installs only before the
 game has read its saves (`canRestore`); otherwise it waits for the next launch.
 
 ## Adoption
