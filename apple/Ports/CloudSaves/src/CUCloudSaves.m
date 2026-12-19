@@ -36,10 +36,11 @@
 }
 @end
 
-static BOOL ProfileListsContainer(NSString *container) {
+static BOOL ProfileListsContainer(NSString *container, BOOL simulatorAllowed) {
     NSString *path = [NSBundle.mainBundle pathForResource:@"embedded" ofType:@"mobileprovision"];
     // App Store and TestFlight installs carry no profile; their entitlements are the declared ones.
-    if (!path) return YES;
+    // A Simulator build carries none either and is not signed for iCloud.
+    if (!path) return cu_cloud_saves_signing_allows(TARGET_OS_SIMULATOR, simulatorAllowed, false, false);
     NSData *raw = [NSData dataWithContentsOfFile:path];
     NSData *open = [@"<?xml" dataUsingEncoding:NSASCIIStringEncoding];
     NSData *close = [@"</plist>" dataUsingEncoding:NSASCIIStringEncoding];
@@ -52,7 +53,8 @@ static BOOL ProfileListsContainer(NSString *container) {
     id entitlements = [profile isKindOfClass:NSDictionary.class] ? profile[@"Entitlements"] : nil;
     id containers = [entitlements isKindOfClass:NSDictionary.class] ?
         entitlements[@"com.apple.developer.icloud-container-identifiers"] : nil;
-    return [containers isKindOfClass:NSArray.class] && [containers containsObject:container];
+    return cu_cloud_saves_signing_allows(TARGET_OS_SIMULATOR, simulatorAllowed, true,
+        [containers isKindOfClass:NSArray.class] && [containers containsObject:container]);
 }
 
 static NSError *RecordError(NSError *error, CKRecordID *recordID) {
@@ -149,7 +151,8 @@ static CUCloudSaves *sharedSync;
             id value = [NSBundle.mainBundle objectForInfoDictionaryKey:config.containerInfoPlistKey];
             if ([value isKindOfClass:NSString.class] && [value hasPrefix:@"iCloud."]) container = value;
         }
-        if (container && config.verifiesProvisioningProfile && !ProfileListsContainer(container)) {
+        if (container && config.verifiesProvisioningProfile &&
+            !ProfileListsContainer(container, config.availableInSimulator)) {
             [self log:[NSString stringWithFormat:@"iCloud saves unavailable: this build is not signed for %@", container]];
             container = nil;
         }

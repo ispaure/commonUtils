@@ -42,6 +42,9 @@ NS_ASSUME_NONNULL_BEGIN
 // it (CKContainer would raise). Store builds carry no embedded profile and
 // are trusted. Default YES.
 @property(nonatomic) BOOL verifiesProvisioningProfile;
+// Offer sync in Simulator builds that carry no provisioning profile (their
+// iCloud entitlement can't be checked). Default NO: unavailable there.
+@property(nonatomic) BOOL availableInSimulator;
 
 @property(nonatomic, copy) NSString *recordName;                      // "game-saves-v1"
 @property(nonatomic, copy) NSString *recordType;                      // "GameSaves"

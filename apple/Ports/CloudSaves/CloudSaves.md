@@ -44,7 +44,8 @@ game has read its saves (`canRestore`); otherwise it waits for the next launch.
    Info.plist under `CUCloudSavesContainer` (key configurable; it must start with
    `iCloud.`). The embedded provisioning profile is checked for the container
    (`verifiesProvisioningProfile`); App Store and TestFlight installs carry no
-   profile and are trusted.
+   profile and are trusted. Simulator builds carry none either and are not signed
+   for iCloud, so sync is unavailable there unless `availableInSimulator` is set.
 4. Describe the synced files:
    - Flat or simple folders: `[[CUFileTreeSaveLayout alloc] initWithFilter:^BOOL(NSArray *parts){…}]`
      (every regular, non-hidden file the filter accepts; versions are
@@ -74,6 +75,7 @@ game has read its saves (`canRestore`); otherwise it waits for the next launch.
 | --- | --- | --- |
 | `containerIdentifier` / `containerInfoPlistKey` | Info.plist `CUCloudSavesContainer` | nil disables sync |
 | `verifiesProvisioningProfile` | YES | |
+| `availableInSimulator` | NO | Simulator builds carry no provisioning profile and no iCloud entitlement; YES offers sync there anyway |
 | `recordName`, `recordType` | `game-saves-v1`, `GameSaves` | record fields: `archive` (asset), `digest`, `device`, `savedAt` |
 | `defaultsPrefix`, `enabledDefaultsKey`, `baselineDefaultsKey`, `errorDomain` | `CU` → `<prefix>CloudSavesEnabled`, `<prefix>CloudSavesBaseline`, `<prefix>CloudSaves` | set explicit keys to keep an app's existing names |
 | `saveRoot`, `layout` | | |
