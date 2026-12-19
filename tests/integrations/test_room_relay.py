@@ -206,6 +206,17 @@ class RelayRoomTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(await asyncio.wait_for(reader.readline(), 5), b"")
         writer.close()
 
+    async def test_a_client_context_made_elsewhere_does_not_end_a_live_link(self):
+        room = await self.open_room()
+        reader, writer = await connect_online(self.relay, RelayInvite.from_token(room.invite.token))
+        # OpenSSL 3.0 leaves an error on the thread's queue when it makes a client context.
+        ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+        await asyncio.sleep(0.2)
+        writer.write(b"still here\n")
+        await writer.drain()
+        self.assertEqual(await asyncio.wait_for(reader.readline(), 5), b"echo still here\n")
+        writer.close()
+
     async def test_relay_capacity_and_host_loss(self):
         room = await self.open_room()
         invite = RelayInvite.from_token(room.invite.token)

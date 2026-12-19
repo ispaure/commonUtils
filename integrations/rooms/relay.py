@@ -160,6 +160,7 @@ class EncryptedChannel:
             await self.writer.drain()
 
     async def _drive_read(self, operation):
+        retried = False
         while True:
             try:
                 result = operation()
@@ -169,6 +170,15 @@ class EncryptedChannel:
                 if not packet:
                     raise EOFError
                 self.incoming.write(packet)
+                retried = False
+            except ssl.SSLError:
+                # OpenSSL's error queue is per thread, and CPython 3.12 reads it after a
+                # read that only wants more data without clearing it first. An error left
+                # by unrelated work (OpenSSL 3.0 leaves one when a client SSLContext is
+                # made) then ends a healthy link. Raising consumed it; a real failure repeats.
+                if retried:
+                    raise
+                retried = True
             else:
                 await self._flush()
                 return result
