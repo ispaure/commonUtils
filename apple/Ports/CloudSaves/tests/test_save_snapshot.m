@@ -152,12 +152,54 @@ static void TestInstall(void) {
     [NSFileManager.defaultManager removeItemAtURL:base error:nil];
 }
 
+static NSDate *Modified(NSURL *root, NSString *path) {
+    return [NSFileManager.defaultManager attributesOfItemAtPath:[root URLByAppendingPathComponent:path].path
+        error:nil][NSFileModificationDate];
+}
+
+// Dated codecs (Portal 2 lists saves by file date): version timestamps become
+// per-file dates, and installs give each file its recorded date.
+static void TestDates(void) {
+    CUSaveVersions *versions = @{@"a.sav":@[@7, @1700000000, @123, @3], @"b.sav":@[@8], @"c.sav":@[@9, @1600000000]};
+    CUSaveDates *dates = CUSaveVersionDates(versions);
+    CHECK(dates.count == 2 && [dates[@"a.sav"] isEqual:[NSDate dateWithTimeIntervalSince1970:1700000000]] &&
+          [dates[@"c.sav"] isEqual:[NSDate dateWithTimeIntervalSince1970:1600000000]] && !dates[@"b.sav"]);
+    CHECK(CUSaveVersionDates(@{}).count == 0);
+
+    NSURL *base = TempRoot();
+    NSURL *root = [base URLByAppendingPathComponent:@"SAVE" isDirectory:YES];
+    CUFileTreeSaveLayout *layout = [[CUFileTreeSaveLayout alloc] initWithFilter:^BOOL(NSArray<NSString *> *parts) {
+        (void)parts;
+        return YES;
+    }];
+    Write(root, @"old.sav", @"old");
+    NSError *error = nil;
+    CUSaveFiles *files = @{@"quick.sav":D(@"q"), @"sub/auto.sav":D(@"a")};
+    NSDate *when = [NSDate dateWithTimeIntervalSince1970:1500000000];
+    CHECK(CUSaveInstallFilesWithDates(root, files, @{@"quick.sav":when}, CUSaveInstallReplace, layout, nil, &error));
+    CHECK([Modified(root, @"quick.sav") isEqual:when]);
+    CHECK(Modified(root, @"sub/auto.sav") && ![Modified(root, @"sub/auto.sav") isEqual:when]);   // no date: install time
+    CUSaveVersions *installed = [layout versionsAtRoot:root error:&error];
+    CHECK([CUSaveVersionDates(installed)[@"quick.sav"] isEqual:when]);   // a later upload archives the same date
+
+    // A backup copy keeps the dates too.
+    CHECK(CUSaveInstallFilesWithDates(root, @{@"cloud.sav":D(@"c")}, @{@"cloud.sav":when}, CUSaveInstallBackup,
+                                      layout, nil, &error));
+    NSURL *backups = [base URLByAppendingPathComponent:@"SAVE Backups" isDirectory:YES];
+    NSString *cloudCopy = nil;
+    for (NSString *name in [NSFileManager.defaultManager contentsOfDirectoryAtPath:backups.path error:nil])
+        if ([name hasPrefix:@"iCloud copy "]) cloudCopy = name;
+    CHECK(cloudCopy && [Modified([backups URLByAppendingPathComponent:cloudCopy], @"cloud.sav") isEqual:when]);
+    [NSFileManager.defaultManager removeItemAtURL:base error:nil];
+}
+
 int main(void) {
     @autoreleasepool {
         TestChoose();
         TestDigestAndArchive();
         TestFileTreeLayout();
         TestInstall();
+        TestDates();
     }
     printf("cloud saves snapshot: %d checks, %d failures\n", checks, failures);
     return failures ? 1 : 0;

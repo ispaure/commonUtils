@@ -89,6 +89,13 @@ folder names are now dated (`iCloud copy 2026-12-18 17.20.05`) instead of UUIDs;
 games never read backups. Portal 2 uses its own archive format: wrap
 `save_archive.c` in a `CUSaveArchiveCodec` to keep its records readable.
 
+A codec whose format records file dates implements the optional
+`writeFiles:dates:toURL:limit:error:` and `readURL:limit:dates:error:`: uploads
+then archive each file's version timestamp (`CUSaveVersionDates`) and downloads
+and backups give the files their recorded dates (`CUSaveInstallFilesWithDates`),
+so a game that orders its save list by file date (Portal 2) keeps that order on
+every device. Dates never enter the digest.
+
 ## Verification
 
 `tests/run_tests.sh <out>` compiles for iOS device and Simulator with warnings as
