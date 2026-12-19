@@ -283,7 +283,8 @@ which shows the same alert text by default.
 
 ## Other ports
 
-- **Portal 2** (`runtime/ios/diagnostics*.{c,m}`): text format,
+- **Portal 2** (adopted: `runtime/ios/diagnostics_ios.m`, rules in
+  `runtime/ios/diagnostics_rules.h`): text format,
   `directoryURL = Documents/Diagnostics`, `segmentByteLimit = 0`,
   `lockFileName = nil`, `observesApplicationLifecycle = YES` (replaces its
   notification block and `atexit`), `sourceRevisionInfoKey = @"P2SourceRevision"`
