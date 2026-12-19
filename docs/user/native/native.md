@@ -32,6 +32,13 @@ Find supports previous/next matches, wrapping and optional case matching. Replac
 uses literal text, including backslashes, and Replace all updates every match.
 The application controls whether editing and saving are available.
 
+With a hardware keyboard, some screens accept ⌘ (iPad) or Ctrl (Android)
+shortcuts while a list or view on that screen has focus; tap it first. On iPad,
+hold ⌘ to see the available shortcuts. Holding a shortcut runs it once. While a
+text field is active, its own cut, copy and paste take precedence. Taps and
+completed actions may give a light haptic tick when the device's system haptic
+settings allow it. The application decides which shortcuts and feedback exist.
+
 Apps can show saved local filename results with a **Checking…** status while
 updating them in the background. Tapping a saved result checks that item before
 opening it; an unavailable item is removed with a message. The app keeps the

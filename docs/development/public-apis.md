@@ -323,6 +323,12 @@ see [UIKit property setters](reference/ui/native/native.md#uikit-property-setter
 `ui.native.keyboard` supplies window-scoped iOS and subtree-bound Android
 [keyboard dismissal](reference/ui/native/native.md#keyboard-dismissal).
 
+`ui.native.haptics.feedback(widget, confirmed=)` plays a native selection tick or
+success confirmation, and `ui.native.key_commands` binds declarative ⌘/Ctrl
+`KeyCommand`s to focusable views through one iOS responder or Android key
+listener. Hosts own when feedback plays and what commands do; see
+[native haptics and key commands](reference/ui/native/input.md).
+
 `runtime.progress.CoalescedProgress` and `runtime.streams.progress` provide
 [coalesced cumulative read progress](reference/runtime/streams/streams.md#measured-reads)
 without toolkit imports or application-specific loading state.
