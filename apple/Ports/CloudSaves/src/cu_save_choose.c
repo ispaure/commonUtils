@@ -11,3 +11,9 @@ CUSaveAction cu_save_choose(const char *local, bool has_local, const char *remot
     if (has_local && same(remote, base)) return CU_SAVE_ACTION_UPLOAD;
     return CU_SAVE_ACTION_CHOOSE;
 }
+
+bool cu_cloud_saves_signing_allows(bool simulator, bool simulator_allowed, bool has_profile,
+                                   bool profile_lists_container) {
+    if (has_profile) return profile_lists_container;
+    return !simulator || simulator_allowed;
+}

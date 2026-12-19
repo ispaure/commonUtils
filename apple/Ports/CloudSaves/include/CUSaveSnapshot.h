@@ -23,6 +23,13 @@ typedef enum {
 CU_EXPORT CUSaveAction cu_save_choose(const char *CU_NULLABLE local, bool has_local,
                                         const char *CU_NULLABLE remote, const char *CU_NULLABLE base);
 
+// Whether a build may open its CloudKit container. A provisioning profile
+// decides when one is embedded (it must list the container); without one, a
+// device build is an App Store or TestFlight install whose entitlements are
+// the declared ones, but a Simulator build is unsigned or ad-hoc signed and
+// CKContainer would raise: refused unless the app allows the Simulator.
+CU_EXPORT bool cu_cloud_saves_signing_allows(bool simulator, bool simulator_allowed, bool has_profile,
+                                             bool profile_lists_container);
 CU_EXTERN_C_END
 
 #ifdef __OBJC__

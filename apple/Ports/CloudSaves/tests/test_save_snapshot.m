@@ -38,6 +38,12 @@ static NSString *Read(NSURL *root, NSString *path) {
 @end
 
 static void TestChoose(void) {
+    // Signing: a profile decides; without one, devices are trusted and the Simulator only on request.
+    CHECK(cu_cloud_saves_signing_allows(false, false, false, false));
+    CHECK(!cu_cloud_saves_signing_allows(true, false, false, false));
+    CHECK(cu_cloud_saves_signing_allows(true, true, false, false));
+    CHECK(cu_cloud_saves_signing_allows(true, false, true, true));
+    CHECK(!cu_cloud_saves_signing_allows(false, true, true, false));
     CHECK(cu_save_choose("a", true, NULL, NULL) == CU_SAVE_ACTION_UPLOAD);
     CHECK(cu_save_choose("a", false, NULL, NULL) == CU_SAVE_ACTION_CURRENT);
     CHECK(cu_save_choose("a", true, "a", "z") == CU_SAVE_ACTION_CURRENT);
