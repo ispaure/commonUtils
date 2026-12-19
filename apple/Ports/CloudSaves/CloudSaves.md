@@ -23,6 +23,7 @@ iCloud's and the baseline:
 | Only iCloud changed, or a new empty device | download (the old saves become *Previous sync*) |
 | Only this device changed | upload |
 | Both changed | ask: **Keep This Device** (iCloud's copy saved as a dated *iCloud copy* backup, then upload), **Use iCloud Copy** (this device's saves kept as a dated *This device* backup), **Play Offline** |
+| Both changed, and the game sets `merge` | combine: the game's `merge` block gets both copies and when each last changed; its result is installed (the old saves become *Previous sync*) and uploaded. A nil result asks as above |
 
 An emptied device never deletes the iCloud copy. Uploads use
 `CKRecordSaveIfServerRecordUnchanged`, so a publish from another device in between
@@ -87,6 +88,7 @@ game has read its saves (`canRestore`); otherwise it waits for the next launch.
 | `stringsTable`, `stringsBundle` | main bundle `Localizable` | English text is the key |
 | `enableDescription` | "Sync saved games across devices signed in to the same iCloud account." | the manage prompt while sync is off |
 | `uploadInterval`, `retryDelay` | 10 s, 30 s | |
+| `merge` | nil | combine both copies instead of asking, for saves that can be combined (result lists, newest settings); only when the sync may restore |
 | `settleInterval` | 0 | a background upload waits until every synced file has been unchanged this long (FlatOut 2: 2 s, its saves are rewritten in place) |
 | `log` | `NSLog` | |
 

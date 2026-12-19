@@ -31,6 +31,13 @@ CU_EXTERN_C_END
 
 NS_ASSUME_NONNULL_BEGIN
 
+// Combines this device's saves and iCloud's when both changed since the last
+// sync, instead of asking which to keep. `localDate` and `remoteDate` are when
+// each copy last changed (nil when unknown). Return the combined files, or nil
+// to ask as usual. Main thread.
+typedef CUSaveFiles *_Nullable (^CUSaveMerge)(CUSaveFiles *local, NSDate *_Nullable localDate,
+                                              CUSaveFiles *remote, NSDate *_Nullable remoteDate);
+
 @interface CUCloudSavesConfiguration : NSObject
 + (instancetype)configurationWithSaveRoot:(NSURL *)root layout:(id<CUSaveLayout>)layout;
 
@@ -89,6 +96,11 @@ NS_ASSUME_NONNULL_BEGIN
 // one second after the wait would end.
 @property(nonatomic) NSTimeInterval settleInterval;
 @property(nonatomic) NSTimeInterval retryDelay;                       // 30 s after a failed background sync
+// Optional: for games whose saves can be combined (lists of results, settings
+// where the newest wins). The combined copy is installed here (the previous
+// one kept as "Previous sync") and uploaded. nil (default): the player chooses.
+// Used only when the sync may restore (`canRestore`); otherwise it asks.
+@property(nonatomic, copy, nullable) CUSaveMerge merge;
 @property(nonatomic, copy, nullable) void (^log)(NSString *message);  // default NSLog
 @end
 

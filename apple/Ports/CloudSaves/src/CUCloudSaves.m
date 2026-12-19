@@ -365,6 +365,56 @@ static CUCloudSaves *sharedSync;
 
 - (void)chooseBetween:(CUSaveFiles *)local versions:(CUSaveVersions *)versions digest:(NSString *)digest
                remote:(CKRecord *)remote account:(NSString *)account {
+    if (self.configuration.merge && self.canRestore) {
+        [self merge:local versions:versions digest:digest remote:remote account:account];
+    } else {
+        [self askBetween:local versions:versions digest:digest remote:remote account:account];
+    }
+}
+
+// Both changed and the game combines them: install the combined copy here, then publish it.
+- (void)merge:(CUSaveFiles *)local versions:(CUSaveVersions *)versions digest:(NSString *)digest
+       remote:(CKRecord *)remote account:(NSString *)account {
+    CUCloudSavesConfiguration *config = self.configuration;
+    NSUUID *request = self.request;
+    [self readArchiveFor:remote completion:^(CUSaveFiles *remoteFiles, CUSaveDates *__unused dates, NSError *error) {
+        if (self.request != request) return;
+        if (!remoteFiles) {
+            [self finish:error ?: [self syncError:[self text:@"The iCloud saves could not be read."]]];
+            return;
+        }
+        NSDate *remoteDate = remote[@"savedAt"] ?: remote.modificationDate;
+        CUSaveFiles *merged = config.merge(local, CUSaveLatestDate(versions), remoteFiles, remoteDate);
+        if (!merged) {
+            [self askBetween:local versions:versions digest:digest remote:remote account:account];
+            return;
+        }
+        NSError *failure = nil;
+        if (![config.layout acceptsFiles:merged]) {
+            CUSaveInvalidSnapshot(&failure);
+            [self finish:failure];
+            return;
+        }
+        NSString *mergedDigest = [config.codec digestOfFiles:merged];
+        if (![mergedDigest isEqual:digest] &&
+            !CUSaveInstallFiles(config.saveRoot, merged, CUSaveInstallReplace, config.layout, config.installOptions,
+                                &failure)) {
+            [self finish:failure ?: [self syncError:[self text:@"The combined saves could not be installed."]]];
+            return;
+        }
+        CUSaveVersions *mergedVersions = [config.layout versionsAtRoot:config.saveRoot error:nil] ?: @{};
+        [self log:[NSString stringWithFormat:@"iCloud saves combined with this device's (%lu files)",
+                   (unsigned long)merged.count]];
+        if ([mergedDigest isEqual:remote[@"digest"]]) {
+            [self acknowledge:mergedDigest account:account versions:mergedVersions];
+        } else {
+            [self upload:merged digest:mergedDigest versions:mergedVersions account:account replacing:remote];
+        }
+    }];
+}
+
+- (void)askBetween:(CUSaveFiles *)local versions:(CUSaveVersions *)versions digest:(NSString *)digest
+            remote:(CKRecord *)remote account:(NSString *)account {
     self.needsReview = YES;
     if (!self.presenter) {
         [self finish:nil];
