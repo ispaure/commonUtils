@@ -132,13 +132,40 @@ def native_key(platform):
     return None
 
 
-def _crypto_library():
-    if hasattr(sys, "getandroidapilevel") or sys.platform == "android":
-        return CDLL("libcrypto_python.so")
+def _crypto_candidates():
+    """Where the interpreter's OpenSSL 3 libcrypto can be loaded from, most specific first."""
     import _ssl
 
     # On iOS __file__ is the .fwork marker and origin is the signed framework.
-    return CDLL(_ssl.__spec__.origin)
+    origin = getattr(_ssl.__spec__, "origin", None)
+    if origin and origin != "built-in":
+        yield lambda: CDLL(origin)
+        if os.name == "nt":
+            # Windows does not resolve symbols through _ssl.pyd's imports: load the
+            # libcrypto-3 DLL (libcrypto-3-arm64.dll on ARM64) shipped beside it.
+            for library in sorted(Path(origin).parent.glob("libcrypto-3*.dll")):
+                yield lambda library=library: CDLL(str(library))
+    if sys.platform != "darwin":
+        # A statically linked _ssl (python-build-standalone on Linux) has no library
+        # of its own: use the system's OpenSSL 3. macOS's /usr/lib stub would abort.
+        from ctypes.util import find_library
+
+        name = find_library("crypto") or find_library("libcrypto-3")
+        if name:
+            yield lambda: CDLL(name)
+
+
+def _crypto_library():
+    if hasattr(sys, "getandroidapilevel") or sys.platform == "android":
+        return CDLL("libcrypto_python.so")
+    for load in _crypto_candidates():
+        try:
+            library = load()
+            library.EVP_PKEY_Q_keygen  # OpenSSL 3, which the identity needs
+        except (OSError, AttributeError):
+            continue
+        return library
+    raise OSError("Could not find OpenSSL 3 for the room identity.")
 
 
 def openssl_identity(*, name=DEFAULT_NAME):
