@@ -251,11 +251,13 @@ public enum RoomQRCode
     /// The invite's link as a QR code.
     public static func image(for invite: RoomInvite, scale: CGFloat = 10, style: RoomQRCodeStyle? = nil) -> UIImage?
     {
-        if let style = style, let image = self.cgImage(for: invite.url.absoluteString, style: style)
+        guard let style = style else { return self.image(for: invite.url.absoluteString, scale: scale) }
+        let text = invite.scanURL.absoluteString
+        if let image = self.cgImage(for: text, style: style)
         {
             return UIImage(cgImage: image)
         }
-        return self.image(for: invite.url.absoluteString, scale: scale)
+        return self.image(for: text, scale: scale)
     }
     #endif
 }

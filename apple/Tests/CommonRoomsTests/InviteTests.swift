@@ -89,7 +89,13 @@ final class InviteTests: XCTestCase
     {
         let invite = RoomInvite(scheme: "sarahmon", host: "172.20.10.1", port: 52144,
                                 name: "Sarah & Léa", key: "0a1b2c3d4e5f6a7b", fields: ["s": "gba"])
-        let text = invite.url.absoluteString
+        let text = invite.scanURL.absoluteString
+        XCTAssertLessThan(text.utf8.count, invite.url.absoluteString.utf8.count)
+        let parsed = try XCTUnwrap(RoomInvite(url: invite.scanURL, scheme: invite.scheme))
+        XCTAssertEqual(parsed.endpoint, invite.endpoint)
+        XCTAssertEqual(parsed.key, invite.key)
+        XCTAssertEqual(parsed.fields, invite.fields)
+        XCTAssertEqual(parsed.version, invite.version)
         let badge = RoomQRBadge(rows: [" ## ", "####", "#++#", " ## "], paper: 0x333A6E,
                                 ink: 0xFDF1F7, accent: 0xF0BC47)
         let style = RoomQRCodeStyle(ink: 0x333A6E, finder: 0x8A365B, paper: 0xFDF1F7,
