@@ -20,8 +20,13 @@ def font_dpi():
     app = qt.QGuiApplication.instance()
     if not isinstance(app, qt.QGuiApplication):
         return 96.0
-    screen = app.primaryScreen()
-    return screen.logicalDotsPerInchY() if screen is not None else 96.0
+    # While a display is being removed (a headless VM detaching its virtual
+    # screen), Qt can briefly hand out a freed screen address whose Python
+    # wrapper now belongs to another object; use any real screen instead.
+    for screen in (app.primaryScreen(), *app.screens()):
+        if isinstance(screen, qt.QScreen):
+            return screen.logicalDotsPerInchY()
+    return 96.0
 
 
 def point_size(size):

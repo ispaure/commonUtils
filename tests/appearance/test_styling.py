@@ -88,6 +88,16 @@ class StylingTests(QtTestCase):
         self.controller.reload()
         self.assertEqual(self.controller.values['reading_font_size_int'], 16)
 
+    def test_font_resolution_skips_a_primary_screen_that_is_not_a_screen(self):
+        from commonUtils.ui.appearance import typography
+        real = qt.QGuiApplication.primaryScreen()
+        stray = qt.QObject()  # what a reused freed screen address can resolve to
+        with patch.object(qt.QGuiApplication, 'primaryScreen', return_value=stray):
+            self.assertEqual(typography.font_dpi(), real.logicalDotsPerInchY())
+        with patch.object(qt.QGuiApplication, 'primaryScreen', return_value=stray), \
+                patch.object(qt.QGuiApplication, 'screens', return_value=[stray]):
+            self.assertEqual(typography.font_dpi(), 96.0)
+
     def test_reference_sizes_keep_metrics_consistent_at_platform_font_resolutions(self):
         from commonUtils.ui.appearance.typography import setting_size
         reference = None
