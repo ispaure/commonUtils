@@ -91,15 +91,12 @@ enum RoomUIKit
         return button
     }
 
-    /// A QR code shown pixel-sharp on a white tile (scanners need the quiet zone).
+    /// A pixel-sharp QR image with the quiet zone supplied by the bitmap.
     static func qrImageView() -> UIImageView
     {
         let view = UIImageView()
         view.contentMode = .scaleAspectFit
         view.layer.magnificationFilter = .nearest
-        view.backgroundColor = .white
-        view.layer.cornerRadius = 12
-        view.clipsToBounds = true
         view.isAccessibilityElement = true
         return view
     }

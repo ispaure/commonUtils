@@ -36,16 +36,6 @@ public struct RoomQRCodeView: View
                 .resizable()
                 .scaledToFit()
                 .frame(maxWidth: self.maxSide, maxHeight: self.maxSide)
-                .padding(self.style == nil ? 12 : 0)
-                .background(self.style.map { Color(cgColor: $0.paperColor) } ?? .white,
-                            in: RoundedRectangle(cornerRadius: 14))
-                .clipShape(RoundedRectangle(cornerRadius: 14))
-                .overlay {
-                    if let style = self.style
-                    {
-                        RoundedRectangle(cornerRadius: 14).strokeBorder(Color(cgColor: style.finderColor).opacity(0.24))
-                    }
-                }
                 .accessibilityLabel(Text(self.invite.url.absoluteString))
         }
     }

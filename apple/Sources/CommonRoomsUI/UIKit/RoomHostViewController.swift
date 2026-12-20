@@ -54,12 +54,6 @@ open class RoomHostViewController: UIViewController
         let strings = self.lobby.strings
         self.title = strings.yourRoom
         self.view.backgroundColor = RoomUIKit.groupedBackground
-        if let style = self.qrStyle
-        {
-            self.qrView.backgroundColor = UIColor(cgColor: style.paperColor)
-            self.qrView.layer.borderColor = style.finderColor.copy(alpha: 0.24)
-            self.qrView.layer.borderWidth = 1
-        }
 
         self.addressLabel.font = UIFont.monospacedDigitSystemFont(ofSize: UIFont.preferredFont(forTextStyle: .footnote).pointSize, weight: .regular)
         self.addressLabel.textColor = RoomUIKit.secondaryLabel
