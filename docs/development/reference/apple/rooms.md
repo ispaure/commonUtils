@@ -120,6 +120,12 @@ Pass a `RoomQRCodeStyle(ink:finder:paper:)` with opaque 24-bit RGB colours to
 tile keeps a five-module quiet zone and the reader retries an unreadable
 camera frame with inverted luminance.
 
+Style a larger motif with `inkAt` (normalised horizontal and vertical
+coordinates) and `cornerInks` (top-left, top-right, bottom-left). An optional
+`RoomQRBadge` sits in a nearby data-only area when alignment marks occupy the
+centre. Badged symbols use level H error correction. Test the shortest and
+longest invitations at the intended display size.
+
 ## Build a game on a room
 
 - **Rounds for everyone (trivia).** The host sends each round with `broadcast`, guests
