@@ -41,7 +41,10 @@ finder_dark=None, alignment_dark=None, error="M", scale=8, border=4,
 rounded=False)` colours the modules. Opt in to `rounded=True` with six-digit
 RGB colours for rounded data and finder marks with an ink gradient. The
 renderer keeps timing and alignment marks square, keeps a blank border of at
-least four modules, and leaves every encoded module intact. The shared iOS
+least four modules, and preserves the invite text. Themes can supply
+`ink_at(x, y)` in normalised coordinates, `corner_inks` in top-left, top-right,
+bottom-left order, and a `QRBadge` for a small mark over data cells. Use strong
+contrast and test both short and long payloads at display size. The shared iOS
 and Android scanners retry an unreadable frame with inverted luminance.
 Validate the scanned result before connecting.
 
