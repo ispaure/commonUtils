@@ -1,4 +1,5 @@
 import XCTest
+import Vision
 @testable import CommonRooms
 
 final class InviteTests: XCTestCase
@@ -82,5 +83,18 @@ final class InviteTests: XCTestCase
         let image = RoomQRCode.cgImage(for: invite.url.absoluteString, scale: 4)
         XCTAssertNotNil(image)
         XCTAssertEqual(image.map { $0.width % 4 }, 0)
+    }
+
+    func testStyledQRPreservesTheInvite() throws
+    {
+        let invite = RoomInvite(scheme: "sarahmon", host: "172.20.10.1", port: 52144,
+                                name: "Sarah & Léa", key: "0a1b2c3d4e5f6a7b", fields: ["s": "gba"])
+        let text = invite.url.absoluteString
+        let style = RoomQRCodeStyle(ink: 0x333A6E, finder: 0x8A365B, paper: 0xFDF1F7)
+        let image = try XCTUnwrap(RoomQRCode.cgImage(for: text, style: style))
+        let request = VNDetectBarcodesRequest()
+        request.symbologies = [.qr]
+        try VNImageRequestHandler(cgImage: image).perform([request])
+        XCTAssertEqual(request.results?.first?.payloadStringValue, text)
     }
 }

@@ -81,7 +81,7 @@ Release or `cancel()` the `RoomObservation` to stop them. Modern apps can read
 | `RoomInvite` | Invite links: `url`, `init?(url:scheme:)`, `init?(text:scheme:)` (a pasted message or a bare `a.b.c.d:port`) |
 | `RoomBrowser` | Nearby rooms: `start()`, `stop()`, `observe(_:)`, `excludedNames` |
 | `RoomLocalAddress` | The address for invites: hotspot (`bridge*`), then Wi-Fi (`en0`), then other `en*`, private addresses first |
-| `RoomQRCode` | `image(for: invite)` (UIKit) and `cgImage(for:)` |
+| `RoomQRCode` | `image(for: invite)` (UIKit) and `cgImage(for:)`, with an optional `RoomQRCodeStyle` for an app palette |
 | `RoomQRScannerViewController` | Camera QR reader: `onCode`, `accepts`, `scanAgain()` |
 | `RoomSeating` | The host's seat bookkeeping, usable on its own |
 | `RoomLoopbackTransport` | An in-process network for tests and previews |
@@ -113,6 +113,12 @@ fields for another language. `RoomStandings(scores:)` ranks `RoomScore`s (ties s
 rank; everyone ranked first wins). Layouts follow the available width
 (`RoomLayout.sideBySideWidth`), not the device type, so iPhone, iPad, Split View and each
 side of a foldable get the layout that fits.
+
+Pass a `RoomQRCodeStyle(ink:finder:paper:)` with opaque 24-bit RGB colours to
+`RoomQRCodeView(style:)`, `RoomLobbySections(qrStyle:)` or the UIKit lobby's
+`init(lobby:qrStyle:)`. Choose high-contrast inks on light paper. The styled
+tile keeps a five-module quiet zone and the reader retries an unreadable
+camera frame with inverted luminance.
 
 ## Build a game on a room
 
