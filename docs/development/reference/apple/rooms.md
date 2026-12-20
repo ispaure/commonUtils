@@ -124,7 +124,7 @@ camera frame with inverted luminance.
 Style a larger motif with `inkAt` (normalised horizontal and vertical
 coordinates) and `cornerInks` (top-left, top-right, bottom-left). An optional
 `RoomQRBadge` sits in a nearby data-only area when alignment marks occupy the
-centre. Badged symbols use level H error correction. Styled views use
+centre. Badged symbols use level Q error correction. Styled views use
 `scanURL`, which drops the display name and the default version marker
 while keeping the address, key and application fields. Both URL forms work
 with the same scanner. Test the shortest and longest invitations at the

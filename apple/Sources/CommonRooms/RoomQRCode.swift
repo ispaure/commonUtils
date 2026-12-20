@@ -106,7 +106,7 @@ public enum RoomQRCode
     /// Draw a high-contrast tile around the original matrix, with a five-module quiet zone.
     public static func cgImage(for text: String, style: RoomQRCodeStyle) -> CGImage?
     {
-        guard let symbol = self.symbol(text, correctionLevel: style.badge == nil ? "M" : "H"),
+        guard let symbol = self.symbol(text, correctionLevel: style.badge == nil ? "M" : "Q"),
               let bitmap = self.context.createCGImage(symbol, from: symbol.extent) else { return nil }
         let side = bitmap.width
         guard side >= 21, side == bitmap.height else { return nil }
