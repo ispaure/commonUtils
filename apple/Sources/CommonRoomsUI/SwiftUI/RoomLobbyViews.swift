@@ -124,11 +124,13 @@ public struct RoomHostSections: View
     public var model: RoomLobbyModel
     /// Shows the Start button (off when the app starts the game on its own).
     public var showsStartButton: Bool
+    public var qrStyle: RoomQRCodeStyle?
 
-    public init(model: RoomLobbyModel, showsStartButton: Bool = true)
+    public init(model: RoomLobbyModel, showsStartButton: Bool = true, qrStyle: RoomQRCodeStyle? = nil)
     {
         self.model = model
         self.showsStartButton = showsStartButton
+        self.qrStyle = qrStyle
     }
 
     public var body: some View {
@@ -170,7 +172,7 @@ public struct RoomHostSections: View
         VStack(spacing: 10) {
             if let invite = self.model.invite
             {
-                RoomQRCodeView(invite: invite)
+                RoomQRCodeView(invite: invite, style: self.qrStyle)
                 Text(strings.scanHint)
                     .font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
                 Text(verbatim: "\(invite.host):\(invite.port)")
@@ -325,12 +327,15 @@ public struct RoomLobbySections: View
     public var model: RoomLobbyModel
     public var showsHostButton: Bool
     public var showsStartButton: Bool
+    public var qrStyle: RoomQRCodeStyle?
 
-    public init(model: RoomLobbyModel, showsHostButton: Bool = true, showsStartButton: Bool = true)
+    public init(model: RoomLobbyModel, showsHostButton: Bool = true, showsStartButton: Bool = true,
+                qrStyle: RoomQRCodeStyle? = nil)
     {
         self.model = model
         self.showsHostButton = showsHostButton
         self.showsStartButton = showsStartButton
+        self.qrStyle = qrStyle
     }
 
     public var body: some View {
@@ -339,7 +344,7 @@ public struct RoomLobbySections: View
         case .idle:
             RoomJoinSections(model: self.model, showsHostButton: self.showsHostButton)
         case .opening, .hosting:
-            RoomHostSections(model: self.model, showsStartButton: self.showsStartButton)
+            RoomHostSections(model: self.model, showsStartButton: self.showsStartButton, qrStyle: self.qrStyle)
         case .connecting, .reconnecting, .joined:
             RoomWaitingSections(model: self.model)
         }

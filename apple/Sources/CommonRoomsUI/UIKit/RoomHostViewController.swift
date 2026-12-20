@@ -18,6 +18,7 @@ import CommonRooms
 open class RoomHostViewController: UIViewController
 {
     public let lobby: RoomLobbyController
+    private var qrStyle: RoomQRCodeStyle?
     private var observation: RoomObservation?
 
     private let qrView = RoomUIKit.qrImageView()
@@ -39,6 +40,12 @@ open class RoomHostViewController: UIViewController
         super.init(nibName: nil, bundle: nil)
     }
 
+    public convenience init(lobby: RoomLobbyController, qrStyle: RoomQRCodeStyle)
+    {
+        self.init(lobby: lobby)
+        self.qrStyle = qrStyle
+    }
+
     public required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
 
     override open func viewDidLoad()
@@ -47,6 +54,12 @@ open class RoomHostViewController: UIViewController
         let strings = self.lobby.strings
         self.title = strings.yourRoom
         self.view.backgroundColor = RoomUIKit.groupedBackground
+        if let style = self.qrStyle
+        {
+            self.qrView.backgroundColor = UIColor(cgColor: style.paperColor)
+            self.qrView.layer.borderColor = style.finderColor.copy(alpha: 0.24)
+            self.qrView.layer.borderWidth = 1
+        }
 
         self.addressLabel.font = UIFont.monospacedDigitSystemFont(ofSize: UIFont.preferredFont(forTextStyle: .footnote).pointSize, weight: .regular)
         self.addressLabel.textColor = RoomUIKit.secondaryLabel
@@ -86,7 +99,7 @@ open class RoomHostViewController: UIViewController
         if let invite = invite, invite != self.shownInvite
         {
             self.shownInvite = invite
-            self.qrView.image = RoomQRCode.image(for: invite)
+            self.qrView.image = RoomQRCode.image(for: invite, style: self.qrStyle)
             self.qrView.accessibilityLabel = invite.url.absoluteString
             self.addressLabel.text = "\(invite.host):\(invite.port)"
         }
