@@ -37,8 +37,13 @@ native link itself.
 ## QR codes
 
 `qr_png(text, style=PLAIN)` renders a PNG with segno. `QRStyle(dark, light,
-finder_dark=None, alignment_dark=None, error="M", scale=8, border=4)` colours
-the modules; validate the scanned result before connecting.
+finder_dark=None, alignment_dark=None, error="M", scale=8, border=4,
+rounded=False)` colours the modules. Opt in to `rounded=True` with six-digit
+RGB colours for rounded data and finder marks with an ink gradient. The
+renderer keeps timing and alignment marks square, keeps a blank border of at
+least four modules, and leaves every encoded module intact. The shared iOS
+and Android scanners retry an unreadable frame with inverted luminance.
+Validate the scanned result before connecting.
 
 ## Opening invite links
 

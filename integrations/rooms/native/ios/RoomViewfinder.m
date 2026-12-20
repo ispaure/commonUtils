@@ -1,6 +1,8 @@
 // Compiled into the app target. The presenting window owns the viewfinder.
 @import UIKit;
 @import AVFoundation;
+@import CoreImage;
+@import Vision;
 
 static void *CUPreviewRotation = &CUPreviewRotation;
 
@@ -36,10 +38,12 @@ static AVCaptureVideoOrientation cameraOrientation(UIInterfaceOrientation scene)
 + (Class)layerClass { return AVCaptureVideoPreviewLayer.class; }
 @end
 
-@interface CURoomViewfinder : UIViewController <AVCapturePhotoCaptureDelegate, AVCaptureMetadataOutputObjectsDelegate>
+@interface CURoomViewfinder : UIViewController <AVCapturePhotoCaptureDelegate, AVCaptureVideoDataOutputSampleBufferDelegate>
 @property(nonatomic, strong) AVCaptureSession *session;
 @property(nonatomic, strong) AVCapturePhotoOutput *output;
-@property(nonatomic, strong) AVCaptureMetadataOutput *scanner;
+@property(nonatomic, strong) AVCaptureVideoDataOutput *scanner;
+@property(nonatomic, strong) VNDetectBarcodesRequest *barcodeRequest;
+@property(nonatomic) NSTimeInterval lastScan;
 @property(nonatomic, strong) AVCaptureDeviceRotationCoordinator *rotation API_AVAILABLE(ios(17.0));
 @property(nonatomic, strong) dispatch_queue_t cameraQueue;
 @property(nonatomic, strong) UILabel *caption;
@@ -54,7 +58,10 @@ static AVCaptureVideoOrientation cameraOrientation(UIInterfaceOrientation scene)
 
 @implementation CURoomViewfinder
 - (void)openScannerInWindow:(UIWindow *)window caption:(NSString *)prompt {
-    self.scanner = [AVCaptureMetadataOutput new];
+    self.scanner = [AVCaptureVideoDataOutput new];
+    self.scanner.alwaysDiscardsLateVideoFrames = YES;
+    self.barcodeRequest = [VNDetectBarcodesRequest new];
+    self.barcodeRequest.symbologies = @[VNBarcodeSymbologyQR];
     [self openInWindow:window caption:prompt];
 }
 - (void)openInWindow:(UIWindow *)window caption:(NSString *)prompt {
@@ -167,11 +174,8 @@ static AVCaptureVideoOrientation cameraOrientation(UIInterfaceOrientation scene)
             if (ready) {
                 [self.session addOutput:output];
                 if (self.scanner) {
-                    ready = [self.scanner.availableMetadataObjectTypes containsObject:AVMetadataObjectTypeQRCode];
-                    if (ready) {
-                        [self.scanner setMetadataObjectsDelegate:self queue:dispatch_get_main_queue()];
-                        self.scanner.metadataObjectTypes = @[AVMetadataObjectTypeQRCode];
-                    }
+                    dispatch_queue_t scanQueue = dispatch_queue_create("commonutils.room.barcode", DISPATCH_QUEUE_SERIAL);
+                    [self.scanner setSampleBufferDelegate:self queue:scanQueue];
                 }
             }
         }
@@ -206,17 +210,31 @@ static AVCaptureVideoOrientation cameraOrientation(UIInterfaceOrientation scene)
         });
     });
 }
-- (void)captureOutput:(AVCaptureOutput *)output didOutputMetadataObjects:(NSArray<__kindof AVMetadataObject *> *)objects
+- (NSString *)readQR:(VNImageRequestHandler *)handler {
+    if (![handler performRequests:@[self.barcodeRequest] error:NULL]) return nil;
+    for (VNBarcodeObservation *code in self.barcodeRequest.results) {
+        if (code.payloadStringValue.length) return code.payloadStringValue;
+    }
+    return nil;
+}
+- (void)captureOutput:(AVCaptureOutput *)output didOutputSampleBuffer:(CMSampleBufferRef)sample
     fromConnection:(AVCaptureConnection *)connection {
-    if (self.finished) return;
-    for (AVMetadataObject *object in objects) {
-        if (![object isKindOfClass:AVMetadataMachineReadableCodeObject.class]) continue;
-        NSString *value = [(AVMetadataMachineReadableCodeObject *)object stringValue];
-        if (value.length) {
+    NSTimeInterval now = NSProcessInfo.processInfo.systemUptime;
+    if (now - self.lastScan < 0.20) return;
+    CVPixelBufferRef pixels = CMSampleBufferGetImageBuffer(sample);
+    if (!pixels) return;
+    self.lastScan = now;
+    NSString *value = [self readQR:[[VNImageRequestHandler alloc] initWithCVPixelBuffer:pixels options:@{}]];
+    if (!value) {
+        CIImage *inverted = [[CIImage imageWithCVPixelBuffer:pixels] imageByApplyingFilter:@"CIColorInvert"];
+        value = [self readQR:[[VNImageRequestHandler alloc] initWithCIImage:inverted options:@{}]];
+    }
+    if (value) {
+        dispatch_async(dispatch_get_main_queue(), ^{
+            if (self.finished) return;
             self.invite = value;
             [self close];
-            return;
-        }
+        });
     }
 }
 - (void)updateOrientationForPhoto:(BOOL)photo {
