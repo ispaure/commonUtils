@@ -13,6 +13,7 @@ Sources/CommonRooms/RoomBrowser.swift
 Sources/CommonRooms/RoomGuest.swift
 Sources/CommonRooms/RoomHost.swift
 Sources/CommonRooms/RoomInvite.swift
+Sources/CommonRooms/RoomRelayTicket.swift
 Sources/CommonRooms/RoomLocalAddress.swift
 Sources/CommonRooms/RoomModel.swift
 Sources/CommonRooms/RoomNetworkTransport.swift

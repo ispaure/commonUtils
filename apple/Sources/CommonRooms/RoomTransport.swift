@@ -32,6 +32,8 @@ public protocol RoomLink: AnyObject
 {
     /// Set before `start(queue:)`.
     var onEvent: ((RoomLinkEvent) -> Void)? { get set }
+    /// True once this link has authenticated the invitation end to end.
+    var hasAuthenticatedInvite: Bool { get }
     func start(queue: DispatchQueue)
     /// Sends one payload (the link frames it). Sends after `close()` are dropped.
     func send(_ payload: Data)
@@ -39,9 +41,13 @@ public protocol RoomLink: AnyObject
     func close()
 }
 
+public extension RoomLink {
+    var hasAuthenticatedInvite: Bool { false }
+}
+
 public enum RoomListenerEvent
 {
-    /// Listening on this port.
+    /// Listening on this port, or 0 when only the relay is ready.
     case ready(port: UInt16)
     /// A guest connected.
     case link(RoomLink)
@@ -53,8 +59,22 @@ public enum RoomListenerEvent
 public protocol RoomListener: AnyObject
 {
     var onEvent: ((RoomListenerEvent) -> Void)? { get set }
+    var relayTicket: RoomRelayTicket? { get }
     func start(queue: DispatchQueue)
     func stop()
+}
+
+public extension RoomListener {
+    var relayTicket: RoomRelayTicket? { nil }
+}
+
+final class UnavailableRoomLink: RoomLink {
+    var onEvent: ((RoomLinkEvent) -> Void)?
+    func start(queue: DispatchQueue) {
+        queue.async { [weak self] in self?.onEvent?(.closed(RoomTransportError.unreachable("Internet"))) }
+    }
+    func send(_ payload: Data) {}
+    func close() { self.onEvent = nil }
 }
 
 /// Makes the network pieces for a room. `RoomNetworkTransport` is the real one.

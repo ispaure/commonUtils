@@ -57,6 +57,8 @@ public struct RoomNetworkTransport: RoomTransport
         let target: NWEndpoint
         switch endpoint
         {
+        case .relay:
+            return UnavailableRoomLink()
         case let .address(host, port):
             target = .hostPort(host: NWEndpoint.Host(host), port: NWEndpoint.Port(rawValue: port) ?? .any)
         case let .service(name, type, domain):
