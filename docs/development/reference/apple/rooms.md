@@ -78,7 +78,7 @@ Release or `cancel()` the `RoomObservation` to stop them. Modern apps can read
 
 | Type | Use |
 | --- | --- |
-| `RoomInvite` | Invite links: `url`, `init?(url:scheme:)`, `init?(text:scheme:)` (a pasted message or a bare `a.b.c.d:port`) |
+| `RoomInvite` | Share link `url`, shorter camera link `scanURL`, and parsers `init?(url:scheme:)` and `init?(text:scheme:)` |
 | `RoomBrowser` | Nearby rooms: `start()`, `stop()`, `observe(_:)`, `excludedNames` |
 | `RoomLocalAddress` | The address for invites: hotspot (`bridge*`), then Wi-Fi (`en0`), then other `en*`, private addresses first |
 | `RoomQRCode` | `image(for: invite)` (UIKit) and `cgImage(for:)`, with an optional `RoomQRCodeStyle` for an app palette |
@@ -120,6 +120,15 @@ Pass a `RoomQRCodeStyle(ink:finder:paper:)` with opaque 24-bit RGB colours to
 `init(lobby:qrStyle:)`. Choose high-contrast inks on light paper. The styled
 tile keeps a five-module quiet zone and the reader retries an unreadable
 camera frame with inverted luminance.
+
+Style a larger motif with `inkAt` (normalised horizontal and vertical
+coordinates) and `cornerInks` (top-left, top-right, bottom-left). An optional
+`RoomQRBadge` sits in a nearby data-only area when alignment marks occupy the
+centre. Badged symbols use level H error correction. Styled views use
+`scanURL`, which drops the display name and the default version marker
+while keeping the address, key and application fields. Both URL forms work
+with the same scanner. Test the shortest and longest invitations at the
+intended display size.
 
 ## Build a game on a room
 

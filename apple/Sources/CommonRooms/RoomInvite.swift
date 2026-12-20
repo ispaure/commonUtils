@@ -48,19 +48,26 @@ public struct RoomInvite: Equatable
     /// What to call the room before joining: the host's name, else its address.
     public var label: String { return self.name.isEmpty ? "\(self.host):\(self.port)" : self.name }
 
-    public var url: URL {
+    public var url: URL { self.link(includeName: true, includeDefaultVersion: true) }
+
+    /// A shorter link for the camera. The room key and all application fields
+    /// stay intact. The receiver can use the address until it learns the room name.
+    public var scanURL: URL { self.link(includeName: false, includeDefaultVersion: false) }
+
+    private func link(includeName: Bool, includeDefaultVersion: Bool) -> URL {
         var components = URLComponents()
         components.scheme = self.scheme
         components.host = "join"
         components.path = "/\(self.host):\(self.port)"
-        var items = [URLQueryItem(name: "v", value: String(self.version))]
-        if !self.name.isEmpty { items.append(URLQueryItem(name: "n", value: self.name)) }
+        var items: [URLQueryItem] = []
+        if includeDefaultVersion || self.version != 1 { items.append(URLQueryItem(name: "v", value: String(self.version))) }
+        if includeName && !self.name.isEmpty { items.append(URLQueryItem(name: "n", value: self.name)) }
         if !self.key.isEmpty { items.append(URLQueryItem(name: "k", value: self.key)) }
         for name in self.fields.keys.sorted() where !RoomInvite.reservedFields.contains(name)
         {
             items.append(URLQueryItem(name: name, value: self.fields[name]))
         }
-        components.queryItems = items
+        components.queryItems = items.isEmpty ? nil : items
         // Every part above is valid for URLComponents, so this cannot fail.
         return components.url ?? URL(string: "\(self.scheme)://join/\(self.host):\(self.port)")!
     }
