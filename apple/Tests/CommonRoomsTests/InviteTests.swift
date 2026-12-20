@@ -102,6 +102,10 @@ final class InviteTests: XCTestCase
                                     cornerInks: [0x8A365B, 0x333A6E, 0x2F5543], badge: badge,
                                     inkAt: { x, y in x + y < 1 ? 0x333A6E : 0x8A365B })
         let image = try XCTUnwrap(RoomQRCode.cgImage(for: text, style: style))
+        let native = try XCTUnwrap(RoomQRCode.cgImage(for: text, scale: 1, correctionLevel: "Q"))
+        // Core Image has one blank module and the styled bitmap has four.
+        XCTAssertEqual(image.width, (native.width + 6) * 12)
+        XCTAssertEqual(image.height, image.width)
         let request = VNDetectBarcodesRequest()
         request.symbologies = [.qr]
         try VNImageRequestHandler(cgImage: image).perform([request])
