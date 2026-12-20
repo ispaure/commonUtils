@@ -18,6 +18,7 @@ import CommonRooms
 open class RoomLobbyViewController: UIViewController
 {
     public let lobby: RoomLobbyController
+    private var qrStyle: RoomQRCodeStyle?
     /// Adds a Done button that calls this.
     public var onDone: (() -> Void)? { didSet { self.updateDoneButton() } }
     /// Passed to the join screen.
@@ -33,6 +34,12 @@ open class RoomLobbyViewController: UIViewController
     {
         self.lobby = lobby
         super.init(nibName: nil, bundle: nil)
+    }
+
+    public convenience init(lobby: RoomLobbyController, qrStyle: RoomQRCodeStyle)
+    {
+        self.init(lobby: lobby)
+        self.qrStyle = qrStyle
     }
 
     public required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
@@ -78,7 +85,8 @@ open class RoomLobbyViewController: UIViewController
             next = join
             self.title = self.joinTitle ?? self.lobby.strings.nearbyRooms
         case .host:
-            next = RoomHostViewController(lobby: self.lobby)
+            if let style = self.qrStyle { next = RoomHostViewController(lobby: self.lobby, qrStyle: style) }
+            else { next = RoomHostViewController(lobby: self.lobby) }
             self.title = self.lobby.strings.yourRoom
         case .waiting:
             next = RoomWaitingViewController(lobby: self.lobby)
