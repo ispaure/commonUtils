@@ -16,17 +16,24 @@ import UIKit
 
 /// Opaque RGB colours for a rounded invitation tile. Choose inks with strong contrast
 /// against the paper, which also fills the quiet zone around the symbol.
-public struct RoomQRCodeStyle: Equatable, Sendable
+public struct RoomQRCodeStyle: Sendable
 {
     public let ink: UInt32
     public let finder: UInt32
     public let paper: UInt32
+    public let cornerInks: [UInt32]
+    public let badge: RoomQRBadge?
+    fileprivate let inkAt: (@Sendable (Double, Double) -> UInt32)?
 
-    public init(ink: UInt32, finder: UInt32, paper: UInt32)
+    public init(ink: UInt32, finder: UInt32, paper: UInt32, cornerInks: [UInt32] = [],
+                badge: RoomQRBadge? = nil, inkAt: (@Sendable (Double, Double) -> UInt32)? = nil)
     {
         self.ink = ink
         self.finder = finder
         self.paper = paper
+        self.cornerInks = cornerInks
+        self.badge = badge
+        self.inkAt = inkAt
     }
 
     public var paperColor: CGColor { Self.color(self.paper) }
@@ -34,7 +41,7 @@ public struct RoomQRCodeStyle: Equatable, Sendable
 
     fileprivate static let colorSpace = CGColorSpace(name: CGColorSpace.sRGB)!
 
-    private static func color(_ rgb: UInt32) -> CGColor
+    fileprivate static func color(_ rgb: UInt32) -> CGColor
     {
         CGColor(colorSpace: self.colorSpace, components: [channel(rgb, shift: 16), channel(rgb, shift: 8),
                                                          channel(rgb, shift: 0), 1])!
@@ -53,6 +60,25 @@ public struct RoomQRCodeStyle: Equatable, Sendable
             return start + (Self.channel(self.finder, shift: shift) - start) * fraction
         }
         return CGColor(colorSpace: Self.colorSpace, components: [blend(16), blend(8), blend(0), 1])!
+    }
+}
+
+/// An original mark drawn inside a small medallion. Rows use '#' for ink, '+' for
+/// accent and spaces for the medallion's ground. Artwork is kept inside data cells.
+public struct RoomQRBadge: Sendable
+{
+    public let rows: [String]
+    public let paper: UInt32
+    public let ink: UInt32
+    public let accent: UInt32
+
+    public init(rows: [String], paper: UInt32, ink: UInt32, accent: UInt32)
+    {
+        precondition(!rows.isEmpty && rows.allSatisfy { $0.count == rows.count }, "A QR badge is a square grid.")
+        self.rows = rows
+        self.paper = paper
+        self.ink = ink
+        self.accent = accent
     }
 }
 
@@ -80,7 +106,7 @@ public enum RoomQRCode
     /// Draw a high-contrast tile around the original matrix, with a five-module quiet zone.
     public static func cgImage(for text: String, style: RoomQRCodeStyle) -> CGImage?
     {
-        guard let symbol = self.symbol(text, correctionLevel: "M"),
+        guard let symbol = self.symbol(text, correctionLevel: style.badge == nil ? "M" : "H"),
               let bitmap = self.context.createCGImage(symbol, from: symbol.extent) else { return nil }
         let side = bitmap.width
         guard side >= 21, side == bitmap.height else { return nil }
@@ -125,23 +151,92 @@ public enum RoomQRCode
             }
         }
 
-        let gradient = (0..<modules).map { style.moduleColor(CGFloat($0) / CGFloat(modules - 1)) }
+        let span = Double(modules - 1)
+        let gradient = (0..<modules).map { style.moduleColor(CGFloat($0) / CGFloat(span)) }
+        var inks: [UInt32: CGColor] = [:]
         for y in 0..<modules
         {
             for x in 0..<modules where dark(x + inset, y + inset)
             {
                 if (x < 7 && (y < 7 || y >= last)) || (y < 7 && x >= last) { continue }
-                paint(x, y, radius: x == 6 || y == 6 ? 0 : 0.28, color: gradient[x])
+                let color: CGColor
+                if let rgb = style.inkAt?(Double(x) / span, Double(y) / span)
+                {
+                    if let cached = inks[rgb] { color = cached }
+                    else
+                    {
+                        color = RoomQRCodeStyle.color(rgb)
+                        inks[rgb] = color
+                    }
+                }
+                else { color = gradient[x] }
+                paint(x, y, radius: x == 6 || y == 6 ? 0 : 0.31, color: color)
             }
         }
-        let finder = style.finderColor
-        for (x, y) in [(0, 0), (last, 0), (0, last)]
+        for (corner, origin) in [(0, 0), (last, 0), (0, last)].enumerated()
         {
-            paint(x, y, side: 7, radius: 1.20, color: finder)
-            paint(x + 1, y + 1, side: 5, radius: 0.80, color: style.paperColor)
-            paint(x + 2, y + 2, side: 3, radius: 0.55, color: finder)
+            let (x, y) = origin
+            let finder = corner < style.cornerInks.count ? RoomQRCodeStyle.color(style.cornerInks[corner]) : style.finderColor
+            paint(x, y, side: 7, radius: 1.70, color: finder)
+            paint(x + 1, y + 1, side: 5, radius: 1.22, color: style.paperColor)
+            paint(x + 2, y + 2, side: 3, radius: 0.80, color: finder)
+        }
+        if let badge = style.badge, let region = self.badgeRegion(modules: modules)
+        {
+            self.draw(badge, in: region, on: tile, quietInk: style.paperColor)
         }
         return tile.makeImage()
+    }
+
+    /// A central clear area for the mark, avoiding the QR version's alignment marks.
+    private static func badgeRegion(modules: Int) -> CGRect?
+    {
+        let version = (modules - 17) / 4
+        let count = version / 7 + 2
+        let step = version == 32 ? 26 : (4 * version + 2 * count + 1) / (2 * count - 2) * 2
+        let alignment = version == 1 ? [] : [6] + (0..<(count - 1)).map { modules - 7 - $0 * step }
+        // Prefer a smaller centred badge to moving a large badge across the code.
+        for distance in 0...8
+        {
+            let offsets = distance == 0 ? [(0, 0)] : [(0, -distance), (-distance, 0), (distance, 0), (0, distance)]
+            for size in [9, 7]
+            {
+                let origin = (modules - size) / 2
+                for (dx, dy) in offsets
+                {
+                    let x = origin + dx
+                    let y = origin + dy
+                    if min(x, y) < 9 || max(x, y) + size > modules - 8 { continue }
+                    let hitsX = alignment.contains { $0 + 2 >= x && $0 - 2 < x + size }
+                    let hitsY = alignment.contains { $0 + 2 >= y && $0 - 2 < y + size }
+                    if !hitsX || !hitsY { return CGRect(x: x, y: y, width: size, height: size) }
+                }
+            }
+        }
+        return nil
+    }
+
+    private static func draw(_ badge: RoomQRBadge, in region: CGRect, on context: CGContext, quietInk: CGColor)
+    {
+        context.setFillColor(quietInk)
+        context.fillEllipse(in: region)
+        let disc = region.insetBy(dx: 0.75, dy: 0.75)
+        context.setFillColor(RoomQRCodeStyle.color(badge.paper))
+        context.fillEllipse(in: disc)
+        let mark = region.insetBy(dx: region.width * 0.203, dy: region.height * 0.203)
+        let unit = mark.width / CGFloat(badge.rows.count)
+        let ink = RoomQRCodeStyle.color(badge.ink)
+        let accent = RoomQRCodeStyle.color(badge.accent)
+        for (y, row) in badge.rows.enumerated()
+        {
+            for (x, cell) in row.enumerated() where cell == "#" || cell == "+"
+            {
+                context.setFillColor(cell == "#" ? ink : accent)
+                let rect = CGRect(x: mark.minX + CGFloat(x) * unit, y: mark.minY + CGFloat(y) * unit,
+                                  width: unit, height: unit)
+                context.fill(rect)
+            }
+        }
     }
 
     #if canImport(UIKit)
@@ -156,11 +251,13 @@ public enum RoomQRCode
     /// The invite's link as a QR code.
     public static func image(for invite: RoomInvite, scale: CGFloat = 10, style: RoomQRCodeStyle? = nil) -> UIImage?
     {
-        if let style = style, let image = self.cgImage(for: invite.url.absoluteString, style: style)
+        guard let style = style else { return self.image(for: invite.url.absoluteString, scale: scale) }
+        let text = invite.scanURL.absoluteString
+        if let image = self.cgImage(for: text, style: style)
         {
             return UIImage(cgImage: image)
         }
-        return self.image(for: invite.url.absoluteString, scale: scale)
+        return self.image(for: text, scale: scale)
     }
     #endif
 }
