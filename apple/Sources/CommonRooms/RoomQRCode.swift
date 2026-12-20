@@ -85,12 +85,18 @@ public struct RoomQRBadge: Sendable
 public enum RoomQRCode
 {
     private static let context = CIContext()
+    private static let quietZone = 4
 
     /// The QR code for `text` as a black-on-white bitmap. Correction level M survives a
     /// glare-y phone screen and keeps an invite link small enough for a quick scan.
     public static func cgImage(for text: String, scale: CGFloat = 10, correctionLevel: String = "M") -> CGImage?
     {
         guard let output = self.symbol(text, correctionLevel: correctionLevel) else { return nil }
+        return self.bitmap(output, scale: scale)
+    }
+
+    private static func bitmap(_ output: CIImage, scale: CGFloat) -> CGImage?
+    {
         let scaled = output.transformed(by: CGAffineTransform(scaleX: scale, y: scale))
         return self.context.createCGImage(scaled, from: scaled.extent)
     }
@@ -103,7 +109,7 @@ public enum RoomQRCode
         return filter.outputImage
     }
 
-    /// Draw a high-contrast tile around the original matrix, with a five-module quiet zone.
+    /// Draw a high-contrast tile around the original matrix, with a four-module quiet zone.
     public static func cgImage(for text: String, style: RoomQRCodeStyle) -> CGImage?
     {
         guard let symbol = self.symbol(text, correctionLevel: style.badge == nil ? "M" : "Q"),
@@ -128,7 +134,7 @@ public enum RoomQRCode
         let modules = side - 2 * inset
         let last = modules - 7
         let scale = 12
-        let border = 5
+        let border = self.quietZone
         let edge = (modules + 2 * border) * scale
         guard let tile = CGContext(data: nil, width: edge, height: edge, bitsPerComponent: 8,
                                    bytesPerRow: 0, space: RoomQRCodeStyle.colorSpace,
@@ -248,16 +254,21 @@ public enum RoomQRCode
         return UIImage(cgImage: image)
     }
 
-    /// The invite's link as a QR code.
+    /// The invite's link with its quiet zone built into the image.
     public static func image(for invite: RoomInvite, scale: CGFloat = 10, style: RoomQRCodeStyle? = nil) -> UIImage?
     {
-        guard let style = style else { return self.image(for: invite.url.absoluteString, scale: scale) }
-        let text = invite.scanURL.absoluteString
-        if let image = self.cgImage(for: text, style: style)
+        let text = (style == nil ? invite.url : invite.scanURL).absoluteString
+        if let style = style, let image = self.cgImage(for: text, style: style)
         {
             return UIImage(cgImage: image)
         }
-        return self.image(for: text, scale: scale)
+        guard let output = self.symbol(text, correctionLevel: "M") else { return nil }
+        // Core Image already supplies one blank module on each edge.
+        let padding = CGFloat(self.quietZone - 1)
+        let extent = output.extent.insetBy(dx: -padding, dy: -padding)
+        let paper = CIImage(color: CIColor(red: 1, green: 1, blue: 1)).cropped(to: extent)
+        guard let image = self.bitmap(output.composited(over: paper), scale: scale) else { return nil }
+        return UIImage(cgImage: image)
     }
     #endif
 }
