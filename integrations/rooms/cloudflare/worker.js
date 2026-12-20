@@ -21,6 +21,9 @@ const decoder = new TextDecoder("utf-8", { fatal: true })
 //   ANDROID_APPS: [{ "package": "com.example.app", "fingerprints": ["AB:CD:…"] }]
 // Nothing app-specific lives in this file.
 const pageDefaults = {
+  lang: "en",
+  fallback: "If the app doesn’t open, copy the full address above and use",
+  invalid: "This invite is missing or incomplete. Ask the host to send it again.",
   description: "You’ve been invited to join.",
   paste: "Join → Paste invite",
   local: "Connect to the host’s Wi-Fi or hotspot first if this is a local Wi-Fi room.",
@@ -55,7 +58,8 @@ function invitePages(env) {
     for (const [key, value] of Object.entries(entry.colors ?? {})) {
       if (key in colors && colorFormat.test(String(value))) colors[key] = String(value)
     }
-    pages.set(entry.path, { ...pageDefaults, title: `Join ${entry.app}`, ...entry, colors })
+    const lang = entry.lang === "fr" ? "fr" : "en"
+    pages.set(entry.path, { ...pageDefaults, title: `Join ${entry.app}`, ...entry, colors, lang })
   }
   return pages
 }
@@ -63,7 +67,7 @@ function invitePages(env) {
 function invitePage(page) {
   const c = page.colors
   return `<!doctype html>
-<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<html lang="${page.lang}"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex,nofollow"><title>${escapeHTML(page.title)}</title><script defer src="${page.path}.js"></script>
 <meta name="description" content="${escapeHTML(page.description)}">
 <style>html{color-scheme:light dark}body{margin:0;min-height:100dvh;display:grid;place-items:center;
@@ -72,10 +76,10 @@ h1{font:700 clamp(2rem,7vw,3.25rem)/1.12 ${c.headingFont}}p{margin:0 0 1rem}
 a{display:inline-block;padding:.6rem 1.1rem;border-radius:.45rem;background:${c.button};color:${c.buttonInk};font-weight:700}
 [hidden]{display:none}
 @media(prefers-color-scheme:dark){body{background:${c.darkBackground};color:${c.darkInk}}}</style>
-<main><h1>${escapeHTML(page.title)}</h1><p><a id="open" hidden>Open ${escapeHTML(page.app)}</a></p>
+<main><h1>${escapeHTML(page.title)}</h1><p><a id="open" hidden>${escapeHTML(page.open || `Open ${page.app}`)}</a></p>
 <p id="local" hidden>${escapeHTML(page.local)}</p>
-<p id="fallback">If the app doesn’t open, copy the full address above and use <strong>${escapeHTML(page.paste)}</strong> in ${escapeHTML(page.app)}.</p>
-<p id="invalid" hidden>This invite is missing or incomplete. Ask the host to send it again.</p></main></html>`
+<p id="fallback">${escapeHTML(page.fallback)} <strong>${escapeHTML(page.paste)}</strong> ${page.lang === "fr" ? "dans" : "in"} ${escapeHTML(page.app)}.</p>
+<p id="invalid" hidden>${escapeHTML(page.invalid)}</p></main></html>`
 }
 
 function openInvite(page) {
