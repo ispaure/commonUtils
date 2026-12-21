@@ -140,11 +140,12 @@ typedef struct {
     unsigned a, b;              // control indexes (b: the other control, or the keep-out rectangle)
 } cu_touch_issue;
 
-// Checks placed controls: each inside its bounds, at least `min_target`
-// points each way (44 is Apple's minimum), `gap` points clear of the others
-// and clear of the keep-out rectangles (a HUD counter, a stick's rest
-// circle), and named once. Hidden controls are skipped (names still count).
-// Writes up to `capacity` issues and returns how many there are in all.
+// Checks placed controls: each inside its bounds with a finite frame, at
+// least `min_target` points each way (44 is Apple's minimum), `gap` points
+// clear of the others, not over the keep-out rectangles (a HUD counter, a
+// camera; CU_TOUCH_MAY_OVERLAP does not exempt a control from them), and
+// named once. Hidden controls are skipped (names still count). Writes up to
+// `capacity` issues and returns how many there are in all.
 CU_EXPORT unsigned cu_touch_check(const cu_touch_placed *controls, unsigned count, double min_target, double gap,
                                   const cu_touch_rect *keep_out, unsigned keep_out_count, cu_touch_issue *issues,
                                   unsigned capacity);
@@ -171,9 +172,10 @@ typedef struct {
     cu_touch_posture posture;
 } cu_touch_screen;
 
-// iPhone SE, iPhone 16, iPhone 16 Pro Max, iPad mini, 11- and 13-inch iPads in
-// landscape and portrait; the iPhone Duo's cover and open displays, and the
-// lower half of its open display in portrait (tabletop panel).
+// In landscape: iPhone SE, iPhone 16, iPhone 16 Pro Max, iPad mini, 11- and
+// 13-inch iPads; in portrait: the three iPhones and the iPad mini; the iPhone
+// Duo's cover and open displays, and the lower half of its open display in
+// portrait (tabletop panel).
 CU_EXPORT const cu_touch_screen *cu_touch_screens(unsigned *count);
 
 // The screen's safe area as a rectangle.

@@ -3,6 +3,7 @@
 
 #include <math.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 bool cu_touch_rect_empty(cu_touch_rect r) { return !(r.w > 0) || !(r.h > 0); }
@@ -64,7 +65,7 @@ cu_touch_rect cu_touch_control_frame(const cu_touch_control *c, const cu_touch_r
 
 double cu_touch_layout_frames(const cu_touch_layout *layout, const cu_touch_rect *regions, unsigned region_count,
                               cu_touch_rect *frames) {
-    if (!layout || !frames) return 1;
+    if (!layout || !frames || (layout->count && !layout->controls)) return 1;
     const cu_touch_rect area = regions && region_count ? regions[0] : (cu_touch_rect){0, 0, 0, 0};
     const double scale = cu_touch_layout_scale(layout, area);
     for (unsigned i = 0; i < layout->count; ++i)
@@ -81,7 +82,7 @@ const cu_touch_control *cu_touch_layout_find(const cu_touch_layout *layout, cons
 
 double cu_touch_layout_place(const cu_touch_layout *layout, const cu_touch_rect *regions, unsigned region_count,
                              cu_touch_placed *placed) {
-    if (!layout || !placed) return 1;
+    if (!layout || !placed || (layout->count && !layout->controls)) return 1;
     const cu_touch_rect none = {0, 0, 0, 0};
     const cu_touch_rect area = regions && region_count ? regions[0] : none;
     const double scale = cu_touch_layout_scale(layout, area);
@@ -109,9 +110,17 @@ unsigned cu_touch_check(const cu_touch_placed *controls, unsigned count, double 
     for (unsigned i = 0; i < count; ++i) {
         const cu_touch_placed *c = &controls[i];
         if (!c->name || !*c->name) CU_TOUCH_ISSUE(CU_TOUCH_ISSUE_NAME, i, i);
+        // A repeated name once, against its first use.
         for (unsigned j = 0; c->name && *c->name && j < i; ++j)
-            if (controls[j].name && strcmp(controls[j].name, c->name) == 0) CU_TOUCH_ISSUE(CU_TOUCH_ISSUE_NAME, i, j);
+            if (controls[j].name && strcmp(controls[j].name, c->name) == 0) {
+                CU_TOUCH_ISSUE(CU_TOUCH_ISSUE_NAME, i, j);
+                break;
+            }
         const cu_touch_rect f = c->frame, r = c->bounds;
+        if (!isfinite(f.x) || !isfinite(f.y) || !isfinite(f.w) || !isfinite(f.h)) {
+            CU_TOUCH_ISSUE(CU_TOUCH_ISSUE_OUTSIDE, i, i);
+            continue;
+        }
         if (cu_touch_rect_empty(f)) continue;
         if (!(c->options & CU_TOUCH_MAY_OVERHANG) &&
             (cu_touch_rect_empty(r) || f.x < r.x - slack || f.y < r.y - slack || f.x + f.w > r.x + r.w + slack ||
@@ -131,7 +140,7 @@ unsigned cu_touch_check(const cu_touch_placed *controls, unsigned count, double 
                 const double dx = (f.x + f.w / 2) - (g.x + g.w / 2), dy = (f.y + f.h / 2) - (g.y + g.h / 2);
                 close = sqrt(dx * dx + dy * dy) + slack < (fmin(f.w, f.h) + fmin(g.w, g.h)) / 2 + gap;
             } else {
-                close = cu_touch_rect_intersects(inflate(f, gap / 2 - slack), inflate(g, gap / 2 - slack));
+                close = cu_touch_rect_intersects(inflate(f, (gap - slack) / 2), inflate(g, (gap - slack) / 2));
             }
             if (close) CU_TOUCH_ISSUE(CU_TOUCH_ISSUE_OVERLAP, i, j);
         }
@@ -143,15 +152,20 @@ unsigned cu_touch_check(const cu_touch_placed *controls, unsigned count, double 
 unsigned cu_touch_layout_check(const cu_touch_layout *layout, const cu_touch_rect *regions, unsigned region_count,
                                double min_target, double gap, const cu_touch_rect *keep_out, unsigned keep_out_count,
                                cu_touch_issue *issues, unsigned capacity) {
-    if (!layout || !layout->count) return 0;
-    cu_touch_placed placed[layout->count];
+    if (!layout || !layout->count || !layout->controls) return 0;
+    cu_touch_placed *placed = malloc(layout->count * sizeof *placed);
+    if (!placed) return 0;
     cu_touch_layout_place(layout, regions, region_count, placed);
-    return cu_touch_check(placed, layout->count, min_target, gap, keep_out, keep_out_count, issues, capacity);
+    const unsigned found =
+        cu_touch_check(placed, layout->count, min_target, gap, keep_out, keep_out_count, issues, capacity);
+    free(placed);
+    return found;
 }
 
 void cu_touch_issue_describe(const cu_touch_placed *controls, unsigned count, const char *context,
                              cu_touch_issue issue, char *out, unsigned capacity) {
     if (!out || !capacity) return;
+    out[0] = 0;
     const char *a = controls && issue.a < count && controls[issue.a].name ? controls[issue.a].name : "(unnamed)";
     const char *b = controls && issue.b < count && controls[issue.b].name ? controls[issue.b].name : "(unnamed)";
     const char *prefix = context ? context : "", *colon = context ? ": " : "";

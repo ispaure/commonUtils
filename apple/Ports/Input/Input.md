@@ -331,12 +331,14 @@ Calls:
   same format to the overlay and the checks. Prefer a table; compute where the fit itself
   is the rule.
 - `cu_touch_check(placed, n, min_target, gap, keep_out, k, issues, cap)` for host tests:
-  each control inside its bounds, at least `min_target` points each way, `gap` points clear
-  of the others (two `CU_TOUCH_ROUND` controls by distance) and of the keep-out rectangles
-  (a HUD counter, a stick's rest circle), and named once. `cu_touch_layout_check` does the
+  each control inside its bounds with a finite frame, at least `min_target` points each
+  way, `gap` points clear of the others (two `CU_TOUCH_ROUND` controls by distance), not
+  over the keep-out rectangles (a HUD counter, a camera; `CU_TOUCH_MAY_OVERLAP` does not
+  exempt a control from them), and named once. `cu_touch_layout_check` does the
   same for a table. `cu_touch_issue_describe(placed, n, context, issue, …)` prints one.
 - `cu_touch_screens(&count)`: reference screens with their safe areas (iPhone SE,
-  iPhone 16, 16 Pro Max, iPad mini, 11- and 13-inch iPads in both orientations; the Duo's
+  iPhone 16, 16 Pro Max, iPad mini, 11- and 13-inch iPads in landscape, the iPhones and
+  the iPad mini in portrait; the Duo's
   cover, open display and tabletop panel). A port's layout test runs every layout on each
   of them through its own region code, so one change is checked on iPhone, iPad and Duo
   at once.

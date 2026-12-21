@@ -167,10 +167,37 @@ static void test_screens(void) {
     CU_CHECK(se.w == 667 && se.h == 375);
 }
 
+// Review fixes: one tolerance for boxes, NaN frames, one issue per repeated
+// name, describe() on an unknown kind, a malformed table.
+static void test_check_edges(void) {
+    const cu_touch_rect bounds = {0, 0, 400, 400};
+    cu_touch_placed boxes[2] = {{"a", 0, CU_TOUCH_BUTTON, {0, 0, 50, 50}, bounds, 0, 0},
+                                {"b", 0, CU_TOUCH_BUTTON, {53.2, 0, 50, 50}, bounds, 0, 0}};
+    cu_touch_issue issues[8];
+    CU_CHECK(cu_touch_check(boxes, 2, 44, 4, NULL, 0, issues, 8) == 1);    // 3.2 apart, gap 4
+    boxes[1].frame.x = 53.6;
+    CU_CHECK(cu_touch_check(boxes, 2, 44, 4, NULL, 0, issues, 8) == 0);    // within the half-point slack
+    boxes[1].frame.x = NAN;
+    unsigned n = cu_touch_check(boxes, 2, 44, 4, NULL, 0, issues, 8);
+    CU_CHECK(n == 1 && issues[0].kind == CU_TOUCH_ISSUE_OUTSIDE && issues[0].a == 1);
+    cu_touch_placed named[3] = {{"x", 0, CU_TOUCH_BUTTON, {0, 0, 50, 50}, bounds, 0, 0},
+                                {"x", 0, CU_TOUCH_BUTTON, {100, 0, 50, 50}, bounds, 0, 0},
+                                {"x", 0, CU_TOUCH_BUTTON, {200, 0, 50, 50}, bounds, 0, 0}};
+    CU_CHECK(cu_touch_check(named, 3, 44, 4, NULL, 0, issues, 8) == 2);
+    char text[32] = "stale";
+    cu_touch_issue_describe(named, 3, NULL, (cu_touch_issue){(cu_touch_issue_kind)99, 0, 0}, text, sizeof text);
+    CU_CHECK(text[0] == 0);
+    const cu_touch_layout broken = {"gameplay", CU_TOUCH_ANY_POSTURE, 0, 0, 0, 0, NULL, 3};
+    cu_touch_rect frames[3];
+    CU_CHECK(cu_touch_layout_check(&broken, &bounds, 1, 44, 4, NULL, 0, issues, 8) == 0);
+    CU_CHECK(cu_touch_layout_frames(&broken, &bounds, 1, frames) == 1);
+}
+
 int main(void) {
     test_pick();
     test_frames();
     test_check();
+    test_check_edges();
     test_screens();
     return CU_TEST_RESULT("touch layout");
 }
