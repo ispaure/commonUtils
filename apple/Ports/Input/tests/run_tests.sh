@@ -19,6 +19,7 @@ run() { # name compiler-args...
 
 run test_gyro -std=c11 "$here/tests/test_gyro.c" "$here/src/cu_gyro.c" -lm
 run test_menu_nav -std=c11 "$here/tests/test_menu_nav.c" "$here/src/cu_menu_nav.c"
+run test_touch_layout -std=c11 -fsanitize=address,undefined "$here/tests/test_touch_layout.c" "$here/src/cu_touch_layout.c" -lm
 xcrun -sdk macosx clang -std=c11 "${warnings[@]}" "${includes[@]}" -c "$here/src/cu_gyro.c" -o "$out/cu_gyro.o"
 xcrun -sdk macosx clang -std=c11 "${warnings[@]}" "${includes[@]}" -c "$here/src/cu_input_math.c" -o "$out/cu_input_math.o"
 run test_references -x c++ -std=c++17 "$here/tests/test_references.cpp" -x none "$out/cu_gyro.o" "$out/cu_input_math.o" -lc++

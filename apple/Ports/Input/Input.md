@@ -8,8 +8,10 @@ without copying another port's code, and keep an existing port's behaviour and s
 settings unchanged.
 
 The module holds only code written for the ports (none from the upstream engines).
-Game-specific parts stay in each port: touch overlays, action names, engine key codes,
-decision/quick-action routing and option validation.
+Game-specific parts stay in each port: drawing the touch overlay, action names, engine
+key codes, decision/quick-action routing and option validation. Where the touch controls
+go is written in the shared layout format (`CUTouchLayout.h`), so every port describes
+its layouts the same way.
 
 ## Layout and naming
 
@@ -44,6 +46,7 @@ Naming:
    | Controller haptics | `src/CUControllerHaptics.m` |
    | Touch haptics | `src/CUTouchHaptics.m` |
    | Per-controller bindings | `src/CUControllerBindings.m` |
+   | Touch-control layouts | `src/cu_touch_layout.c` |
 
 2. Add the include directories `apple/Ports/Common/include` and `apple/Ports/Input/include`.
 3. Compile the `.m` files with `-fobjc-arc`. They need no C++.
@@ -283,6 +286,53 @@ option falls back to the app's global value.
   `CUControllerBindingsCurrentMapping(actions, capacity)` and
   `CUControllerBindingsCurrentOption("Key", fallback, min, max)`.
 
+### CUTouchLayout.h (pure C)
+
+Where every on-screen control goes, in one format for all ports. Layouts are constant
+tables in the port (`cu_touch_layout` arrays). Players do not move controls and nothing is
+saved: a layout change ships in a build.
+
+- **Context**: the situation the game is in, named by the port (`"gameplay"`, `"menu"`,
+  `"cinematic"`, `"race"`…). Each context has its own layouts.
+- **Posture**: the screen shape. `CU_TOUCH_LANDSCAPE`, `PORTRAIT`, `SIDES` (both gutters
+  beside a letterboxed picture), `PANEL` (controls on their own panel: Duo tabletop, half
+  of a split screen) and `COVER` (the Duo's cover display). A layout lists the postures it
+  serves.
+- **Regions**: rectangles the port works out for the current screen. Region 0 is the
+  control area (the safe area, minus whatever the port keeps clear); others are the port's
+  own (a panel's toolbar row, one gutter). This is where each device's shape is handled:
+  the same table works on every screen of that posture because it is relative to the
+  regions.
+- **A control** (`cu_touch_control`): a stable `name` (unique in its layout, a good
+  accessibility id), the port's `action`, a `kind` (button, stick, pad, slider, strip),
+  its `region`, an anchor `ax, ay` (fractions of the region, 0,0 top left), a centre
+  offset `ox, oy` in points, a size `w, h` in points (`h` 0: same as `w`), the most it may
+  grow to (`max_w`, `max_h`; 0: never grows), shared `options` (`CU_TOUCH_MAY_OVERHANG`,
+  `CU_TOUCH_MAY_OVERLAP`) and the port's own `flags`.
+- **A layout** (`cu_touch_layout`): context, postures, the smallest control area it fits
+  (`min_w`, `min_h`), a `reference` shorter side and a `max_scale`. In a bigger area the
+  layout scales by `shorter side / reference` (from 1 to `max_scale`): offsets scale, so
+  clusters keep their shape, and each control grows up to its maximum. Write a layout for
+  the tightest area it serves; give a control a maximum where it should use spare room.
+
+Calls:
+
+- `cu_touch_layout_pick(layouts, n, context, posture, area)`: the first variant for that
+  context and posture whose minimum size fits. List variants roomiest first.
+- `cu_touch_layout_frames(layout, regions, n, frames)`: every control's frame (top-left
+  origin, points), in table order. A control in an empty or missing region gets an empty
+  frame (hidden). Without `CU_TOUCH_MAY_OVERHANG`, a frame is moved back inside its region.
+- `cu_touch_control_frame`, `cu_touch_layout_scale`, `cu_touch_layout_find(layout, name)`.
+- `cu_touch_layout_check(layout, regions, n, min_target, gap, keep_out, k, issues, cap)`
+  for host tests: each control inside its region, at least `min_target` points each way,
+  `gap` points clear of the others and of the keep-out rectangles (a HUD counter, a stick's
+  rest circle), and named once. `cu_touch_issue_describe` prints an issue.
+- `cu_touch_screens(&count)`: reference screens with their safe areas (iPhone SE,
+  iPhone 16, 16 Pro Max, iPad mini, 11- and 13-inch iPads in both orientations; the Duo's
+  cover, open display and tabletop panel). A port's layout test runs every layout on each
+  of them through its own region code, so one change is checked on iPhone, iPad and Duo
+  at once.
+
 ### CUMenuNavigation.h
 
 - Events: `CU_MENU_ACTIVATE 1`, `BACK 2`, `UP 4`, `DOWN 8`, `LEFT 16` and `RIGHT 32`
@@ -326,6 +376,7 @@ option falls back to the app's global value.
 ## Verification
 
 - `apple/Ports/Input/tests/run_tests.sh [out-dir]` runs the host tests on macOS:
+  - the touch layout format (picking, frames, growth, regions, checks), with sanitizers;
   - the gyro core against Portal 2's reference and checks;
   - equivalence with NOLF2's `IOSGyroLook`, stick, mouse-axis and pointer-button code,
     and with NOLF's `AppleGyroCalibration`;

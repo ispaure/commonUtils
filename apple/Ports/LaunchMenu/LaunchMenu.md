@@ -15,7 +15,7 @@ supplies its option set, palette, nested pages and callbacks.
 
 | Category | Holds |
 | --- | --- |
-| Touch | Touch layout, movement, aim, touch haptics |
+| Touch | Touch style (movement, steering), aim, touch haptics; control positions are fixed per build (Input's touch layouts) |
 | Controller | Sticks, vibration, gyro, bindings |
 | Keyboard & mouse | Key bindings, mouse sensitivity |
 | Display | Resolution, frame rate, picture, external display |

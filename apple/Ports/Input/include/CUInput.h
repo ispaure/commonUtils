@@ -10,5 +10,6 @@
 #include "CUTouchHaptics.h"
 #include "CUGyroLook.h"
 #include "CUMenuNavigation.h"
+#include "CUTouchLayout.h"
 
 #endif

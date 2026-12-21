@@ -19,7 +19,7 @@ behind `@available`; otherwise the module takes its earlier path.
 | [CloudSaves](CloudSaves/CloudSaves.md) | iCloud save sync with conflict choice and backups | `CUCloudSaves.m`, `CUSaveSnapshot.m`, `cu_save_choose.c` | CloudKit, UIKit |
 | [ExternalDisplay](ExternalDisplay/ExternalDisplay.md) | Game picture on an external display, launcher mirroring | `CUExternalDisplay.m` | UIKit, QuartzCore, Metal |
 | [LaunchMenu](LaunchMenu/LaunchMenu.md) | Launcher, settings categories, pause quick settings, fold layout | `CULauncher.m`, `CULaunchLayout.c` + Input menu navigation | UIKit, GameController, UniformTypeIdentifiers |
-| [Input](Input/Input.md) | Controllers, keyboard, mouse, haptics, gyro, bindings, menu navigation | per service | GameController, CoreHaptics, CoreMotion |
+| [Input](Input/Input.md) | Controllers, keyboard, mouse, haptics, gyro, bindings, menu navigation, touch layouts | per service | GameController, CoreHaptics, CoreMotion |
 | [Diagnostics](Diagnostics/Diagnostics.md) | Crash-safe session journal and shareable reports | `CUDiagnostics.c`, `CUDiagnosticsSession.m` | Foundation, UIKit |
 | [RetailImport](RetailImport/RetailImport.md) | Importing and verifying the player's own game files | `CURetailImport.m` | Foundation |
 | [AppTemplate](AppTemplate/AppTemplate.md) | Info.plist base, entitlements, build scripts, Simulator lease harness | plist, Python | |
@@ -58,7 +58,7 @@ set_source_files_properties(${CU_PORTS}/CloudSaves/src/CUCloudSaves.m … PROPER
 - Modern APIs first, with a fallback path down to iOS 16. Builds for older
   devices (an iPad mini 3 on iOS 12) can use only the pure C files
   (`cu_save_choose.c`, `CUExternalDisplayGeometry.h`, `CULaunchLayout.c`,
-  `cu_input_math.c`, `cu_gyro.c`, `cu_menu_nav.c`, `CUDiagnostics.c`).
+  `cu_input_math.c`, `cu_gyro.c`, `cu_menu_nav.c`, `cu_touch_layout.c`, `CUDiagnostics.c`).
 - Visible text is English and is looked up in the app's strings table.
 - Game-specific rules (option sets, save layouts, file manifests, action names)
   stay in the port.
