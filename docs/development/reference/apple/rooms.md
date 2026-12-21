@@ -87,6 +87,8 @@ Release or `cancel()` the `RoomObservation` to stop them. Modern apps can read
 | `RoomLoopbackTransport` | An in-process network for tests and previews |
 | `RoomMessage` | An app message: `tag`, `body`, `seat`; `init(tag:value:)` and `decode(_:)` for JSON |
 
+Styled QR tiles join adjacent dark modules and round exposed corners. The styled renderer returns badge-only frames. The SwiftUI and UIKit host views animate the room mark while the QR modules stay fixed. Both views respect Reduce Motion.
+
 ## Screens
 
 `RoomLobbyController` holds the lobby state for both UI kits: `playerName` (kept in
