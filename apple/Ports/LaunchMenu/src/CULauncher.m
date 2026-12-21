@@ -38,6 +38,18 @@ static NSString *DefaultSummary(CUSettingsCategory category) {
     return nil;
 }
 
+static NSString *CategoryIcon(CUSettingsCategory category) {
+    switch (category) {
+        case CUSettingsCategoryTouch: return @"hand.tap";
+        case CUSettingsCategoryController: return @"gamecontroller";
+        case CUSettingsCategoryKeyboard: return @"keyboard";
+        case CUSettingsCategoryDisplay: return @"display";
+        case CUSettingsCategoryAccessibility: return @"accessibility";
+        case CUSettingsCategoryProgression: return @"icloud";
+    }
+    return nil;
+}
+
 #pragma mark - Settings store
 
 @implementation CUSettingsStore
@@ -164,17 +176,23 @@ static NSString *DefaultSummary(CUSettingsCategory category) {
 @property(nonatomic, strong) CULauncherScrollView *scroll;
 @property(nonatomic, strong) UIStackView *chrome, *columns;
 @property(nonatomic, strong, nullable) UIStackView *pageStack, *stack, *settingsHeader, *railPane;
+@property(nonatomic, copy, nullable) NSArray<NSLayoutConstraint *> *pageConstraints;
 @property(nonatomic, weak, nullable) UILabel *settingsHeaderTitle;
+@property(nonatomic, weak, nullable) UIButton *backButton;
+@property(nonatomic, strong, nullable) NSLayoutConstraint *backIconWidth;
 @property(nonatomic, strong) NSLayoutConstraint *chromeLeft, *chromeRight, *chromeTop, *chromeBottom;
 @property(nonatomic, strong, nullable) NSLayoutConstraint *railExtent;
 @property(nonatomic, strong, nullable) UIScrollView *settingsRail;
 @property(nonatomic, weak, nullable) UIStackView *homeLayout;
+@property(nonatomic, weak, nullable) UIView *homeCover;
+@property(nonatomic, strong, nullable) NSLayoutConstraint *homeCoverHeight;
 @property(nonatomic, weak, nullable) UIImageView *homeArt;
 @property(nonatomic, weak, nullable) UIButton *selectedCategoryButton;
 @property(nonatomic, readwrite, weak, nullable) UIButton *focusedButton;
 @property(nonatomic, strong) NSMutableArray<UIButton *> *focusable;
 @property(nonatomic, copy, nullable) NSString *settingsEntry;
 @property(nonatomic) CGRect lastFoldPane;
+@property(nonatomic) CGSize lastViewportSize;
 @property(nonatomic, copy, nullable) UIContentSizeCategory laidOutContentSizeCategory;
 @property(nonatomic, strong) NSMutableArray<CULauncherPage *> *pages;
 @property(nonatomic, strong) NSMutableArray<UILabel *> *statusLabels;
@@ -185,6 +203,7 @@ static NSString *DefaultSummary(CUSettingsCategory category) {
 - (UIButton *)buttonTitled:(NSString *)title icon:(NSString *)icon primary:(BOOL)primary
                     action:(void (^)(CULauncher *, UIButton *))action;
 - (void)styleRow:(UIButton *)button selected:(BOOL)selected;
+- (void)styleActionRow:(UIButton *)button;
 - (void)beginSection:(NSString *)title;
 - (void)navigationFrame;
 - (void)menuEvent:(CUMenuEvent)event;
@@ -225,10 +244,10 @@ static NSString *DefaultSummary(CUSettingsCategory category) {
     button.accessibilityLabel = label;
     button.accessibilityValue = shown[index];
     [self.stack addArrangedSubview:button];
-    if (!launcher.settingsVisible) return button;
-    [launcher styleRow:button selected:NO];
+    if (!launcher.draft) return button;
+    [launcher styleActionRow:button];
     UIButtonConfiguration *config = button.configuration;
-    if (launcher.settingsConsole &&
+    if (launcher.settingsVisible && launcher.settingsConsole &&
         !UIContentSizeCategoryIsAccessibilityCategory(launcher.traitCollection.preferredContentSizeCategory)) {
         // Label and value on one line, the value right-aligned.
         config.title = nil;
@@ -236,6 +255,8 @@ static NSString *DefaultSummary(CUSettingsCategory category) {
         UILabel *name = [launcher label:label style:UIFontTextStyleBody];
         UILabel *value = [launcher label:shown[index] style:UIFontTextStyleSubheadline];
         value.textColor = launcher.palette.secondaryInk;
+        value.textAlignment = button.effectiveUserInterfaceLayoutDirection == UIUserInterfaceLayoutDirectionRightToLeft ?
+            NSTextAlignmentLeft : NSTextAlignmentRight;
         name.isAccessibilityElement = value.isAccessibilityElement = NO;
         [name setContentHuggingPriority:UILayoutPriorityDefaultLow - 1 forAxis:UILayoutConstraintAxisHorizontal];
         UIStackView *line = [[UIStackView alloc] initWithArrangedSubviews:@[name, value]];
@@ -315,6 +336,7 @@ static NSString *DefaultSummary(CUSettingsCategory category) {
 
 - (UIButton *)button:(NSString *)title icon:(NSString *)icon action:(void (^)(CULauncher *, UIButton *))action {
     UIButton *button = [self.launcher buttonTitled:[self.launcher text:title] icon:icon primary:NO action:action];
+    [self.launcher styleActionRow:button];
     [self.stack addArrangedSubview:button];
     return button;
 }
@@ -413,7 +435,8 @@ static NSString *DefaultSummary(CUSettingsCategory category) {
     self.view = [CULauncherInputView new];
     self.view.accessibilityViewIsModal = YES;
     self.scroll = [CULauncherScrollView new];
-    self.scroll.alwaysBounceVertical = YES;
+    self.scroll.contentInsetAdjustmentBehavior = UIScrollViewContentInsetAdjustmentNever;
+    [self.scroll.contentLayoutGuide.widthAnchor constraintEqualToAnchor:self.scroll.frameLayoutGuide.widthAnchor].active = YES;
     self.columns = [[UIStackView alloc] initWithArrangedSubviews:@[self.scroll]];
     self.chrome = [[UIStackView alloc] initWithArrangedSubviews:@[self.columns]];
     self.chrome.axis = UILayoutConstraintAxisVertical;
@@ -485,16 +508,19 @@ static NSString *DefaultSummary(CUSettingsCategory category) {
     return label;
 }
 
-- (void)beginPage {
+- (void)beginPageCentered:(BOOL)centered {
     [self loadViewIfNeeded];
     if ([self.delegate respondsToSelector:@selector(launcherWillRebuild:)]) [self.delegate launcherWillRebuild:self];
     CULauncherPalette *palette = self.palette;
     self.view.backgroundColor = palette.background;
     self.view.overrideUserInterfaceStyle = palette.interfaceStyle;
+    if (self.pageConstraints) [NSLayoutConstraint deactivateConstraints:self.pageConstraints];
     [self.pageStack removeFromSuperview];
     [self.settingsHeader removeFromSuperview];
     self.settingsHeader = nil;
     self.settingsHeaderTitle = nil;
+    self.backButton = nil;
+    self.backIconWidth = nil;
     self.railExtent.active = NO;
     self.railExtent = nil;
     [self.railPane removeFromSuperview];
@@ -502,6 +528,8 @@ static NSString *DefaultSummary(CUSettingsCategory category) {
     self.settingsRail = nil;
     self.selectedCategoryButton = nil;
     self.homeLayout = nil;
+    self.homeCover = nil;
+    self.homeCoverHeight = nil;
     self.homeArt = nil;
     self.importLabel = nil;
     self.settingsVisible = NO;
@@ -516,17 +544,30 @@ static NSString *DefaultSummary(CUSettingsCategory category) {
     [self.scroll addSubview:self.stack];
     UILayoutGuide *content = self.scroll.contentLayoutGuide;
     UILayoutGuide *frame = self.scroll.frameLayoutGuide;
-    NSLayoutConstraint *width = [self.stack.widthAnchor constraintEqualToAnchor:frame.widthAnchor constant:-36];
+    NSLayoutConstraint *width = [self.stack.widthAnchor constraintEqualToAnchor:frame.widthAnchor constant:-32];
     // The viewport sets the column width; button compression priorities must
     // not collapse it when a focused page is rebuilt.
     width.priority = UILayoutPriorityRequired - 1;
-    [NSLayoutConstraint activateConstraints:@[
-        [self.stack.topAnchor constraintEqualToAnchor:content.topAnchor constant:22],
-        [self.stack.bottomAnchor constraintEqualToAnchor:content.bottomAnchor constant:-22],
-        [content.widthAnchor constraintEqualToAnchor:frame.widthAnchor],
+    NSMutableArray<NSLayoutConstraint *> *constraints = [NSMutableArray arrayWithArray:@[
         [self.stack.centerXAnchor constraintEqualToAnchor:frame.centerXAnchor],
-        [self.stack.widthAnchor constraintLessThanOrEqualToAnchor:frame.widthAnchor constant:-36],
+        [self.stack.widthAnchor constraintLessThanOrEqualToAnchor:frame.widthAnchor constant:-32],
         [self.stack.widthAnchor constraintLessThanOrEqualToConstant:self.style.maximumContentWidth], width]];
+    if (centered) {
+        // Fill the viewport when the content fits. A taller stack sets the
+        // scroll height instead, with equal padding at the start and end.
+        NSLayoutConstraint *fit = [content.heightAnchor constraintEqualToAnchor:frame.heightAnchor];
+        fit.priority = UILayoutPriorityFittingSizeLevel;
+        [constraints addObjectsFromArray:@[
+            [content.heightAnchor constraintGreaterThanOrEqualToAnchor:frame.heightAnchor], fit,
+            [self.stack.centerYAnchor constraintEqualToAnchor:content.centerYAnchor],
+            [self.stack.topAnchor constraintGreaterThanOrEqualToAnchor:content.topAnchor constant:20]]];
+    } else {
+        [constraints addObjectsFromArray:@[
+            [self.stack.topAnchor constraintEqualToAnchor:content.topAnchor constant:20],
+            [self.stack.bottomAnchor constraintEqualToAnchor:content.bottomAnchor constant:-24]]];
+    }
+    self.pageConstraints = constraints;
+    [NSLayoutConstraint activateConstraints:self.pageConstraints];
     [self.scroll setContentOffset:CGPointZero];
 }
 
@@ -565,12 +606,14 @@ static NSString *DefaultSummary(CUSettingsCategory category) {
             result[NSFontAttributeName] = font;
             return result;
         };
+        updated.preferredSymbolConfigurationForImage = [UIImageSymbolConfiguration
+            configurationWithPointSize:MIN(24, font.pointSize) weight:UIImageSymbolWeightRegular];
         BOOL focused = current == owner.focusedButton || current.focused;
         BOOL selected = (current.accessibilityTraits & UIAccessibilityTraitSelected) != 0;
         BOOL lightFill = primary ? palette.primaryFillIsLight : (palette.surfaceIsLight && !selected);
         updated.background.strokeColor = focused ? (lightFill ? palette.focusOnLight : palette.focusOnDark) :
             [palette.outline colorWithAlphaComponent:.46];
-        updated.background.strokeWidth = focused ? 3 : (updated.cornerStyle == UIButtonConfigurationCornerStyleMedium ? 0 : 1);
+        updated.background.strokeWidth = focused ? 3 : 0;
         current.configuration = updated;
     };
     [self.focusable addObject:button];
@@ -596,18 +639,28 @@ static NSString *DefaultSummary(CUSettingsCategory category) {
     if (selected) button.accessibilityTraits |= UIAccessibilityTraitSelected;
 }
 
+- (void)styleActionRow:(UIButton *)button {
+    [self styleRow:button selected:NO];
+    if (self.stack != self.pageStack) return;
+    UIButtonConfiguration *config = button.configuration;
+    config.baseBackgroundColor = self.palette.surface;
+    button.configuration = config;
+}
+
 - (void)beginSection:(NSString *)title {
     UIStackView *section = [UIStackView new];
     section.axis = UILayoutConstraintAxisVertical;
     section.spacing = 4;
     section.layoutMarginsRelativeArrangement = YES;
-    section.directionalLayoutMargins = NSDirectionalEdgeInsetsMake(10, 10, 10, 10);
+    section.directionalLayoutMargins = NSDirectionalEdgeInsetsMake(14, 12, 10, 12);
     section.backgroundColor = self.palette.surface;
-    section.layer.cornerRadius = 12;
+    section.layer.cornerRadius = 16;
+    section.layer.cornerCurve = kCACornerCurveContinuous;
     UILabel *heading = [self label:title style:UIFontTextStyleHeadline];
     heading.textColor = self.palette.sectionHeading;
     heading.accessibilityTraits |= UIAccessibilityTraitHeader;
     [section addArrangedSubview:heading];
+    [section setCustomSpacing:8 afterView:heading];
     [self.pageStack addArrangedSubview:section];
     self.stack = section;
 }
@@ -654,6 +707,25 @@ static NSString *DefaultSummary(CUSettingsCategory category) {
     if (split) area = CGRectUnion(panes.first, panes.second);
     else if (folded && (panes.sideBySide ? CGRectGetWidth(panes.second) >= CGRectGetWidth(panes.first) :
                                            CGRectGetHeight(panes.second) >= 128)) area = panes.second;
+    if (!split) {
+        BOOL accessibilityText = UIContentSizeCategoryIsAccessibilityCategory(self.traitCollection.preferredContentSizeCategory);
+        BOOL wideHome = self.homeLayout && !accessibilityText && (CGRectGetWidth(area) >= 620 ||
+            (CGRectGetWidth(area) >= 540 && CGRectGetHeight(area) < 440));
+        if (self.homeLayout) {
+            self.homeLayout.axis = wideHome ? UILayoutConstraintAxisHorizontal : UILayoutConstraintAxisVertical;
+            self.homeLayout.distribution = wideHome ? UIStackViewDistributionFillEqually : UIStackViewDistributionFill;
+            self.homeLayout.alignment = wideHome ? UIStackViewAlignmentCenter : UIStackViewAlignmentFill;
+            self.homeCoverHeight.constant = wideHome ? 232 : 104;
+            self.homeCover.directionalLayoutMargins = wideHome ? NSDirectionalEdgeInsetsMake(26, 26, 26, 26) :
+                NSDirectionalEdgeInsetsMake(16, 20, 16, 20);
+            self.homeArt.hidden = accessibilityText;
+        }
+        CGFloat contentLimit = self.style.maximumContentWidth;
+        if (self.railPane) contentLimit += 208;
+        else if (!wideHome) contentLimit = MIN(contentLimit, accessibilityText ? 660 : 520);
+        CGFloat excess = MAX(0, CGRectGetWidth(area) - contentLimit - 32);
+        area = CGRectInset(area, excess / 2, 0);
+    }
     self.chromeLeft.constant = CGRectGetMinX(area) - CGRectGetMinX(safe);
     self.chromeRight.constant = CGRectGetMaxX(area) - CGRectGetMaxX(safe);
     self.chromeTop.constant = CGRectGetMinY(area) - CGRectGetMinY(safe);
@@ -671,7 +743,7 @@ static NSString *DefaultSummary(CUSettingsCategory category) {
     self.columns.semanticContentAttribute = split && !stacked ? UISemanticContentAttributeForceLeftToRight :
         UISemanticContentAttributeUnspecified;
     if (self.railPane) {
-        const CGFloat extent = stacked ? CGRectGetHeight(panes.first) : split ? CGRectGetWidth(panes.first) : 190;
+        const CGFloat extent = stacked ? CGRectGetHeight(panes.first) : split ? CGRectGetWidth(panes.first) : 208;
         if (!self.railExtent) {
             NSLayoutDimension *dimension = stacked ? self.railPane.heightAnchor : self.railPane.widthAnchor;
             self.railExtent = [dimension constraintEqualToConstant:extent];
@@ -686,32 +758,44 @@ static NSString *DefaultSummary(CUSettingsCategory category) {
     self.settingsHeaderTitle.hidden = split && panes.sideBySide && CGRectGetWidth(panes.first) < 440;
 }
 
+- (void)viewWillLayoutSubviews {
+    [super viewWillLayoutSubviews];
+    CGRect safe = UIEdgeInsetsInsetRect(self.view.bounds, self.view.safeAreaInsets);
+    [self layoutChromeInSafeArea:safe panes:[self panesInSafeArea:safe]];
+    if (self.backButton) {
+        BOOL iconOnly = self.fromPause &&
+            UIContentSizeCategoryIsAccessibilityCategory(self.traitCollection.preferredContentSizeCategory);
+        if (self.backIconWidth.active != iconOnly) {
+            UIButtonConfiguration *config = self.backButton.configuration;
+            config.title = iconOnly ? @"" : self.backButton.accessibilityLabel;
+            self.backButton.configuration = config;
+            self.backIconWidth.active = iconOnly;
+        }
+    }
+}
+
 - (void)viewDidLayoutSubviews {
     [super viewDidLayoutSubviews];
     CGRect safe = UIEdgeInsetsInsetRect(self.view.bounds, self.view.safeAreaInsets);
     CULauncherPanes panes = [self panesInSafeArea:safe];
-    [self layoutChromeInSafeArea:safe panes:panes];
     BOOL console = [self usesConsoleForPanes:panes];
-    if (self.homeLayout) {
-        BOOL wide = CGRectIsEmpty(panes.second) && console;
-        self.homeLayout.axis = wide ? UILayoutConstraintAxisHorizontal : UILayoutConstraintAxisVertical;
-        self.homeLayout.distribution = wide ? UIStackViewDistributionFillEqually : UIStackViewDistributionFill;
-        self.homeArt.hidden = UIContentSizeCategoryIsAccessibilityCategory(self.traitCollection.preferredContentSizeCategory);
-    }
     if ([self.delegate respondsToSelector:@selector(launcherDidLayoutSubviews:)]) [self.delegate launcherDidLayoutSubviews:self];
     UIContentSizeCategory category = self.traitCollection.preferredContentSizeCategory;
     BOOL resizedText = self.laidOutContentSizeCategory && ![self.laidOutContentSizeCategory isEqual:category];
     self.laidOutContentSizeCategory = category;
     BOOL foldChanged = !CGRectEqualToRect(self.lastFoldPane, panes.second);
     self.lastFoldPane = panes.second;
-    if (resizedText || foldChanged || (self.settingsVisible && console != self.settingsConsole)) {
+    CGSize viewport = self.scroll.bounds.size;
+    BOOL viewportChanged = !CGSizeEqualToSize(self.lastViewportSize, viewport);
+    self.lastViewportSize = viewport;
+    if (resizedText || foldChanged || viewportChanged || (self.settingsVisible && console != self.settingsConsole)) {
         // Reflow can put the focused row below the viewport. Wait until the
         // stack and its buttons have adopted their new intrinsic sizes.
         __weak CULauncher *owner = self;
         dispatch_async(dispatch_get_main_queue(), ^{
             CULauncher *launcher = owner;
             UIButton *button = launcher.focusedButton;
-            if (!button.window) return;
+            if (!launcher.viewIfLoaded.window) return;
             if (launcher.settingsVisible && [launcher usesConsole] != launcher.settingsConsole) {
                 NSString *focus = button.accessibilityIdentifier;
                 for (NSNumber *category in [launcher visibleCategories])
@@ -720,7 +804,7 @@ static NSString *DefaultSummary(CUSettingsCategory category) {
                         launcher.showingCategoryIndex = NO;
                     }
                 [launcher showSettingsAt:focus];
-            } else [launcher focusButton:button scroll:YES];
+            } else if (button.window) [launcher focusButton:button scroll:YES];
         });
     }
 }
@@ -852,12 +936,19 @@ static NSString *DefaultSummary(CUSettingsCategory category) {
     bar.spacing = 4;
     bar.layoutMarginsRelativeArrangement = YES;
     bar.directionalLayoutMargins = NSDirectionalEdgeInsetsMake(4, 12, 4, 12);
-    bar.backgroundColor = self.palette.surface;
+    // The scroll view has no intrinsic height. Give the bar its compact
+    // height before allocating the remaining space to the page or rail.
+    NSLayoutConstraint *height = [bar.heightAnchor constraintEqualToConstant:56];
+    height.priority = UILayoutPriorityDefaultLow;
+    height.active = YES;
     if (back) {
         UIButton *button = [self buttonTitled:back icon:@"chevron.backward" primary:NO
             action:^(CULauncher *launcher, UIButton *__unused sender) { [launcher goBack]; }];
+        button.accessibilityLabel = back;
         button.accessibilityIdentifier = @"Back";
         [self styleRow:button selected:NO];
+        self.backButton = button;
+        self.backIconWidth = [button.widthAnchor constraintEqualToConstant:48];
         [bar addArrangedSubview:button];
     }
     if (self.settingsVisible && self.settingsConsole) {
@@ -902,46 +993,57 @@ static NSString *DefaultSummary(CUSettingsCategory category) {
 
 - (void)buildHome {
     if ([self.delegate respondsToSelector:@selector(launcherWillShowHome:)]) [self.delegate launcherWillShowHome:self];
-    [self beginPage];
+    [self beginPageCentered:YES];
     CULauncherPalette *palette = self.palette;
-    UIStackView *cover = [UIStackView new];
-    cover.alignment = UIStackViewAlignmentCenter;
-    cover.spacing = 12;
-    cover.layoutMarginsRelativeArrangement = YES;
-    cover.directionalLayoutMargins = NSDirectionalEdgeInsetsMake(16, 20, 16, 14);
+    UIView *cover = [UIView new];
     cover.backgroundColor = palette.surface;
-    cover.layer.cornerRadius = 16;
-    cover.clipsToBounds = YES;
+    cover.layer.cornerRadius = 22;
+    cover.layer.cornerCurve = kCACornerCurveContinuous;
+    self.homeCover = cover;
+
+    UIStackView *identity = [UIStackView new];
+    identity.axis = UILayoutConstraintAxisVertical;
+    identity.alignment = UIStackViewAlignmentLeading;
+    identity.spacing = 10;
+    identity.translatesAutoresizingMaskIntoConstraints = NO;
+    [cover addSubview:identity];
+    UILayoutGuide *coverMargins = cover.layoutMarginsGuide;
+    [NSLayoutConstraint activateConstraints:@[
+        [identity.leadingAnchor constraintEqualToAnchor:coverMargins.leadingAnchor],
+        [identity.trailingAnchor constraintEqualToAnchor:coverMargins.trailingAnchor],
+        [identity.topAnchor constraintGreaterThanOrEqualToAnchor:coverMargins.topAnchor],
+        [identity.centerYAnchor constraintEqualToAnchor:coverMargins.centerYAnchor]]];
+
+    UIView *accent = [UIView new];
+    accent.backgroundColor = palette.sectionHeading;
+    accent.layer.cornerRadius = 2;
+    [identity addArrangedSubview:accent];
+    [NSLayoutConstraint activateConstraints:@[[accent.widthAnchor constraintEqualToConstant:28],
+        [accent.heightAnchor constraintEqualToConstant:4]]];
     UILabel *title = [self label:self.gameTitle style:UIFontTextStyleLargeTitle];
-    if (self.style.titleFont) {
-        UIFontMetrics *metrics = [UIFontMetrics metricsForTextStyle:UIFontTextStyleLargeTitle];
-        title.font = [metrics scaledFontForFont:self.style.titleFont compatibleWithTraitCollection:self.traitCollection];
-    }
+    UIFont *titleFont = self.style.titleFont ?: [UIFont systemFontOfSize:38 weight:UIFontWeightBold];
+    title.font = [[UIFontMetrics metricsForTextStyle:UIFontTextStyleLargeTitle]
+        scaledFontForFont:titleFont compatibleWithTraitCollection:self.traitCollection];
     title.accessibilityTraits |= UIAccessibilityTraitHeader;
-    [cover addArrangedSubview:title];
-    [cover.heightAnchor constraintGreaterThanOrEqualToConstant:148].active = YES;
+    [identity addArrangedSubview:title];
+    self.homeCoverHeight = [cover.heightAnchor constraintGreaterThanOrEqualToConstant:104];
+    self.homeCoverHeight.active = YES;
     if (self.coverImage) {
         UIImageView *art = [[UIImageView alloc] initWithImage:self.coverImage];
         art.contentMode = UIViewContentModeScaleAspectFit;
-        art.layer.cornerRadius = 8;
-        art.clipsToBounds = YES;
-        [cover addArrangedSubview:art];
-        NSLayoutConstraint *width = [art.widthAnchor constraintEqualToAnchor:cover.widthAnchor multiplier:.32];
-        width.priority = UILayoutPriorityRequired - 1;
-        [NSLayoutConstraint activateConstraints:@[width, [art.heightAnchor constraintEqualToAnchor:art.widthAnchor]]];
+        [identity addArrangedSubview:art];
+        NSLayoutConstraint *height = [art.heightAnchor constraintEqualToConstant:80];
+        height.priority = UILayoutPriorityRequired - 1; // allow the stack to hide art at accessibility sizes
+        [NSLayoutConstraint activateConstraints:@[[art.widthAnchor constraintEqualToConstant:80], height]];
         self.homeArt = art;
     }
 
     UIStackView *actions = [UIStackView new];
     actions.axis = UILayoutConstraintAxisVertical;
-    actions.spacing = 8;
-    actions.layoutMarginsRelativeArrangement = YES;
-    actions.directionalLayoutMargins = NSDirectionalEdgeInsetsMake(8, 0, 0, 0);
+    actions.spacing = 10;
     UIStackView *layout = [[UIStackView alloc] initWithArrangedSubviews:@[cover, actions]];
-    layout.axis = [self usesConsole] ? UILayoutConstraintAxisHorizontal : UILayoutConstraintAxisVertical;
-    layout.distribution = layout.axis == UILayoutConstraintAxisHorizontal ? UIStackViewDistributionFillEqually :
-        UIStackViewDistributionFill;
-    layout.spacing = 16;
+    layout.axis = UILayoutConstraintAxisVertical;
+    layout.spacing = 20;
     self.homeLayout = layout;
     [self.pageStack addArrangedSubview:layout];
     self.stack = actions;
@@ -959,8 +1061,6 @@ static NSString *DefaultSummary(CUSettingsCategory category) {
             [launcher.importProgress cancel];
             button.enabled = NO;
         }];
-        // The cover can be taller than the controls in landscape.
-        [actions addArrangedSubview:[UIView new]];
         [self focusNamed:cancel];
         return;
     }
@@ -969,6 +1069,7 @@ static NSString *DefaultSummary(CUSettingsCategory category) {
     UIButton *play = [self addButton:playTitle icon:@"play.fill" primary:ready action:^(CULauncher *launcher, UIButton *__unused b) {
         if (launcher.play) launcher.play();
     }];
+    [play.heightAnchor constraintGreaterThanOrEqualToConstant:54].active = YES;
     if (self.importAvailable && !self.requiresRelaunch) {
         [self addButton:importTitle icon:@"folder" primary:!ready action:^(CULauncher *launcher, UIButton *__unused b) {
             [launcher chooseGameFolder];
@@ -977,21 +1078,35 @@ static NSString *DefaultSummary(CUSettingsCategory category) {
     }
     if ([self.delegate respondsToSelector:@selector(launcher:buildHomeActions:)])
         [self.delegate launcher:self buildHomeActions:self.builder];
-    [self addButton:[self text:@"Settings"] icon:@"gearshape" primary:NO action:^(CULauncher *launcher, UIButton *b) {
+    UIStackView *links = [UIStackView new];
+    links.axis = UILayoutConstraintAxisVertical;
+    links.spacing = 2;
+    links.layoutMarginsRelativeArrangement = YES;
+    links.directionalLayoutMargins = NSDirectionalEdgeInsetsMake(4, 6, 4, 6);
+    links.backgroundColor = palette.surface;
+    links.layer.cornerRadius = 16;
+    links.layer.cornerCurve = kCACornerCurveContinuous;
+    [actions addArrangedSubview:links];
+    self.stack = links;
+    UIButton *settings = [self addButton:[self text:@"Settings"] icon:@"gearshape" primary:NO action:^(CULauncher *launcher, UIButton *b) {
         launcher.settingsEntry = b.accessibilityIdentifier;
         [launcher openSettingsAtCategory:nil];
     }];
+    [self styleRow:settings selected:NO];
     for (NSNumber *shortcut in self.homeShortcuts) {
         if (![self showsCategory:shortcut.integerValue]) continue;
         NSString *name = [self text:CUSettingsCategoryTitle(shortcut.integerValue)];
-        [self addButton:name icon:self.shortcutIcons[shortcut] primary:NO action:^(CULauncher *launcher, UIButton *__unused b) {
+        UIButton *button = [self addButton:name icon:self.shortcutIcons[shortcut] ?: CategoryIcon(shortcut.integerValue)
+            primary:NO action:^(CULauncher *launcher, UIButton *__unused b) {
             launcher.settingsEntry = name;
             [launcher openSettingsAtCategory:shortcut];
         }];
+        [self styleRow:button selected:NO];
     }
     UIButton *about = [self addButton:[self text:@"About & Diagnostics"] icon:@"info.circle" primary:NO
         action:^(CULauncher *launcher, UIButton *__unused b) { [launcher showDiagnostics]; }];
     [self styleRow:about selected:NO];
+    self.stack = actions;
     [self.builder inputStatus];
     for (NSString *notice in self.homeNotices) [self.stack addArrangedSubview:[self label:notice style:UIFontTextStyleFootnote]];
     play.enabled = ready && !self.requiresRelaunch;
@@ -1135,7 +1250,7 @@ static NSString *DefaultSummary(CUSettingsCategory category) {
 
 - (void)showSettingsAt:(NSString *)focus {
     CGPoint railOffset = self.settingsRail ? self.settingsRail.contentOffset : CGPointZero;
-    [self beginPage];
+    [self beginPageCentered:NO];
     self.settingsVisible = YES;
     self.settingsConsole = [self usesConsole];
     NSArray<NSNumber *> *visible = [self visibleCategories];
@@ -1184,26 +1299,32 @@ static NSString *DefaultSummary(CUSettingsCategory category) {
     if (console) {
         categories.axis = UILayoutConstraintAxisVertical;
         categories.spacing = 4;
+        categories.layoutMarginsRelativeArrangement = YES;
+        categories.directionalLayoutMargins = NSDirectionalEdgeInsetsMake(8, 8, 8, 8);
+        categories.backgroundColor = self.palette.surface;
+        categories.layer.cornerRadius = 16;
+        categories.layer.cornerCurve = kCACornerCurveContinuous;
         categories.translatesAutoresizingMaskIntoConstraints = NO;
         self.settingsRail = [CULauncherScrollView new];
+        self.settingsRail.contentInsetAdjustmentBehavior = UIScrollViewContentInsetAdjustmentNever;
         self.railPane = [[UIStackView alloc] initWithArrangedSubviews:@[self.settingsRail]];
         self.railPane.axis = UILayoutConstraintAxisVertical;
-        self.railPane.backgroundColor = self.palette.surface;
         [self.columns insertArrangedSubview:self.railPane atIndex:0];
         [self.settingsRail addSubview:categories];
         UILayoutGuide *content = self.settingsRail.contentLayoutGuide;
         UILayoutGuide *frame = self.settingsRail.frameLayoutGuide;
         [NSLayoutConstraint activateConstraints:@[
             [content.widthAnchor constraintEqualToAnchor:frame.widthAnchor],
-            [categories.topAnchor constraintEqualToAnchor:content.topAnchor constant:12],
-            [categories.bottomAnchor constraintEqualToAnchor:content.bottomAnchor constant:-12],
-            [categories.leadingAnchor constraintEqualToAnchor:content.leadingAnchor constant:8],
+            [categories.topAnchor constraintEqualToAnchor:content.topAnchor constant:20],
+            [categories.bottomAnchor constraintEqualToAnchor:content.bottomAnchor constant:-16],
+            [categories.leadingAnchor constraintEqualToAnchor:content.leadingAnchor constant:16],
             [categories.trailingAnchor constraintEqualToAnchor:content.trailingAnchor constant:-8]]];
     }
     for (NSNumber *value in visible) {
         CUSettingsCategory category = value.integerValue;
         NSString *title = [self text:CUSettingsCategoryTitle(category)];
-        UIButton *button = [self buttonTitled:title icon:nil primary:NO action:^(CULauncher *launcher, UIButton *__unused b) {
+        UIButton *button = [self buttonTitled:title icon:CategoryIcon(category) primary:NO
+            action:^(CULauncher *launcher, UIButton *__unused b) {
             launcher.category = category;
             launcher.showingCategoryIndex = NO;
             [launcher showSettingsAt:console ? title : nil];
@@ -1217,8 +1338,14 @@ static NSString *DefaultSummary(CUSettingsCategory category) {
             UIButtonConfiguration *config = button.configuration;
             config.subtitle = summary;
             config.subtitleLineBreakMode = NSLineBreakByWordWrapping;
-            config.contentInsets = NSDirectionalEdgeInsetsMake(8, 12, 8, 34);
+            config.contentInsets = NSDirectionalEdgeInsetsMake(10, 14, 10, 34);
             config.baseBackgroundColor = self.palette.surface;
+            UIColor *summaryInk = self.palette.secondaryInk;
+            config.subtitleTextAttributesTransformer = ^NSDictionary *(NSDictionary *incoming) {
+                NSMutableDictionary *attributes = incoming.mutableCopy;
+                attributes[NSForegroundColorAttributeName] = summaryInk;
+                return attributes;
+            };
             button.configuration = config;
             button.accessibilityHint = summary;
             UIImageView *chevron = [[UIImageView alloc] initWithImage:[UIImage systemImageNamed:@"chevron.forward"]];
@@ -1275,7 +1402,7 @@ static NSString *DefaultSummary(CUSettingsCategory category) {
 - (void)rebuildFocusing:(NSString *)identifier {
     CULauncherPage *page = self.pages.lastObject;
     if (page) {
-        [self beginPage];
+        [self beginPageCentered:NO];
         NSString *back = page.backTitle ? [self text:page.backTitle] : page.presses ? [self text:@"Cancel"] : [self text:@"Back"];
         [self addHeaderWithBack:back about:NO];
         page.build(self.builder);

@@ -27,6 +27,17 @@ no options through `launcher:showsCategory:`; never rename or reorder them.
 
 ## Layout
 
+The landing page centers its title and actions in the usable viewport. Short
+screens and larger text can scroll when the content exceeds that viewport.
+Wide areas show the title and actions side by side. Compact layouts and
+accessibility text sizes stack them. The primary action sits above the grouped
+settings and diagnostics links. The title uses the port's palette, font and
+optional artwork.
+
+Settings and nested pages keep Back above the scrolling content. The rail and
+detail page share a bounded width on large displays, while narrow windows use
+one readable column with the same headings, settings values and touch targets.
+
 | Condition | Layout |
 | --- | --- |
 | Safe width ≥ 620 pt (540 pt on the open Duo in landscape) | Category rail beside the detail page ("console") |
