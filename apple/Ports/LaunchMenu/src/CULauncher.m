@@ -177,9 +177,8 @@ static NSString *CategoryIcon(CUSettingsCategory category) {
 @property(nonatomic, strong) UIStackView *chrome, *columns;
 @property(nonatomic, strong, nullable) UIStackView *pageStack, *stack, *settingsHeader, *railPane;
 @property(nonatomic, copy, nullable) NSArray<NSLayoutConstraint *> *pageConstraints;
-@property(nonatomic, weak, nullable) UILabel *settingsHeaderTitle;
-@property(nonatomic, weak, nullable) UIButton *backButton;
-@property(nonatomic, strong, nullable) NSLayoutConstraint *backIconWidth;
+@property(nonatomic, weak, nullable) UILabel *railHeading;
+@property(nonatomic, strong, nullable) NSLayoutConstraint *columnHeadingHeight;
 @property(nonatomic, strong) NSLayoutConstraint *chromeLeft, *chromeRight, *chromeTop, *chromeBottom;
 @property(nonatomic, strong, nullable) NSLayoutConstraint *railExtent;
 @property(nonatomic, strong, nullable) UIScrollView *settingsRail;
@@ -518,9 +517,9 @@ static NSString *CategoryIcon(CUSettingsCategory category) {
     [self.pageStack removeFromSuperview];
     [self.settingsHeader removeFromSuperview];
     self.settingsHeader = nil;
-    self.settingsHeaderTitle = nil;
-    self.backButton = nil;
-    self.backIconWidth = nil;
+    self.columnHeadingHeight.active = NO;
+    self.columnHeadingHeight = nil;
+    self.railHeading = nil;
     self.railExtent.active = NO;
     self.railExtent = nil;
     [self.railPane removeFromSuperview];
@@ -755,23 +754,13 @@ static NSString *CategoryIcon(CUSettingsCategory category) {
         [self.settingsHeader removeFromSuperview];
         [headerHost insertArrangedSubview:self.settingsHeader atIndex:0];
     }
-    self.settingsHeaderTitle.hidden = split && panes.sideBySide && CGRectGetWidth(panes.first) < 440;
+    self.columnHeadingHeight.active = !split;
 }
 
 - (void)viewWillLayoutSubviews {
     [super viewWillLayoutSubviews];
     CGRect safe = UIEdgeInsetsInsetRect(self.view.bounds, self.view.safeAreaInsets);
     [self layoutChromeInSafeArea:safe panes:[self panesInSafeArea:safe]];
-    if (self.backButton) {
-        BOOL iconOnly = self.fromPause &&
-            UIContentSizeCategoryIsAccessibilityCategory(self.traitCollection.preferredContentSizeCategory);
-        if (self.backIconWidth.active != iconOnly) {
-            UIButtonConfiguration *config = self.backButton.configuration;
-            config.title = iconOnly ? @"" : self.backButton.accessibilityLabel;
-            self.backButton.configuration = config;
-            self.backIconWidth.active = iconOnly;
-        }
-    }
 }
 
 - (void)viewDidLayoutSubviews {
@@ -930,36 +919,35 @@ static NSString *CategoryIcon(CUSettingsCategory category) {
 
 #pragma mark Header
 
-- (void)addHeaderWithBack:(NSString *)back about:(BOOL)about {
+- (void)styleNavigationIcon:(UIButton *)button {
+    UIButtonConfiguration *config = button.configuration;
+    config.contentInsets = NSDirectionalEdgeInsetsMake(0, 0, 0, 0);
+    button.configuration = config;
+    button.contentHorizontalAlignment = UIControlContentHorizontalAlignmentCenter;
+    [NSLayoutConstraint activateConstraints:@[[button.widthAnchor constraintEqualToConstant:48],
+        [button.heightAnchor constraintEqualToConstant:48]]];
+}
+
+- (void)addHeaderWithBack:(NSString *)back textBack:(BOOL)textBack about:(BOOL)about {
     UIStackView *bar = [UIStackView new];
     bar.alignment = UIStackViewAlignmentCenter;
-    bar.spacing = 4;
+    bar.spacing = 8;
     bar.layoutMarginsRelativeArrangement = YES;
-    bar.directionalLayoutMargins = NSDirectionalEdgeInsetsMake(4, 12, 4, 12);
+    bar.directionalLayoutMargins = NSDirectionalEdgeInsetsMake(4, 16, 4, 16);
     // The scroll view has no intrinsic height. Give the bar its compact
     // height before allocating the remaining space to the page or rail.
     NSLayoutConstraint *height = [bar.heightAnchor constraintEqualToConstant:56];
     height.priority = UILayoutPriorityDefaultLow;
     height.active = YES;
     if (back) {
-        UIButton *button = [self buttonTitled:back icon:@"chevron.backward" primary:NO
+        UIButton *button = [self buttonTitled:textBack ? back : @"" icon:textBack ? nil : @"chevron.backward" primary:NO
             action:^(CULauncher *launcher, UIButton *__unused sender) { [launcher goBack]; }];
         button.accessibilityLabel = back;
         button.accessibilityIdentifier = @"Back";
-        [self styleRow:button selected:NO];
-        self.backButton = button;
-        self.backIconWidth = [button.widthAnchor constraintEqualToConstant:48];
+        if (!textBack) [self styleNavigationIcon:button];
         [bar addArrangedSubview:button];
     }
-    if (self.settingsVisible && self.settingsConsole) {
-        UILabel *title = [self label:self.fromPause ? [self text:@"Quick settings"] : [self text:@"Settings"]
-                               style:UIFontTextStyleHeadline];
-        title.textAlignment = NSTextAlignmentCenter;
-        title.accessibilityTraits |= UIAccessibilityTraitHeader;
-        [title setContentHuggingPriority:UILayoutPriorityDefaultLow - 1 forAxis:UILayoutConstraintAxisHorizontal];
-        [bar addArrangedSubview:title];
-        self.settingsHeaderTitle = title;
-    } else [bar addArrangedSubview:[UIView new]];
+    [bar addArrangedSubview:[UIView new]];
     if (self.fromPause) {
         UIButton *resume = [self buttonTitled:[self text:@"Resume game"] icon:nil primary:NO
             action:^(CULauncher *launcher, UIButton *__unused sender) {
@@ -973,8 +961,7 @@ static NSString *CategoryIcon(CUSettingsCategory category) {
             action:^(CULauncher *launcher, UIButton *__unused sender) { [launcher showDiagnostics]; }];
         info.accessibilityLabel = [self text:@"About & Diagnostics"];
         info.accessibilityIdentifier = info.accessibilityLabel;
-        [info.widthAnchor constraintEqualToConstant:48].active = YES;
-        [self styleRow:info selected:NO];
+        [self styleNavigationIcon:info];
         [bar addArrangedSubview:info];
     }
     self.settingsHeader = bar;
@@ -1264,7 +1251,7 @@ static NSString *CategoryIcon(CUSettingsCategory category) {
     BOOL index = self.showingCategoryIndex;
     NSString *back = (!self.settingsConsole && !index && ![self enteredFromShortcut]) ? [self text:@"Settings"] :
         (self.fromPause ? [self text:@"Back"] : [self text:@"Launcher"]);
-    [self addHeaderWithBack:back about:YES];
+    [self addHeaderWithBack:back textBack:NO about:YES];
     NSString *title = index ? (self.fromPause ? [self text:@"Quick settings"] : [self text:@"Settings"]) :
         [self text:CUSettingsCategoryTitle(self.category)];
     UILabel *heading = [self label:title style:UIFontTextStyleLargeTitle];
@@ -1275,6 +1262,7 @@ static NSString *CategoryIcon(CUSettingsCategory category) {
             @"Some settings could not be read. Their defaults are shown until you change those settings."]
             style:UIFontTextStyleFootnote]];
     if (index || self.settingsConsole) [self addCategoryPickerInConsole:self.settingsConsole categories:visible];
+    if (self.railHeading) self.columnHeadingHeight = [self.railHeading.heightAnchor constraintEqualToAnchor:heading.heightAnchor];
     if (index) {
         [self focusNamed:focus ?: [self text:CUSettingsCategoryTitle(visible.firstObject.integerValue)]];
         return;
@@ -1304,21 +1292,28 @@ static NSString *CategoryIcon(CUSettingsCategory category) {
         categories.backgroundColor = self.palette.surface;
         categories.layer.cornerRadius = 16;
         categories.layer.cornerCurve = kCACornerCurveContinuous;
-        categories.translatesAutoresizingMaskIntoConstraints = NO;
+        UILabel *heading = [self label:[self text:self.fromPause ? @"Quick settings" : @"Settings"]
+                                  style:UIFontTextStyleLargeTitle];
+        heading.accessibilityTraits |= UIAccessibilityTraitHeader;
+        self.railHeading = heading;
+        UIStackView *railContent = [[UIStackView alloc] initWithArrangedSubviews:@[heading, categories]];
+        railContent.axis = UILayoutConstraintAxisVertical;
+        railContent.spacing = self.pageStack.spacing;
+        railContent.translatesAutoresizingMaskIntoConstraints = NO;
         self.settingsRail = [CULauncherScrollView new];
         self.settingsRail.contentInsetAdjustmentBehavior = UIScrollViewContentInsetAdjustmentNever;
         self.railPane = [[UIStackView alloc] initWithArrangedSubviews:@[self.settingsRail]];
         self.railPane.axis = UILayoutConstraintAxisVertical;
         [self.columns insertArrangedSubview:self.railPane atIndex:0];
-        [self.settingsRail addSubview:categories];
+        [self.settingsRail addSubview:railContent];
         UILayoutGuide *content = self.settingsRail.contentLayoutGuide;
         UILayoutGuide *frame = self.settingsRail.frameLayoutGuide;
         [NSLayoutConstraint activateConstraints:@[
             [content.widthAnchor constraintEqualToAnchor:frame.widthAnchor],
-            [categories.topAnchor constraintEqualToAnchor:content.topAnchor constant:20],
-            [categories.bottomAnchor constraintEqualToAnchor:content.bottomAnchor constant:-16],
-            [categories.leadingAnchor constraintEqualToAnchor:content.leadingAnchor constant:16],
-            [categories.trailingAnchor constraintEqualToAnchor:content.trailingAnchor constant:-8]]];
+            [railContent.topAnchor constraintEqualToAnchor:content.topAnchor constant:20],
+            [railContent.bottomAnchor constraintEqualToAnchor:content.bottomAnchor constant:-16],
+            [railContent.leadingAnchor constraintEqualToAnchor:content.leadingAnchor constant:16],
+            [railContent.trailingAnchor constraintEqualToAnchor:content.trailingAnchor constant:-8]]];
     }
     for (NSNumber *value in visible) {
         CUSettingsCategory category = value.integerValue;
@@ -1404,7 +1399,7 @@ static NSString *CategoryIcon(CUSettingsCategory category) {
     if (page) {
         [self beginPageCentered:NO];
         NSString *back = page.backTitle ? [self text:page.backTitle] : page.presses ? [self text:@"Cancel"] : [self text:@"Back"];
-        [self addHeaderWithBack:back about:NO];
+        [self addHeaderWithBack:back textBack:page.backTitle != nil || page.presses != nil about:NO];
         page.build(self.builder);
         if (identifier) [self focusNamed:identifier];
         else [self focusButton:self.focusable.firstObject scroll:NO];

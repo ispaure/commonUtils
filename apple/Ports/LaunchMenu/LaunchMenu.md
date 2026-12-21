@@ -34,9 +34,10 @@ accessibility text sizes stack them. The primary action sits above the grouped
 settings and diagnostics links. The title uses the port's palette, font and
 optional artwork.
 
-Settings and nested pages keep Back above the scrolling content. The rail and
-detail page share a bounded width on large displays, while narrow windows use
-one readable column with the same headings, settings values and touch targets.
+Settings and nested pages keep a circular Back control above the scrolling
+content. Actions such as Cancel keep their text label. On large displays, the
+Settings and category headings align the rail and detail columns. Narrow
+windows use one column with the same settings values and touch targets.
 
 | Condition | Layout |
 | --- | --- |
