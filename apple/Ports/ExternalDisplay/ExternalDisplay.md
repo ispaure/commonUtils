@@ -10,7 +10,8 @@ Generalized from NOLF2 (`ios_window.mm`: `GameExternalView`, `GameExternalScene`
 
 ## Adoption
 
-1. Compile `src/CUExternalDisplay.m` (ARC); add `apple/Ports/Common/include` and
+1. Compile `src/CUExternalDisplay.m` (ARC); add `ports/Common/include`,
+   `ports/ExternalDisplay/include` (the portable frame math, `CUDisplayFit.h`) and
    `apple/Ports/ExternalDisplay/include`; link `UIKit`, `QuartzCore`, `Metal` (for
    `CAMetalLayer`).
 2. Info.plist: `UIApplicationSupportsMultipleScenes` YES and a scene for

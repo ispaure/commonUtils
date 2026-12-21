@@ -1,12 +1,16 @@
-// Shared macros for the commonUtils Apple port modules (apple/Ports).
-// Every public header includes this file. Headers stay includable from C,
-// C++, Objective-C and Objective-C++; Objective-C declarations sit behind
-// __OBJC__ so plain C engines can include the same header.
+// Shared macros for the commonUtils port modules: the platform-neutral C core
+// (ports/), the Apple frontends (apple/Ports) and the Android JNI glue
+// (android/Ports). Every public header includes this file. Headers stay
+// includable from C, C++, Objective-C and Objective-C++; Objective-C
+// declarations sit behind __OBJC__ so plain C engines can include the same
+// header, and nothing here needs an Apple SDK.
 #ifndef CU_PORTS_BASE_H
 #define CU_PORTS_BASE_H
 
+#ifdef __APPLE__
 #include <Availability.h>
 #include <TargetConditionals.h>
+#endif
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>

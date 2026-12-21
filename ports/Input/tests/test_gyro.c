@@ -1,7 +1,7 @@
 // Host tests for the pure C gyro core (src/cu_gyro.c): Portal 2 world-yaw
 // equivalence (reference copied from portal2-ios runtime/ios/gyro_aim.c and
 // its checks), rejections, filters and the stateful clock.
-#include "CUGyroLook.h"
+#include "CUGyro.h"
 #include "cu_test.h"
 
 #include <string.h>

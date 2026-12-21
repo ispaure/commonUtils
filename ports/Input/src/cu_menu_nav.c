@@ -1,5 +1,5 @@
 // Pure C menu navigation core. See include/CUMenuNavigation.h.
-#include "CUMenuNavigation.h"
+#include "CUMenuNav.h"
 
 #include <string.h>
 

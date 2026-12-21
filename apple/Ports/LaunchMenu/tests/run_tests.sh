@@ -5,14 +5,15 @@
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 ports=$(cd "$here/../.." && pwd)
+core=$(cd "$ports/../../ports" && pwd)   # the platform-neutral C core
 out=${1:?usage: run_tests.sh <output dir>}
 mkdir -p "$out"
-inc="-I$ports/Common/include -I$ports/Input/include -I$ports/LaunchMenu/include"
+inc="-I$core/Common/include -I$core/Input/include -I$ports/Input/include -I$ports/LaunchMenu/include"
 warn="-Wall -Wextra -Werror"
 for sdk in iphoneos iphonesimulator; do
     target=arm64-apple-ios16.0
     [ "$sdk" = iphonesimulator ] && target=$target-simulator
-    for src in "$ports"/LaunchMenu/src/*.m "$ports"/LaunchMenu/src/*.c; do
+    for src in "$ports"/LaunchMenu/src/*.m "$ports"/LaunchMenu/src/*.c "$core"/Input/src/cu_menu_nav.c; do
         xcrun -sdk "$sdk" clang -fobjc-arc -fmodules -target "$target" $warn -Wunguarded-availability $inc \
             -c "$src" -o "$out/$(basename "$src").$sdk.o"
     done

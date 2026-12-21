@@ -6,9 +6,10 @@
 set -euo pipefail
 here="$(cd "$(dirname "$0")/.." && pwd)"
 ports="$(cd "$here/.." && pwd)"
+core="$(cd "$ports/../../ports" && pwd)"   # the platform-neutral C core
 out="${1:-${TMPDIR:-/tmp}/cu-input-check}"
 mkdir -p "$out"
-includes=(-I "$ports/Common/include" -I "$here/include")
+includes=(-I "$core/Common/include" -I "$core/Input/include" -I "$here/include")
 warnings=(-Wall -Wextra -Werror)
 status=0
 
@@ -27,12 +28,12 @@ compile() { # sdk target file extra...
 for pair in "iphoneos arm64-apple-ios16.0" "iphonesimulator arm64-apple-ios16.0-simulator"; do
     set -- $pair
     sdk="$1" target="$2"
-    for file in "$here"/src/*.c; do compile "$sdk" "$target" "$file" -std=c11; done
+    for file in "$core"/Input/src/*.c; do compile "$sdk" "$target" "$file" -std=c11; done
     for file in "$here"/src/*.m; do
         compile "$sdk" "$target" "$file" -fobjc-arc -fmodules -Wunguarded-availability -Wnullable-to-nonnull-conversion
     done
     header_status=0
-    for header in "$here"/include/*.h; do
+    for header in "$core"/Common/include/*.h "$core"/Input/include/*.h "$here"/include/*.h; do
         name="$(basename "$header")"
         for lang in c c++ objective-c objective-c++; do
             case "$lang" in

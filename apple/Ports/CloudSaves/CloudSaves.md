@@ -37,7 +37,7 @@ game has read its saves (`canRestore`); otherwise it waits for the next launch.
 ## Adoption
 
 1. Compile `src/CUCloudSaves.m`, `src/CUSaveSnapshot.m` (ARC) and
-   `src/cu_save_choose.c`; add `apple/Ports/Common/include` and
+   `src/cu_save_choose.c`; add `ports/Common/include` and
    `apple/Ports/CloudSaves/include`; link `CloudKit`, `UIKit`, `QuartzCore`.
 2. Entitlements: `AppTemplate/iCloud.entitlements` (CloudKit service and the
    container). Builds signed without it keep sync unavailable.

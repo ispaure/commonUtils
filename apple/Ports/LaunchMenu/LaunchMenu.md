@@ -59,8 +59,9 @@ up, the focused category is selected.
 
 1. Compile `src/CULauncher.m` (ARC) and `src/CULaunchLayout.c` with the Input
    module's `src/CUInputDevices.m`, `src/CUMenuNavigation.m` and
-   `src/cu_menu_nav.c`. Include `apple/Ports/Common/include`,
-   `apple/Ports/Input/include` and `apple/Ports/LaunchMenu/include`. Link `UIKit`,
+   `ports/Input/src/cu_menu_nav.c`. Include `ports/Common/include`,
+   `ports/Input/include`, `apple/Ports/Input/include` and
+   `apple/Ports/LaunchMenu/include`. Link `UIKit`,
    `GameController` and `UniformTypeIdentifiers`.
 2. Describe the options and create the launcher:
 

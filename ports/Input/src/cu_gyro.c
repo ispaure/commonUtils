@@ -1,5 +1,5 @@
 // Pure C gyro look core. See include/CUGyroLook.h.
-#include "CUGyroLook.h"
+#include "CUGyro.h"
 
 #include <math.h>
 #include <string.h>

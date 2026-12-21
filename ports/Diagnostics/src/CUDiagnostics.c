@@ -7,7 +7,11 @@
 #include <fcntl.h>
 #include <limits.h>
 #include <pthread.h>
+#ifdef __APPLE__
 #include <removefile.h>
+#else
+#include <ftw.h>
+#endif
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -16,6 +20,23 @@
 #include <sys/stat.h>
 #include <time.h>
 #include <unistd.h>
+
+#ifndef __APPLE__
+static int cu_remove_entry(const char *path, const struct stat *info, int type, struct FTW *walk) {
+    (void)info;
+    (void)walk;
+    return type == FTW_DP ? rmdir(path) : unlink(path);
+}
+#endif
+
+// Deletes a folder and everything in it (removefile on Apple systems).
+static bool cu_remove_tree(const char *path) {
+#ifdef __APPLE__
+    return removefile(path, NULL, REMOVEFILE_RECURSIVE) == 0;
+#else
+    return nftw(path, cu_remove_entry, 16, FTW_DEPTH | FTW_PHYS) == 0;
+#endif
+}
 
 #define CU_DIAG_MESSAGE_LIMIT 2048
 #define CU_DIAG_REDACT_LIMIT 4096
@@ -66,7 +87,11 @@ const char *CUDiagPreviousDescription(CUDiagPrevious previous) {
     switch (previous) {
     case CU_DIAG_PREVIOUS_NONE: return "none";
     case CU_DIAG_PREVIOUS_CLEAN: return "quit normally";
+#ifdef __ANDROID__
+    case CU_DIAG_PREVIOUS_BACKGROUND: return "closed by Android in the background";
+#else
     case CU_DIAG_PREVIOUS_BACKGROUND: return "closed by iOS in the background";
+#endif
     case CU_DIAG_PREVIOUS_UNEXPECTED: return "stopped while in use (crash or kill)";
     }
     return "stopped while in use (crash or kill)";
@@ -958,7 +983,7 @@ int CUDiagPruneLaunchFolders(const char *directory, size_t keep, const char *cur
         if (snprintf(path, sizeof(path), "%s/%s", directory, launches[i].name) >= (int)sizeof(path)) continue;
         struct stat info;
         if (lstat(path, &info) != 0 || !S_ISDIR(info.st_mode)) continue;
-        if (removefile(path, NULL, REMOVEFILE_RECURSIVE) == 0) ++removed;
+        if (cu_remove_tree(path)) ++removed;
     }
     free(launches);
     return removed;

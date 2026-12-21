@@ -1,6 +1,6 @@
 // Host tests for the menu navigation core (src/cu_menu_nav.c) against
 // NOLF2's launcher -sampleNavigation semantics.
-#include "CUMenuNavigation.h"
+#include "CUMenuNav.h"
 #include "cu_test.h"
 
 // Reference: NOLF2's held mask and edge rule, per frame.

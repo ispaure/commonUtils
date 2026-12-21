@@ -5,9 +5,10 @@
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 ports=$(cd "$here/../.." && pwd)
+core=$(cd "$ports/../../ports" && pwd)   # the platform-neutral C core
 out=${1:?usage: run_tests.sh <output dir>}
 mkdir -p "$out"
-inc="-I$ports/Common/include -I$ports/CloudSaves/include"
+inc="-I$core/Common/include -I$ports/CloudSaves/include"
 warn="-Wall -Wextra -Werror"
 for sdk in iphoneos iphonesimulator; do
     target=arm64-apple-ios16.0

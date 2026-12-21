@@ -8,10 +8,11 @@ set -eu
 [ $# -ge 1 ] || { echo "usage: $0 SCRATCH [NOLF2_CHECKOUT]" >&2; exit 2; }
 here=$(cd "$(dirname "$0")/.." && pwd)
 ports=$(cd "$here/.." && pwd)
+core=$(cd "$ports/../../ports" && pwd)   # the platform-neutral C core
 out=$1
 mkdir -p "$out"
 [ -z "$(ls -A "$out")" ] || { echo "$out is not empty" >&2; exit 2; }
-flags="-Wall -Wextra -Werror -I$ports/Common/include -I$here/include"
+flags="-Wall -Wextra -Werror -I$core/Common/include -I$here/include"
 
 for sdk in iphoneos iphonesimulator; do
     target=arm64-apple-ios16.0

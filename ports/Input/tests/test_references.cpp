@@ -3,7 +3,7 @@
 // IOSAnalogLook / IOSRawMouseDelta / IOSPointerButtons (nolf2-ios
 // runtime/kernel/src/sys/ios/ios_touch_input.h, ios_pointer_buttons.h) and
 // NOLF's AppleGyroCalibration (nolf-ios apple/AppleGyroInput.h).
-#include "CUGyroLook.h"
+#include "CUGyro.h"
 #include "CUInputMath.h"
 #include "cu_test.h"
 

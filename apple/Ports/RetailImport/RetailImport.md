@@ -113,7 +113,7 @@ Progress text: `CURetailImport.Progress`, "Copying and checking %@".
 ## Adopt it
 
 1. Add `src/CURetailImport.m` (ARC) to the app target and
-   `apple/Ports/Common/include` and `apple/Ports/RetailImport/include` to the
+   `ports/Common/include` and `apple/Ports/RetailImport/include` to the
    header search paths. Link Foundation (CommonCrypto is in libSystem).
 2. Ship the manifest as a bundle resource and parse it at launch, or build it
    in code.

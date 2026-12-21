@@ -34,21 +34,23 @@ Naming:
 
 ## Adoption
 
-1. Add the sources. Use the pure C files on their own, or add the Objective-C service
-   you need together with them:
+1. Add the sources. The pure C files are the platform-neutral core in
+   [`ports/Input`](../../../ports/Ports.md) (shared with Android); use them on their own,
+   or add the Objective-C service you need together with them:
 
    | You need | Compile |
    | --- | --- |
-   | Stick, pointer and mouse-axis math | `src/cu_input_math.c` |
-   | Gyro aim | `src/cu_gyro.c`, `src/CUGyroLook.m` |
-   | Menu navigation | `src/cu_menu_nav.c`, `src/CUMenuNavigation.m` |
+   | Stick, pointer and mouse-axis math | `ports/Input/src/cu_input_math.c` |
+   | Gyro aim | `ports/Input/src/cu_gyro.c`, `src/CUGyroLook.m` |
+   | Menu navigation | `ports/Input/src/cu_menu_nav.c`, `src/CUMenuNavigation.m` |
    | Device monitor, pointer lock, gamepad snapshot | `src/CUInputDevices.m` |
    | Controller haptics | `src/CUControllerHaptics.m` |
    | Touch haptics | `src/CUTouchHaptics.m` |
    | Per-controller bindings | `src/CUControllerBindings.m` |
-   | Touch-control layouts | `src/cu_touch_layout.c` |
+   | Touch-control layouts | `ports/Input/src/cu_touch_layout.c` |
 
-2. Add the include directories `apple/Ports/Common/include` and `apple/Ports/Input/include`.
+2. Add the include directories `ports/Common/include`, `ports/Input/include` and
+   `apple/Ports/Input/include`.
 3. Compile the `.m` files with `-fobjc-arc`. They need no C++.
 4. Link `GameController`, `CoreHaptics`, `CoreMotion`, `UIKit`, `QuartzCore` and `Foundation`.
 5. Info.plist: no key is required. Core Motion rotation rates need no permission.
@@ -64,11 +66,13 @@ Naming:
 CMake sketch:
 
 ```cmake
+set(CU_CORE ${COMMON_UTILS}/ports)
 set(CU_PORTS ${COMMON_UTILS}/apple/Ports)
 target_sources(game PRIVATE
-    ${CU_PORTS}/Input/src/cu_input_math.c ${CU_PORTS}/Input/src/cu_gyro.c
+    ${CU_CORE}/Input/src/cu_input_math.c ${CU_CORE}/Input/src/cu_gyro.c
     ${CU_PORTS}/Input/src/CUGyroLook.m ${CU_PORTS}/Input/src/CUInputDevices.m)
-target_include_directories(game PRIVATE ${CU_PORTS}/Common/include ${CU_PORTS}/Input/include)
+target_include_directories(game PRIVATE ${CU_CORE}/Common/include ${CU_CORE}/Input/include
+    ${CU_PORTS}/Input/include)
 set_source_files_properties(${CU_PORTS}/Input/src/CUGyroLook.m ${CU_PORTS}/Input/src/CUInputDevices.m
     PROPERTIES COMPILE_FLAGS "-fobjc-arc")
 target_link_libraries(game PRIVATE "-framework GameController" "-framework CoreMotion" "-framework UIKit")

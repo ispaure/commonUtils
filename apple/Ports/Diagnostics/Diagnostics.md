@@ -11,9 +11,9 @@ The module has two layers:
 
 | File | Responsibility |
 | --- | --- |
-| [include/CUDiagnostics.h](include/CUDiagnostics.h), [src/CUDiagnostics.c](src/CUDiagnostics.c) | Plain C core: journal files, rotation, lock, redaction, previous-session classification, export copy, per-launch folder pruning. No Foundation. |
+| [CUDiagnostics.h](../../../ports/Diagnostics/include/CUDiagnostics.h), [CUDiagnostics.c](../../../ports/Diagnostics/src/CUDiagnostics.c) | Plain C core in `ports/Diagnostics`, shared with Android: journal files, rotation, lock, redaction, previous-session classification, export copy, per-launch folder pruning. No Foundation. |
 | [include/CUDiagnosticsSession.h](include/CUDiagnosticsSession.h), [src/CUDiagnosticsSession.m](src/CUDiagnosticsSession.m) | Foundation/UIKit layer: configuration, build identity, session header, export file, share sheet, optional lifecycle observation. iOS and macOS; the share sheet is iOS only. |
-| [tests/](tests/) | Host tests (C core, Foundation layer, NOLF2 shim) and device/Simulator compile checks. |
+| [tests/](tests/) | Host tests (Foundation layer, NOLF2 shim) and device/Simulator compile checks; the C core's tests run with `ports/tests/run_tests.sh`. |
 
 It was extracted from NOLF2 (`apple_diagnostics.mm`, the JSON-lines journal and
 export), Portal 2 (`diagnostics.c`, redaction and previous-session
@@ -133,10 +133,10 @@ Report contents stay English.
 
 ## Adopt the module
 
-1. Add sources `apple/Ports/Diagnostics/src/CUDiagnostics.c` and
+1. Add sources `ports/Diagnostics/src/CUDiagnostics.c` and
    `apple/Ports/Diagnostics/src/CUDiagnosticsSession.m` (compile the `.m` with
    `-fobjc-arc`). The C file needs no flags; plain C engines can link only it.
-2. Add include directories `apple/Ports/Common/include` and
+2. Add include directories `ports/Common/include`, `ports/Diagnostics/include` and
    `apple/Ports/Diagnostics/include`.
 3. Link Foundation (and UIKit on iOS). No Info.plist key is required;
    `CUSourceRevision` (see [AppTemplate](../AppTemplate/AppTemplate.md)) adds the

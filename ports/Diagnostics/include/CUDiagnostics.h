@@ -1,14 +1,14 @@
-// Private diagnostics journal for Apple ports: plain C core.
+// Private diagnostics journal for the game ports: plain C core (Apple and Android).
 //
 // One session file ("current") per process, the previous session's file
 // ("previous") kept beside it, an optional size bound that rotates the
 // current file into the previous one, redaction of user paths and
 // identifiers, previous-session classification and an export copy of both
 // files. Thread safe. No Foundation or UIKit: engines written in C or C++ call
-// it directly. CUDiagnosticsSession.h adds build identity, the export file and
-// the share sheet on top of this core.
+// it directly. Each platform adds build identity, the export file and sharing
+// on top: CUDiagnosticsSession (apple/Ports) and Diagnostics (android/Ports).
 //
-// Guide: apple/Ports/Diagnostics/Diagnostics.md
+// Guide: ports/Ports.md, apple/Ports/Diagnostics/Diagnostics.md
 #ifndef CU_DIAGNOSTICS_H
 #define CU_DIAGNOSTICS_H
 
@@ -31,7 +31,7 @@ typedef enum CUDiagFormat {
 typedef enum CUDiagPrevious {
     CU_DIAG_PREVIOUS_NONE = 0,       // no file from a previous session
     CU_DIAG_PREVIOUS_CLEAN = 1,      // a clean-exit marker was recorded
-    CU_DIAG_PREVIOUS_BACKGROUND = 2, // last marker: background (iOS closed it while suspended)
+    CU_DIAG_PREVIOUS_BACKGROUND = 2, // last marker: background (the system closed it while suspended)
     CU_DIAG_PREVIOUS_UNEXPECTED = 3, // last marker: active, or no marker (crash or kill while in use)
 } CUDiagPrevious;
 
@@ -182,7 +182,8 @@ CU_EXPORT size_t CUDiagPreviousPath(char *buffer, size_t size);
 CU_EXPORT CUDiagPrevious CUDiagClassify(const char *text, size_t length, const CUDiagConfig *config);
 // "none", "clean", "background", "unexpected".
 CU_EXPORT const char *CUDiagPreviousName(CUDiagPrevious previous);
-// English: "none", "quit normally", "closed by iOS in the background",
+// English: "none", "quit normally", "closed by iOS in the background" (Android:
+// "closed by Android in the background"),
 // "stopped while in use (crash or kill)".
 CU_EXPORT const char *CUDiagPreviousDescription(CUDiagPrevious previous);
 CU_EXPORT const char *CUDiagDefaultLifecycleName(CUDiagFormat format, CUDiagLifecycle state);
