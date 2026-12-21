@@ -93,8 +93,25 @@ static void test_check(void) {
     n = cu_touch_layout_check(&layouts[2], &area, 1, 40, 4, &corner, 1, issues, 8);
     CU_CHECK(n == 1 && issues[0].kind == CU_TOUCH_ISSUE_KEEP_OUT && issues[0].a == 2 && issues[0].b == 0);
     char text[96];
-    cu_touch_issue_describe(&layouts[2], issues[0], text, sizeof text);
+    cu_touch_placed placed[4];
+    CU_CHECK(cu_touch_layout_place(&layouts[2], &area, 1, placed) == 1);
+    CU_CHECK(strcmp(placed[2].name, "pause") == 0 && placed[2].action == PAUSE && placed[3].kind == CU_TOUCH_STICK);
+    CU_CHECK(placed[2].bounds.w == 667 && (placed[3].options & CU_TOUCH_MAY_OVERLAP));
+    cu_touch_issue_describe(placed, 4, layouts[2].context, issues[0], text, sizeof text);
     CU_CHECK(strcmp(text, "gameplay: pause covers keep-out area 0") == 0);
+    cu_touch_issue_describe(placed, 4, NULL, issues[0], text, sizeof text);
+    CU_CHECK(strcmp(text, "pause covers keep-out area 0") == 0);
+
+    // Placed controls a port computes itself are checked the same way: a key
+    // outside its panel, and one hidden (empty frame) that is skipped.
+    const cu_touch_rect panel = {0, 200, 400, 100};
+    const cu_touch_placed computed[] = {
+        {"accept", 1, CU_TOUCH_BUTTON, {300, 220, 60, 60}, panel, 0, 0},
+        {"back", 2, CU_TOUCH_BUTTON, {370, 220, 60, 60}, panel, 0, 0},
+        {"hidden", 3, CU_TOUCH_BUTTON, {0, 0, 0, 0}, panel, 0, 0},
+    };
+    n = cu_touch_check(computed, 3, 44, 4, NULL, 0, issues, 8);
+    CU_CHECK(n == 1 && issues[0].kind == CU_TOUCH_ISSUE_OUTSIDE && issues[0].a == 1);
 
     // Too small an area: the 132-point stick does not fit 100 points of height.
     const cu_touch_rect tiny = {0, 0, 300, 100};
@@ -102,6 +119,22 @@ static void test_check(void) {
     int outside = 0;
     for (unsigned i = 0; i < n && i < 8; ++i) outside += issues[i].kind == CU_TOUCH_ISSUE_OUTSIDE && issues[i].a == 3;
     CU_CHECK(outside == 1);
+
+    // Round controls are checked by distance: two 50-point discs whose boxes
+    // overlap at the corners are still 6 points apart.
+    const cu_touch_control discs[] = {
+        {"a", 0, CU_TOUCH_BUTTON, 0, 0, 0, 100, 100, 50, 0, 0, 0, CU_TOUCH_ROUND, 0},
+        {"b", 0, CU_TOUCH_BUTTON, 0, 0, 0, 140, 140, 50, 0, 0, 0, CU_TOUCH_ROUND, 0},
+    };
+    cu_touch_layout pair = {"gameplay", CU_TOUCH_ANY_POSTURE, 0, 0, 0, 0, discs, 2};
+    CU_CHECK(cu_touch_layout_check(&pair, &area, 1, 44, 4, NULL, 0, issues, 8) == 0);
+    CU_CHECK(cu_touch_layout_check(&pair, &area, 1, 44, 8, NULL, 0, issues, 8) == 1);
+    const cu_touch_control boxes[] = {
+        {"a", 0, CU_TOUCH_BUTTON, 0, 0, 0, 100, 100, 50, 0, 0, 0, 0, 0},
+        {"b", 0, CU_TOUCH_BUTTON, 0, 0, 0, 140, 140, 50, 0, 0, 0, CU_TOUCH_ROUND, 0},
+    };
+    pair.controls = boxes;
+    CU_CHECK(cu_touch_layout_check(&pair, &area, 1, 44, 4, NULL, 0, issues, 8) == 1);
 
     // Names: missing and repeated.
     const cu_touch_control named[] = {

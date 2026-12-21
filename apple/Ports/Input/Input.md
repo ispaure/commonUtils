@@ -308,7 +308,7 @@ saved: a layout change ships in a build.
   its `region`, an anchor `ax, ay` (fractions of the region, 0,0 top left), a centre
   offset `ox, oy` in points, a size `w, h` in points (`h` 0: same as `w`), the most it may
   grow to (`max_w`, `max_h`; 0: never grows), shared `options` (`CU_TOUCH_MAY_OVERHANG`,
-  `CU_TOUCH_MAY_OVERLAP`) and the port's own `flags`.
+  `CU_TOUCH_MAY_OVERLAP`, `CU_TOUCH_ROUND`: checked as a disc) and the port's own `flags`.
 - **A layout** (`cu_touch_layout`): context, postures, the smallest control area it fits
   (`min_w`, `min_h`), a `reference` shorter side and a `max_scale`. In a bigger area the
   layout scales by `shorter side / reference` (from 1 to `max_scale`): offsets scale, so
@@ -323,10 +323,18 @@ Calls:
   origin, points), in table order. A control in an empty or missing region gets an empty
   frame (hidden). Without `CU_TOUCH_MAY_OVERHANG`, a frame is moved back inside its region.
 - `cu_touch_control_frame`, `cu_touch_layout_scale`, `cu_touch_layout_find(layout, name)`.
-- `cu_touch_layout_check(layout, regions, n, min_target, gap, keep_out, k, issues, cap)`
-  for host tests: each control inside its region, at least `min_target` points each way,
-  `gap` points clear of the others and of the keep-out rectangles (a HUD counter, a stick's
-  rest circle), and named once. `cu_touch_issue_describe` prints an issue.
+- **Placed controls** (`cu_touch_placed`): what every layout produces for the current screen,
+  with name, action, kind, `frame`, the `bounds` it must stay in, options and flags.
+  `cu_touch_layout_place(layout, regions, n, placed)` resolves a table into them. A layout
+  fitted to the space by code (keys that shrink to fill a grid, a choice of one column or
+  two by the room left) fills them itself with the same names and kinds: it is still the
+  same format to the overlay and the checks. Prefer a table; compute where the fit itself
+  is the rule.
+- `cu_touch_check(placed, n, min_target, gap, keep_out, k, issues, cap)` for host tests:
+  each control inside its bounds, at least `min_target` points each way, `gap` points clear
+  of the others (two `CU_TOUCH_ROUND` controls by distance) and of the keep-out rectangles
+  (a HUD counter, a stick's rest circle), and named once. `cu_touch_layout_check` does the
+  same for a table. `cu_touch_issue_describe(placed, n, context, issue, …)` prints one.
 - `cu_touch_screens(&count)`: reference screens with their safe areas (iPhone SE,
   iPhone 16, 16 Pro Max, iPad mini, 11- and 13-inch iPads in both orientations; the Duo's
   cover, open display and tabletop panel). A port's layout test runs every layout on each

@@ -48,7 +48,8 @@ typedef unsigned cu_touch_posture;
 // Options the shared resolver and checker understand.
 enum {
     CU_TOUCH_MAY_OVERHANG = 1u << 0,   // may reach past its region (otherwise moved back inside)
-    CU_TOUCH_MAY_OVERLAP = 1u << 1     // may overlap other controls (a pad under buttons)
+    CU_TOUCH_MAY_OVERLAP = 1u << 1,    // may overlap other controls (a pad under buttons)
+    CU_TOUCH_ROUND = 1u << 2           // drawn and hit as a disc: checked by distance, not by its box
 };
 
 typedef struct {
@@ -101,11 +102,34 @@ CU_EXPORT const cu_touch_control *cu_touch_layout_find(const cu_touch_layout *la
 CU_EXPORT bool cu_touch_rect_empty(cu_touch_rect r);
 CU_EXPORT bool cu_touch_rect_intersects(cu_touch_rect a, cu_touch_rect b);
 
-// ---- Checking a layout (host tests) ----
+// ---- Placed controls: what every layout produces ----
+
+// A control at its place on the current screen. A table resolves into these
+// (cu_touch_layout_place); a port whose layout is fitted to the space by code
+// (a grid whose keys shrink to fit) fills them itself, with the same names,
+// kinds and options. Overlays draw and hit-test them, and the checker below
+// works on them, so every port's layouts are checked the same way.
+typedef struct {
+    const char *name;       // stable id, unique on the screen
+    int action;
+    cu_touch_kind kind;
+    cu_touch_rect frame;    // empty: hidden
+    cu_touch_rect bounds;   // the area it must stay inside (its region)
+    unsigned options;       // CU_TOUCH_MAY_* and CU_TOUCH_ROUND
+    unsigned flags;         // the port's own bits
+} cu_touch_placed;
+
+// Every control of the layout at its place, in table order, at the layout's
+// scale for region 0. `placed` holds layout->count entries. Returns the scale.
+CU_EXPORT double cu_touch_layout_place(const cu_touch_layout *layout, const cu_touch_rect *regions,
+                                       unsigned region_count, cu_touch_placed *placed);
+
+// ---- Checking placed controls (host tests) ----
 
 typedef enum {
-    CU_TOUCH_ISSUE_OUTSIDE,     // `a` reaches past its region (without CU_TOUCH_MAY_OVERHANG)
-    CU_TOUCH_ISSUE_OVERLAP,     // `a` and `b` are closer than the gap (neither may overlap)
+    CU_TOUCH_ISSUE_OUTSIDE,     // `a` reaches past its bounds (without CU_TOUCH_MAY_OVERHANG)
+    CU_TOUCH_ISSUE_OVERLAP,     // `a` and `b` are closer than the gap (neither may overlap; two
+                                // round controls by distance, others by their boxes)
     CU_TOUCH_ISSUE_SMALL,       // `a` is smaller than the minimum target in either direction
     CU_TOUCH_ISSUE_KEEP_OUT,    // `a` touches keep-out rectangle number `b`
     CU_TOUCH_ISSUE_NAME         // `a` has no name, or the same name as `b`
@@ -116,19 +140,25 @@ typedef struct {
     unsigned a, b;              // control indexes (b: the other control, or the keep-out rectangle)
 } cu_touch_issue;
 
-// Checks the layout in these regions: every control inside its region, at
-// least `min_target` points each way (44 is Apple's minimum), `gap` points
-// clear of the others and clear of the keep-out rectangles (a HUD counter, a
-// stick's rest circle). Hidden controls are skipped. Writes up to `capacity`
-// issues and returns how many there are in all.
+// Checks placed controls: each inside its bounds, at least `min_target`
+// points each way (44 is Apple's minimum), `gap` points clear of the others
+// and clear of the keep-out rectangles (a HUD counter, a stick's rest
+// circle), and named once. Hidden controls are skipped (names still count).
+// Writes up to `capacity` issues and returns how many there are in all.
+CU_EXPORT unsigned cu_touch_check(const cu_touch_placed *controls, unsigned count, double min_target, double gap,
+                                  const cu_touch_rect *keep_out, unsigned keep_out_count, cu_touch_issue *issues,
+                                  unsigned capacity);
+
+// The same for a table in these regions (cu_touch_layout_place, then cu_touch_check).
 CU_EXPORT unsigned cu_touch_layout_check(const cu_touch_layout *layout, const cu_touch_rect *regions,
                                          unsigned region_count, double min_target, double gap,
                                          const cu_touch_rect *keep_out, unsigned keep_out_count,
                                          cu_touch_issue *issues, unsigned capacity);
 
 // Describes an issue in English ("jump overlaps crouch"), for test output.
-CU_EXPORT void cu_touch_issue_describe(const cu_touch_layout *layout, cu_touch_issue issue, char *out,
-                                       unsigned capacity);
+// `context` prefixes it ("gameplay: ..."); NULL for none.
+CU_EXPORT void cu_touch_issue_describe(const cu_touch_placed *controls, unsigned count, const char *context,
+                                       cu_touch_issue issue, char *out, unsigned capacity);
 
 // ---- Reference screens (host tests) ----
 

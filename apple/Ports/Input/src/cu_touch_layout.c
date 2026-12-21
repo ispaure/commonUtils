@@ -79,30 +79,43 @@ const cu_touch_control *cu_touch_layout_find(const cu_touch_layout *layout, cons
     return NULL;
 }
 
-unsigned cu_touch_layout_check(const cu_touch_layout *layout, const cu_touch_rect *regions, unsigned region_count,
-                               double min_target, double gap, const cu_touch_rect *keep_out, unsigned keep_out_count,
-                               cu_touch_issue *issues, unsigned capacity) {
-    if (!layout) return 0;
-    unsigned found = 0;
-#define CU_TOUCH_ISSUE(k, ia, ib)                                                \
-    do {                                                                         \
-        if (issues && found < capacity) issues[found] = (cu_touch_issue){k, ia, ib}; \
-        ++found;                                                                 \
-    } while (0)
-    const cu_touch_rect area = regions && region_count ? regions[0] : (cu_touch_rect){0, 0, 0, 0};
+double cu_touch_layout_place(const cu_touch_layout *layout, const cu_touch_rect *regions, unsigned region_count,
+                             cu_touch_placed *placed) {
+    if (!layout || !placed) return 1;
+    const cu_touch_rect none = {0, 0, 0, 0};
+    const cu_touch_rect area = regions && region_count ? regions[0] : none;
     const double scale = cu_touch_layout_scale(layout, area);
-    const double slack = .5;   // rounding of fractional layouts
     for (unsigned i = 0; i < layout->count; ++i) {
         const cu_touch_control *c = &layout->controls[i];
+        placed[i] = (cu_touch_placed){c->name, c->action, c->kind,
+                                      cu_touch_control_frame(c, regions, region_count, scale),
+                                      regions && c->region < region_count ? regions[c->region] : none, c->options,
+                                      c->flags};
+    }
+    return scale;
+}
+
+unsigned cu_touch_check(const cu_touch_placed *controls, unsigned count, double min_target, double gap,
+                        const cu_touch_rect *keep_out, unsigned keep_out_count, cu_touch_issue *issues,
+                        unsigned capacity) {
+    if (!controls) return 0;
+    unsigned found = 0;
+#define CU_TOUCH_ISSUE(k, ia, ib)                                                    \
+    do {                                                                             \
+        if (issues && found < capacity) issues[found] = (cu_touch_issue){k, ia, ib}; \
+        ++found;                                                                     \
+    } while (0)
+    const double slack = .5;   // rounding of fractional layouts
+    for (unsigned i = 0; i < count; ++i) {
+        const cu_touch_placed *c = &controls[i];
         if (!c->name || !*c->name) CU_TOUCH_ISSUE(CU_TOUCH_ISSUE_NAME, i, i);
-        for (unsigned j = 0; c->name && j < i; ++j)
-            if (layout->controls[j].name && strcmp(layout->controls[j].name, c->name) == 0)
-                CU_TOUCH_ISSUE(CU_TOUCH_ISSUE_NAME, i, j);
-        const cu_touch_rect f = cu_touch_control_frame(c, regions, region_count, scale);
+        for (unsigned j = 0; c->name && *c->name && j < i; ++j)
+            if (controls[j].name && strcmp(controls[j].name, c->name) == 0) CU_TOUCH_ISSUE(CU_TOUCH_ISSUE_NAME, i, j);
+        const cu_touch_rect f = c->frame, r = c->bounds;
         if (cu_touch_rect_empty(f)) continue;
-        const cu_touch_rect r = regions[c->region];
         if (!(c->options & CU_TOUCH_MAY_OVERHANG) &&
-            (f.x < r.x - slack || f.y < r.y - slack || f.x + f.w > r.x + r.w + slack || f.y + f.h > r.y + r.h + slack))
+            (cu_touch_rect_empty(r) || f.x < r.x - slack || f.y < r.y - slack || f.x + f.w > r.x + r.w + slack ||
+             f.y + f.h > r.y + r.h + slack))
             CU_TOUCH_ISSUE(CU_TOUCH_ISSUE_OUTSIDE, i, i);
         if (min_target > 0 && (f.w + slack < min_target || f.h + slack < min_target))
             CU_TOUCH_ISSUE(CU_TOUCH_ISSUE_SMALL, i, i);
@@ -110,33 +123,50 @@ unsigned cu_touch_layout_check(const cu_touch_layout *layout, const cu_touch_rec
             if (cu_touch_rect_intersects(inflate(f, -slack), keep_out[k])) CU_TOUCH_ISSUE(CU_TOUCH_ISSUE_KEEP_OUT, i, k);
         if (c->options & CU_TOUCH_MAY_OVERLAP) continue;
         for (unsigned j = 0; j < i; ++j) {
-            const cu_touch_control *o = &layout->controls[j];
-            if (o->options & CU_TOUCH_MAY_OVERLAP) continue;
-            const cu_touch_rect g = cu_touch_control_frame(o, regions, region_count, scale);
-            if (cu_touch_rect_intersects(inflate(f, gap / 2 - slack), inflate(g, gap / 2 - slack)))
-                CU_TOUCH_ISSUE(CU_TOUCH_ISSUE_OVERLAP, i, j);
+            const cu_touch_placed *o = &controls[j];
+            const cu_touch_rect g = o->frame;
+            if ((o->options & CU_TOUCH_MAY_OVERLAP) || cu_touch_rect_empty(g)) continue;
+            bool close;
+            if ((c->options & CU_TOUCH_ROUND) && (o->options & CU_TOUCH_ROUND)) {
+                const double dx = (f.x + f.w / 2) - (g.x + g.w / 2), dy = (f.y + f.h / 2) - (g.y + g.h / 2);
+                close = sqrt(dx * dx + dy * dy) + slack < (fmin(f.w, f.h) + fmin(g.w, g.h)) / 2 + gap;
+            } else {
+                close = cu_touch_rect_intersects(inflate(f, gap / 2 - slack), inflate(g, gap / 2 - slack));
+            }
+            if (close) CU_TOUCH_ISSUE(CU_TOUCH_ISSUE_OVERLAP, i, j);
         }
     }
 #undef CU_TOUCH_ISSUE
     return found;
 }
 
-void cu_touch_issue_describe(const cu_touch_layout *layout, cu_touch_issue issue, char *out, unsigned capacity) {
+unsigned cu_touch_layout_check(const cu_touch_layout *layout, const cu_touch_rect *regions, unsigned region_count,
+                               double min_target, double gap, const cu_touch_rect *keep_out, unsigned keep_out_count,
+                               cu_touch_issue *issues, unsigned capacity) {
+    if (!layout || !layout->count) return 0;
+    cu_touch_placed placed[layout->count];
+    cu_touch_layout_place(layout, regions, region_count, placed);
+    return cu_touch_check(placed, layout->count, min_target, gap, keep_out, keep_out_count, issues, capacity);
+}
+
+void cu_touch_issue_describe(const cu_touch_placed *controls, unsigned count, const char *context,
+                             cu_touch_issue issue, char *out, unsigned capacity) {
     if (!out || !capacity) return;
-    const unsigned count = layout ? layout->count : 0;
-    const char *a = issue.a < count && layout->controls[issue.a].name ? layout->controls[issue.a].name : "(unnamed)";
-    const char *b = issue.b < count && layout->controls[issue.b].name ? layout->controls[issue.b].name : "(unnamed)";
-    const char *context = layout && layout->context ? layout->context : "(no context)";
+    const char *a = controls && issue.a < count && controls[issue.a].name ? controls[issue.a].name : "(unnamed)";
+    const char *b = controls && issue.b < count && controls[issue.b].name ? controls[issue.b].name : "(unnamed)";
+    const char *prefix = context ? context : "", *colon = context ? ": " : "";
     switch (issue.kind) {
-        case CU_TOUCH_ISSUE_OUTSIDE: snprintf(out, capacity, "%s: %s reaches past its region", context, a); break;
-        case CU_TOUCH_ISSUE_OVERLAP: snprintf(out, capacity, "%s: %s overlaps %s", context, a, b); break;
-        case CU_TOUCH_ISSUE_SMALL: snprintf(out, capacity, "%s: %s is smaller than the minimum target", context, a); break;
+        case CU_TOUCH_ISSUE_OUTSIDE: snprintf(out, capacity, "%s%s%s reaches past its region", prefix, colon, a); break;
+        case CU_TOUCH_ISSUE_OVERLAP: snprintf(out, capacity, "%s%s%s overlaps %s", prefix, colon, a, b); break;
+        case CU_TOUCH_ISSUE_SMALL:
+            snprintf(out, capacity, "%s%s%s is smaller than the minimum target", prefix, colon, a);
+            break;
         case CU_TOUCH_ISSUE_KEEP_OUT:
-            snprintf(out, capacity, "%s: %s covers keep-out area %u", context, a, issue.b);
+            snprintf(out, capacity, "%s%s%s covers keep-out area %u", prefix, colon, a, issue.b);
             break;
         case CU_TOUCH_ISSUE_NAME:
-            if (issue.a == issue.b) snprintf(out, capacity, "%s: control %u has no name", context, issue.a);
-            else snprintf(out, capacity, "%s: %s is named twice", context, a);
+            if (issue.a == issue.b) snprintf(out, capacity, "%s%scontrol %u has no name", prefix, colon, issue.a);
+            else snprintf(out, capacity, "%s%s%s is named twice", prefix, colon, a);
             break;
     }
 }
