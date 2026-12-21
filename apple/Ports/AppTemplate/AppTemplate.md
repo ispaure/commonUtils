@@ -39,6 +39,7 @@ to NOLF2's).
 | `UILaunchScreen` | `{}` | Full-screen launch without a storyboard. |
 | `UIApplicationSupportsIndirectInputEvents` | true | Pointer and keyboard events through UIKit. |
 | `CADisableMinimumFrameDurationOnPhone` | true | ProMotion iPhones run above 60 Hz. |
+| `LSApplicationCategoryType`, `GCSupportsGameMode`, `LSSupportsGameMode` | `public.app-category.games`, true, true | Game Mode: iOS gives the game CPU and GPU priority and lower Bluetooth latency for controllers and AirPods while it is full screen. iOS only does this for an app that declares a games category (a port may use a subcategory such as `public.app-category.racing-games`) and Game Mode support (`GCSupportsGameMode` from iOS 18, `LSSupportsGameMode` from iOS 26). Ports that keep their own Info.plist run `cu_info_plist.py --check` on it in their tests. |
 | `UIStatusBarHidden`, `UIViewControllerBasedStatusBarAppearance` | true, true | Hidden at launch; view controllers return `prefersStatusBarHidden`. |
 | `UISupportedInterfaceOrientations` | Portrait, LandscapeLeft, LandscapeRight | iPhone. |
 | `UISupportedInterfaceOrientations~ipad` | all four | |
@@ -75,7 +76,8 @@ base's. `--remove` deletes a `/`-separated key path, e.g.
 `--remove UIRequiresFullScreen~ipad` or
 `--remove UIApplicationSceneManifest/UISceneConfigurations/UIWindowSceneSessionRoleExternalDisplayNonInteractive`.
 Every `@TOKEN@` left after removals must be defined, or the script exits 1
-naming the tokens. The output is an XML plist (`--binary` for binary) and is
+naming the tokens. `cu_info_plist.py --check Info.plist` exits 1 and names
+what keeps Game Mode off (missing games category or support keys). The output is an XML plist (`--binary` for binary) and is
 rewritten only when it changes. Ports that prefer a checked-in plist can
 generate it once and commit it; re-run the merge when the base changes.
 

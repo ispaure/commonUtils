@@ -2,6 +2,7 @@
 
 Run from apple/Ports/AppTemplate: python3 -m unittest discover -s tests
 """
+import contextlib
 from datetime import datetime, timedelta, timezone
 import io
 import json
@@ -332,6 +333,22 @@ class InfoPlistTests(unittest.TestCase):
             if shutil.which("plutil"):
                 subprocess.run(["plutil", "-lint", str(output)], check=True, capture_output=True)
             self.assertEqual(plistlib.loads(output.read_bytes())["CFBundleName"], "Port")
+
+    def test_game_mode_keys(self):
+        base = cu_info_plist.load(ROOT / "Info.base.plist")
+        self.assertEqual(cu_info_plist.game_mode_problems(base), [])
+        racing = dict(base, LSApplicationCategoryType="public.app-category.racing-games")
+        self.assertEqual(cu_info_plist.game_mode_problems(racing), [])
+        bare = {"LSApplicationCategoryType": "public.app-category.utilities", "GCSupportsGameMode": True}
+        self.assertEqual(len(cu_info_plist.game_mode_problems(bare)), 2)
+        with TemporaryDirectory() as folder:
+            path = Path(folder) / "Info.plist"
+            path.write_bytes(plistlib.dumps(bare))
+            with contextlib.redirect_stderr(io.StringIO()) as errors:
+                self.assertEqual(cu_info_plist.main(["--check", str(path)]), 1)
+            self.assertIn("LSSupportsGameMode is not true", errors.getvalue())
+            path.write_bytes(plistlib.dumps(base))
+            self.assertEqual(cu_info_plist.main(["--check", str(path)]), 0)
 
     def test_entitlements_template(self):
         template = cu_info_plist.load(ROOT / "iCloud.entitlements")
