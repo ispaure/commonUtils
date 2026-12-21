@@ -13,7 +13,8 @@ close by without a network, or **Host online** to share a private invite link.
 ## Join
 
 - **Scan QR code** opens the camera. Allow camera access, then point it at the
-  host's code. If you denied access, the app can open its settings page.
+  host's code. The scanner supports both light and dark backgrounds. If you denied
+  access, the app can open its settings page.
 - **Paste invite** uses a link the host shared, including online invites.
 - **Local Wi-Fi** lists rooms on your network. If none appear, join the host's
   Wi-Fi or hotspot, allow local network access, then refresh. You can also enter

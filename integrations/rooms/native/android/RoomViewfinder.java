@@ -211,7 +211,11 @@ public final class RoomViewfinder implements SurfaceHolder.Callback {
         try {
             invite = scanner.decode(new BinaryBitmap(new HybridBinarizer(image))).getText();
         } catch (ReaderException unreadable) {
-            return;
+            try {
+                invite = scanner.decode(new BinaryBitmap(new HybridBinarizer(image.invert()))).getText();
+            } catch (ReaderException unreadableInverted) {
+                return;
+            }
         } finally {
             scanner.reset();
         }
