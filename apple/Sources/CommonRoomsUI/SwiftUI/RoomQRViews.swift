@@ -21,6 +21,9 @@ public struct RoomQRCodeView: View
     public var maxSide: CGFloat
     public var style: RoomQRCodeStyle?
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var scenePhase
+
     public init(invite: RoomInvite, maxSide: CGFloat = 320, style: RoomQRCodeStyle? = nil)
     {
         self.invite = invite
@@ -29,12 +32,34 @@ public struct RoomQRCodeView: View
     }
 
     public var body: some View {
-        if let image = RoomQRCode.image(for: self.invite, style: self.style)
+        let tile = self.style.flatMap {
+            RoomQRCode.styledTile(for: self.invite.scanURL.absoluteString, style: $0, animate: !self.reduceMotion)
+        }
+        let image = tile.map { UIImage(cgImage: $0.image) } ?? RoomQRCode.image(for: self.invite, style: self.style)
+        if let image = image
         {
             Image(uiImage: image)
                 .interpolation(.none)
                 .resizable()
                 .scaledToFit()
+                .overlay(alignment: .topLeading) {
+                    if !self.reduceMotion, let badge = tile?.animation
+                    {
+                        GeometryReader { geometry in
+                            let region = badge.region
+                            TimelineView(.animation(minimumInterval: 0.2, paused: self.scenePhase != .active)) { time in
+                                let phase = Int(time.date.timeIntervalSinceReferenceDate * 5) % badge.frames.count
+                                Image(decorative: badge.frames[phase], scale: 1)
+                                    .interpolation(.none)
+                                    .resizable()
+                            }
+                            .frame(width: region.width * geometry.size.width, height: region.height * geometry.size.height)
+                            .position(x: region.midX * geometry.size.width, y: region.midY * geometry.size.height)
+                        }
+                        .accessibilityHidden(true)
+                        .allowsHitTesting(false)
+                    }
+                }
                 .frame(maxWidth: self.maxSide, maxHeight: self.maxSide)
                 .accessibilityLabel(Text(self.invite.url.absoluteString))
         }

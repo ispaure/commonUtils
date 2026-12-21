@@ -82,6 +82,13 @@ public struct RoomQRBadge: Sendable
     }
 }
 
+/// Badge-only frames aligned to their normalized rectangle inside the QR tile.
+public struct RoomQRAnimation
+{
+    public let region: CGRect
+    public let frames: [CGImage]
+}
+
 public enum RoomQRCode
 {
     private static let context = CIContext()
@@ -112,6 +119,13 @@ public enum RoomQRCode
     /// Draw a high-contrast tile around the original matrix, with a four-module quiet zone.
     public static func cgImage(for text: String, style: RoomQRCodeStyle) -> CGImage?
     {
+        self.styledTile(for: text, style: style, animate: false)?.image
+    }
+
+    /// Render the tile once and keep animation restricted to the badge's footprint.
+    public static func styledTile(for text: String, style: RoomQRCodeStyle, animate: Bool = true)
+        -> (image: CGImage, animation: RoomQRAnimation?)?
+    {
         guard let symbol = self.symbol(text, correctionLevel: style.badge == nil ? "M" : "Q"),
               let bitmap = self.context.createCGImage(symbol, from: symbol.extent) else { return nil }
         let side = bitmap.width
@@ -132,6 +146,11 @@ public enum RoomQRCode
         func dark(_ x: Int, _ y: Int) -> Bool { pixels[y * matrix.bytesPerRow + x] < 128 }
         guard let inset = (0...4).first(where: { dark($0, $0) }) else { return nil }
         let modules = side - 2 * inset
+        func module(_ x: Int, _ y: Int) -> Bool
+        {
+            (0..<modules).contains(x) && (0..<modules).contains(y) && dark(x + inset, y + inset)
+        }
+        let alignment = self.alignmentCenters(modules: modules)
         let last = modules - 7
         let scale = 12
         let border = self.quietZone
@@ -157,6 +176,32 @@ public enum RoomQRCode
             }
         }
 
+        func paintJoinedModule(_ x: Int, _ y: Int, color: CGColor)
+        {
+            // Round only corners with two light neighbors. Adjoining modules share a complete edge.
+            let west = !module(x - 1, y), east = !module(x + 1, y)
+            let north = !module(x, y - 1), south = !module(x, y + 1)
+            let nw = north && west ? 0.31 : 0
+            let ne = north && east ? 0.31 : 0
+            let se = south && east ? 0.31 : 0
+            let sw = south && west ? 0.31 : 0
+            let left = CGFloat(x), top = CGFloat(y), right = left + 1, bottom = top + 1
+            let path = CGMutablePath()
+            path.move(to: CGPoint(x: left + nw, y: top))
+            path.addLine(to: CGPoint(x: right - ne, y: top))
+            path.addQuadCurve(to: CGPoint(x: right, y: top + ne), control: CGPoint(x: right, y: top))
+            path.addLine(to: CGPoint(x: right, y: bottom - se))
+            path.addQuadCurve(to: CGPoint(x: right - se, y: bottom), control: CGPoint(x: right, y: bottom))
+            path.addLine(to: CGPoint(x: left + sw, y: bottom))
+            path.addQuadCurve(to: CGPoint(x: left, y: bottom - sw), control: CGPoint(x: left, y: bottom))
+            path.addLine(to: CGPoint(x: left, y: top + nw))
+            path.addQuadCurve(to: CGPoint(x: left + nw, y: top), control: CGPoint(x: left, y: top))
+            path.closeSubpath()
+            tile.setFillColor(color)
+            tile.addPath(path)
+            tile.fillPath()
+        }
+
         let span = Double(modules - 1)
         let gradient = (0..<modules).map { style.moduleColor(CGFloat($0) / CGFloat(span)) }
         var inks: [UInt32: CGColor] = [:]
@@ -176,7 +221,10 @@ public enum RoomQRCode
                     }
                 }
                 else { color = gradient[x] }
-                paint(x, y, radius: x == 6 || y == 6 ? 0 : 0.31, color: color)
+                let alignmentMark = alignment.contains { abs($0 - x) <= 2 }
+                    && alignment.contains { abs($0 - y) <= 2 }
+                if x == 6 || y == 6 || alignmentMark { paint(x, y, radius: 0, color: color) }
+                else { paintJoinedModule(x, y, color: color) }
             }
         }
         for (corner, origin) in [(0, 0), (last, 0), (0, last)].enumerated()
@@ -187,20 +235,25 @@ public enum RoomQRCode
             paint(x + 1, y + 1, side: 5, radius: 1.22, color: style.paperColor)
             paint(x + 2, y + 2, side: 3, radius: 0.80, color: finder)
         }
-        if let badge = style.badge, let region = self.badgeRegion(modules: modules)
-        {
-            self.draw(badge, in: region, on: tile, quietInk: style.paperColor)
-        }
-        return tile.makeImage()
+        guard let badge = style.badge, let region = self.badgeRegion(modules: modules, alignment: alignment)
+        else { return tile.makeImage().map { ($0, nil) } }
+        self.draw(badge, in: region, on: tile, quietInk: style.paperColor)
+        let animation = animate ? self.badgeAnimation(badge, region: region, scale: scale, border: border,
+                                                       edge: edge, paper: style.paperColor) : nil
+        return tile.makeImage().map { ($0, animation) }
     }
 
-    /// A central clear area for the mark, avoiding the QR version's alignment marks.
-    private static func badgeRegion(modules: Int) -> CGRect?
+    private static func alignmentCenters(modules: Int) -> [Int]
     {
         let version = (modules - 17) / 4
         let count = version / 7 + 2
         let step = version == 32 ? 26 : (4 * version + 2 * count + 1) / (2 * count - 2) * 2
-        let alignment = version == 1 ? [] : [6] + (0..<(count - 1)).map { modules - 7 - $0 * step }
+        return version == 1 ? [] : [6] + (0..<(count - 1)).map { modules - 7 - $0 * step }
+    }
+
+    /// A central clear area for the mark, avoiding the QR version's alignment marks.
+    private static func badgeRegion(modules: Int, alignment: [Int]) -> CGRect?
+    {
         // Prefer a smaller centred badge to moving a large badge across the code.
         for distance in 0...8
         {
@@ -222,7 +275,28 @@ public enum RoomQRCode
         return nil
     }
 
-    private static func draw(_ badge: RoomQRBadge, in region: CGRect, on context: CGContext, quietInk: CGColor)
+    private static func badgeAnimation(_ badge: RoomQRBadge, region: CGRect, scale: Int, border: Int,
+                                       edge: Int, paper: CGColor) -> RoomQRAnimation?
+    {
+        let size = Int(region.width) * scale
+        let origin = CGRect(x: 0, y: 0, width: region.width, height: region.height)
+        let frames = (0..<8).compactMap { phase -> CGImage? in
+            guard let image = CGContext(data: nil, width: size, height: size, bitsPerComponent: 8,
+                                        bytesPerRow: 0, space: RoomQRCodeStyle.colorSpace,
+                                        bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+            image.translateBy(x: 0, y: CGFloat(size))
+            image.scaleBy(x: CGFloat(scale), y: -CGFloat(scale))
+            self.draw(badge, in: origin, on: image, quietInk: paper, phase: phase)
+            return image.makeImage()
+        }
+        let ratio = CGFloat(scale) / CGFloat(edge)
+        let normalizedRegion = region.offsetBy(dx: CGFloat(border), dy: CGFloat(border))
+            .applying(CGAffineTransform(scaleX: ratio, y: ratio))
+        return frames.count == 8 ? RoomQRAnimation(region: normalizedRegion, frames: frames) : nil
+    }
+
+    private static func draw(_ badge: RoomQRBadge, in region: CGRect, on context: CGContext, quietInk: CGColor,
+                             phase: Int? = nil)
     {
         context.setFillColor(quietInk)
         context.fillEllipse(in: region)
@@ -237,7 +311,15 @@ public enum RoomQRCode
         {
             for (x, cell) in row.enumerated() where cell == "#" || cell == "+"
             {
-                context.setFillColor(cell == "#" ? ink : accent)
+                let color = cell == "#" ? ink : accent
+                let distance = phase.map { (x + y - $0 + 8) % 8 }
+                let glow = distance == 0 ? 0.52 : distance == 1 ? 0.20 : 0
+                if glow > 0, let channels = color.components
+                {
+                    context.setFillColor(CGColor(colorSpace: RoomQRCodeStyle.colorSpace,
+                                                 components: channels.prefix(3).map { $0 + (1 - $0) * glow } + [1]) ?? color)
+                }
+                else { context.setFillColor(color) }
                 let rect = CGRect(x: mark.minX + CGFloat(x) * unit, y: mark.minY + CGFloat(y) * unit,
                                   width: unit, height: unit)
                 context.fill(rect)
