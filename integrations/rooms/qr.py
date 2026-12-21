@@ -61,10 +61,19 @@ def qr_png(invite, style=PLAIN):
 
     code = segno.make_qr(invite, error=style.error)
     if style.rounded:
-        return _rounded_png(code, style)
+        return _rounded_png(code, style)[0]
     output = BytesIO()
     code.save(output, kind="png", scale=style.scale, border=style.border, **style.colors)
     return output.getvalue()
+
+
+def qr_frames(invite, style=PLAIN):
+    """Render reusable PNG frames with a fixed symbol and a shimmering badge."""
+    if not style.rounded or style.badge is None:
+        return (qr_png(invite, style),)
+    import segno
+
+    return _rounded_png(segno.make_qr(invite, error=style.error), style, animate=True)
 
 
 def _chunk(kind, data):
@@ -82,7 +91,7 @@ def _badge_region(modules, data):
     side = len(modules)
     for distance in range(9):
         offsets = ((0, 0),) if distance == 0 else ((0, -distance), (-distance, 0), (distance, 0), (0, distance))
-        for size in (9, 7):
+        for size in (7, 9):
             middle = (side - size) // 2
             for dx, dy in offsets:
                 x, y = middle + dx, middle + dy
@@ -93,7 +102,7 @@ def _badge_region(modules, data):
     return None
 
 
-def _rounded_png(code, style):
+def _rounded_png(code, style, *, animate=False):
     from segno import consts
 
     border = max(4, style.border)
@@ -106,14 +115,19 @@ def _rounded_png(code, style):
     side = len(code.matrix)
     gradient = [bytes(round(a + (b - a) * x / (side - 1)) for a, b in zip(ink, finder)) for x in range(side)]
 
-    def paint(x, y, size, radius, color):
+    def paint(x, y, size, radius, color, corners=(True, True, True, True)):
         left, top = round((x + border) * scale), round((y + border) * scale)
         edge = round(size * scale)
         radius *= scale
         for row in range(edge):
             corner = max(0., radius - min(row + .5, edge - row - .5))
             inset = round(radius - sqrt(radius * radius - corner * corner))
-            rows[top + row][3 * (left + inset):3 * (left + edge - inset)] = color * (edge - 2 * inset)
+            west, east = corners[:2] if row < edge / 2 else corners[2:]
+            first, last = inset if west else 0, edge - inset if east else edge
+            rows[top + row][3 * (left + first):3 * (left + last)] = color * (last - first)
+
+    def dark(x, y):
+        return 0 <= x < side and 0 <= y < side and bool(code.matrix[y][x])
 
     modules = tuple(code.matrix_iter(border=0, verbose=True))
     for y, row in enumerate(modules):
@@ -123,7 +137,9 @@ def _rounded_png(code, style):
                 color = alignment if module == consts.TYPE_ALIGNMENT_PATTERN_DARK else gradient[x]
                 if style.ink_at is not None and module == consts.TYPE_DATA_DARK:
                     color = _rgb(style.ink_at(x / (side - 1), y / (side - 1)))
-                paint(x, y, 1, radius, color)
+                west, east = not dark(x - 1, y), not dark(x + 1, y)
+                north, south = not dark(x, y - 1), not dark(x, y + 1)
+                paint(x, y, 1, radius, color, (north and west, north and east, south and west, south and east))
 
     last = side - 7
     for corner, (x, y) in enumerate(((0, 0), (last, 0), (0, last))):
@@ -131,6 +147,12 @@ def _rounded_png(code, style):
         paint(x, y, 7, 1.70, color)
         paint(x + 1, y + 1, 5, 1.22, paper)
         paint(x + 2, y + 2, 3, .80, color)
+
+    header = pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)
+
+    def png():
+        return (b"\x89PNG\r\n\x1a\n" + _chunk(b"IHDR", header)
+                + _chunk(b"IDAT", compress(b"".join(b"\0" + row for row in rows))) + _chunk(b"IEND", b""))
 
     data = {consts.TYPE_DATA_DARK, consts.TYPE_DATA_LIGHT}
     if style.badge is not None and (region := _badge_region(modules, data)):
@@ -141,11 +163,18 @@ def _rounded_png(code, style):
         padding = size * .203
         unit = (size - 2 * padding) / len(badge.rows)
         colors = {"#": _rgb(badge.ink), "+": _rgb(badge.accent)}
-        for row, cells in enumerate(badge.rows):
-            for column, cell in enumerate(cells):
-                if cell in colors:
-                    paint(x + padding + column * unit, y + padding + row * unit, unit, .05, colors[cell])
-
-    header = pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)
-    return (b"\x89PNG\r\n\x1a\n" + _chunk(b"IHDR", header)
-            + _chunk(b"IDAT", compress(b"".join(b"\0" + row for row in rows))) + _chunk(b"IEND", b""))
+        frames = []
+        for phase in range(8 if animate else 1):
+            for row, cells in enumerate(badge.rows):
+                for column, cell in enumerate(cells):
+                    if cell not in colors:
+                        continue
+                    color = colors[cell]
+                    if animate:
+                        distance = (row + column - phase) % 8
+                        glow = .52 if distance == 0 else .20 if distance == 1 else 0.
+                        color = bytes(round(channel + (255 - channel) * glow) for channel in color)
+                    paint(x + padding + column * unit, y + padding + row * unit, unit, .05, color)
+            frames.append(png())
+        return tuple(frames)
+    return (png(),)

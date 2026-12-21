@@ -48,6 +48,8 @@ contrast and test both short and long payloads at display size. The shared iOS
 and Android scanners retry an unreadable frame with inverted luminance.
 Validate the scanned result before connecting.
 
+Rounded QR styles join adjacent modules. `qr_frames(text, style)` supplies PNG frames that animate only the badge when the style includes one. Hosts can keep the still `qr_png` when Reduce Motion is enabled.
+
 ## Opening invite links
 
 Call `activation.listen(handler)` once the app can join; `handler(url)` may be a
