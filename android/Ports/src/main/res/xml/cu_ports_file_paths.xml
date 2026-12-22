@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Paths DiagnosticsFileProvider may serve: exported diagnostics reports. -->
+<paths>
+    <cache-path name="diagnostics" path="commonutils-diagnostics/" />
+</paths>

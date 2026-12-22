@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Merged into the port's app manifest. VIBRATE: controller rumble and touch haptics
+     (input). The provider serves diagnostics reports (DiagnosticsSharing) from
+     <cacheDir>/commonutils-diagnostics only. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <application>
+        <provider
+            android:name="io.github.ispaure.commonutils.ports.diagnostics.DiagnosticsFileProvider"
+            android:authorities="${applicationId}.commonutils.files"
+            android:exported="false"
+            android:grantUriPermissions="true" />
+    </application>
+</manifest>

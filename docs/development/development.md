@@ -39,7 +39,8 @@ See the [compatibility audit and deployment blockers](mobile-foundation.md).
 game ports, as a platform-neutral C core (touch layouts, menu navigation, input math,
 diagnostics journal, display fit) with [Apple](../../apple/Ports/Ports.md) frontends
 (iCloud saves, external display, launcher and settings, input, diagnostics, retail
-import, app template) and Android frontends.
+import, app template) and [Android](../../android/Ports/Ports.md) frontends (launcher
+and settings, input, retail import, diagnostics, external display).
 
 [Mobile test guide](mobile-testing.md): manually run the embedded Android/iOS
 smoke harness, inspect evidence and distinguish host checks from mobile results.

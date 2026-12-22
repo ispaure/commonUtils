@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The English texts of the iOS modules (LaunchMenu, Input, RetailImport, Diagnostics,
+     ExternalDisplay). A port translates them by defining the same names in its own
+     values-<locale>/strings.xml; resource merging prefers the app's values. -->
+<resources>
+    <!-- Settings categories (CUSettingsCategoryTitle), in display order, and their index summaries. -->
+    <string name="cu_category_touch">Touch</string>
+    <string name="cu_category_controller">Controller</string>
+    <string name="cu_category_keyboard">Keyboard &amp; mouse</string>
+    <string name="cu_category_display">Display</string>
+    <string name="cu_category_accessibility">Accessibility</string>
+    <string name="cu_category_progression">Saves &amp; Progression</string>
+    <string name="cu_category_touch_summary">Layout, movement and aim</string>
+    <string name="cu_category_controller_summary">Sticks, vibration and bindings</string>
+    <string name="cu_category_keyboard_summary">Key bindings and mouse sensitivity</string>
+    <string name="cu_category_display_summary">Picture and performance</string>
+    <string name="cu_category_accessibility_summary">Text, subtitles and motion</string>
+    <string name="cu_category_progression_summary">Saves and progress</string>
+
+    <!-- Launcher (CULauncher). -->
+    <string name="cu_launcher_play">Play</string>
+    <string name="cu_launcher_import">Import Game Files</string>
+    <string name="cu_launcher_settings">Settings</string>
+    <string name="cu_launcher_quick_settings">Quick settings</string>
+    <string name="cu_launcher_about">About &amp; Diagnostics</string>
+    <string name="cu_launcher_back">Back</string>
+    <string name="cu_launcher_launcher">Launcher</string>
+    <string name="cu_launcher_cancel">Cancel</string>
+    <string name="cu_launcher_resume">Resume game</string>
+    <string name="cu_launcher_increase">Increase</string>
+    <string name="cu_launcher_decrease">Decrease</string>
+    <string name="cu_launcher_off">Off</string>
+    <string name="cu_launcher_on">On</string>
+    <string name="cu_launcher_ok">OK</string>
+    <string name="cu_launcher_relaunch">Close and reopen the app to play again.</string>
+    <string name="cu_launcher_invalid_options">Some settings could not be read. Their defaults are shown until you change those settings.</string>
+    <string name="cu_launcher_preparing_import">Preparing game files…</string>
+    <string name="cu_launcher_cancel_import">Cancel Import</string>
+    <string name="cu_launcher_cancelling_import">Cancelling import…</string>
+    <string name="cu_launcher_import_cancelled">Import cancelled.</string>
+    <string name="cu_launcher_opening_folder">Opening the installation folder</string>
+    <string name="cu_launcher_diagnostics_note">Optional. Describe what happened and the steps to reproduce it. Include only details you want to share.</string>
+    <string name="cu_launcher_steps">Steps to reproduce</string>
+    <string name="cu_launcher_export">Export Diagnostics…</string>
+    <string name="cu_launcher_export_failed">Could not export diagnostics</string>
+    <string name="cu_launcher_export_failed_message">Check available storage, then try Export Diagnostics again.</string>
+
+    <!-- Input status line (CUInputStatusStrings). -->
+    <string name="cu_input_keyboard_connected">Keyboard connected</string>
+    <string name="cu_input_keyboard_disconnected">Keyboard disconnected</string>
+    <string name="cu_input_mouse_connected">Mouse connected</string>
+    <string name="cu_input_mouse_disconnected">Mouse disconnected</string>
+    <string name="cu_input_controller_connected">Controller connected</string>
+    <string name="cu_input_controller_disconnected">Controller disconnected</string>
+
+    <!-- Retail import errors (CURetailImport.Error.*); %1$s is the file or folder. -->
+    <string name="cu_retail_error_source_unavailable">Choose the folder that contains the game files.</string>
+    <string name="cu_retail_error_manifest_unavailable">The build\'s game file manifest is unavailable.</string>
+    <string name="cu_retail_error_busy">Game file storage is busy. Try importing again.</string>
+    <string name="cu_retail_error_missing_file">Missing or unreadable game file: %1$s</string>
+    <string name="cu_retail_error_missing_folder">Missing or linked game folder: %1$s</string>
+    <string name="cu_retail_error_duplicate_file">Duplicate or linked game file: %1$s</string>
+    <string name="cu_retail_error_mismatch">This file does not match the supported game files: %1$s</string>
+    <string name="cu_retail_error_incomplete_group">Incomplete game files in %1$s</string>
+    <string name="cu_retail_error_incompatible_group">Incompatible game files in %1$s</string>
+    <string name="cu_retail_error_insufficient_space">There is insufficient space for the game files. Free some storage and try again.</string>
+    <string name="cu_retail_error_io">Could not access %1$s (%2$s).</string>
+    <string name="cu_retail_error_cancelled">Import cancelled.</string>
+    <string name="cu_retail_game_files">the game files</string>
+    <string name="cu_retail_progress">Copying and checking %1$s</string>
+
+    <!-- Diagnostics and external display. -->
+    <string name="cu_diagnostics_share">Share diagnostics</string>
+    <string name="cu_external_display_cover">Playing on the external display</string>
+</resources>

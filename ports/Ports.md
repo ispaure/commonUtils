@@ -7,7 +7,7 @@ ones), in three layers:
 | --- | --- | --- | --- |
 | Core | `ports/` | C11, headers usable from C, C++ and Objective-C | any host, iOS, Android |
 | Apple frontends | [`apple/Ports`](../apple/Ports/Ports.md) | Objective-C (ARC) on UIKit and Apple frameworks | iOS 16+, macOS host tests |
-| Android frontends | `android/Ports` | Kotlin on Android Views, C JNI glue | Android 10 (API 29)+, arm64 |
+| Android frontends | [`android/Ports`](../android/Ports/Ports.md) | Kotlin on Android Views, C JNI glue | Android 10 (API 29)+, arm64 |
 
 The core holds the logic that does not depend on a platform: it decides, the frontends
 sample devices and draw. A rule fixed in the core (a touch layout's placement, a menu
@@ -25,7 +25,8 @@ platform and is tested once, on the host.
 
 The [Input guide](../apple/Ports/Input/Input.md) documents the touch layout format, menu
 navigation and gyro behaviour; the [Diagnostics guide](../apple/Ports/Diagnostics/Diagnostics.md)
-the journal format. Both describe the core API, which is the same on Android.
+the journal format. Both describe the core API, which is the same on
+[Android](../android/Ports/Ports.md).
 
 ## Building the core
 

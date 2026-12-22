@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Launcher: the view tag holding a control's identifier (iOS accessibilityIdentifier). -->
+    <item name="cu_launcher_identifier" type="id" />
+</resources>
