@@ -165,7 +165,8 @@ typedef CUSaveFiles *_Nullable (^CUSaveMerge)(CUSaveFiles *local, NSDate *_Nulla
 // without an account, offline, in a build not signed for the container, after
 // a fresh start or erase on this device, or when `canRestore` is NO.
 - (void)beforePlayFrom:(UIViewController *)presenter canRestore:(BOOL)canRestore proceed:(void (^)(void))proceed;
-// The "Erase Saved Games" button: confirms, then resets the game's data on
+// The "Erase Saved Games" button: confirms (then, with iCloud in the build,
+// asks whether iCloud's copy goes too), then resets the game's data on
 // this device to a fresh install (saves and the game's own settings; see
 // `keepsOnErase`, `alsoErases`), keeps what it removed as a dated "Erased"
 // backup and leaves the fresh-start marker. "This Device Only" (first, the

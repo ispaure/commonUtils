@@ -276,7 +276,12 @@ static NSDictionary<NSString *, NSDictionary<NSString *, NSString *> *> *BuiltIn
                 @"another device": @"jiné zařízení",
                 @"Date unavailable": @"Datum není k dispozici",
                 @"Erase Saved Games?": @"Smazat uložené hry?",
-                @"This Device Only keeps the iCloud copy for your other devices and turns iCloud Saves off here. This Device and iCloud also erases the iCloud copy; your other devices ask before following, and iCloud Saves → Restore Erased Saves brings it back.": @"Jen toto zařízení ponechá kopii na iCloudu pro vaše další zařízení a vypne zde Uložené hry na iCloudu. Toto zařízení a iCloud smaže i kopii na iCloudu; vaše další zařízení se před smazáním zeptají a Uložené hry na iCloudu → Obnovit smazané uložené hry ji vrátí.",
+                @"Erase…": @"Smazat…",
+                @"Erase": @"Smazat",
+                @"Erase the iCloud Copy Too?": @"Smazat i kopii na iCloudu?",
+                @"This Device Only keeps it for your other devices and turns iCloud Saves off here. With This Device and iCloud, they ask before erasing theirs.": @"„Jen toto zařízení“ ji ponechá pro vaše další zařízení a vypne zde Uložené hry na iCloudu. Při volbě „Toto zařízení a iCloud“ se vaše další zařízení před smazáním svých uložených her zeptají.",
+                @"Cancel": @"Zrušit",
+                @"OK": @"OK",
                 @"This resets the game to a fresh install: its saves and settings are erased. The launcher’s settings stay.": @"Hra se vrátí do stavu po instalaci: její uložené hry a nastavení budou smazány. Nastavení spouštěče zůstanou.",
                 @"This Device Only": @"Jen toto zařízení",
                 @"This Device and iCloud": @"Toto zařízení a iCloud",
@@ -285,21 +290,21 @@ static NSDictionary<NSString *, NSDictionary<NSString *, NSString *> *> *BuiltIn
                 @"Saved Games Not Erased": @"Uložené hry nebyly smazány",
                 @"Use the New Game": @"Použít novou hru",
                 @"iCloud now holds a newer game from %@, %@.": @"Na iCloudu je teď novější hra ze zařízení %@, %@.",
-                @"Using the new game replaces this device’s saves, keeping them as a backup on this device. Keep publishes this device’s saves to iCloud instead.": @"Použití nové hry nahradí uložené hry tohoto zařízení (zůstanou jako záloha na tomto zařízení). Ponechání místo toho nahraje uložené hry tohoto zařízení na iCloud.",
+                @"Use the New Game replaces this device’s saves, keeping them as a backup here. Keep This Device’s Saves uploads them to iCloud instead.": @"„Použít novou hru“ nahradí uložené hry tohoto zařízení (zůstanou zde jako záloha). „Ponechat uložené hry tohoto zařízení“ je místo toho nahraje na iCloud.",
                 @"Restore Erased Saves": @"Obnovit smazané uložené hry",
                 @"Restore Erased Saves?": @"Obnovit smazané uložené hry?",
                 @"Restoring replaces this device’s saves, keeping them as a backup on this device, and turns on iCloud Saves.": @"Obnovení nahradí uložené hry tohoto zařízení (zůstanou jako záloha na tomto zařízení) a zapne Uložené hry na iCloudu.",
                 @"No erased saves were found in iCloud.": @"Na iCloudu nebyly nalezeny žádné smazané uložené hry.",
                 @"Erase Saved Games Here Too?": @"Smazat uložené hry i zde?",
                 @"Saved games were erased on %@, %@.": @"Uložené hry byly smazány na zařízení %@, %@.",
-                @"Erase resets this device to a fresh install. Keep publishes this device’s saves to iCloud instead.": @"Smazání vrátí toto zařízení do stavu po instalaci. Ponechání místo toho nahraje uložené hry tohoto zařízení na iCloud.",
+                @"Erase This Device resets it to a fresh install. Keep This Device’s Saves uploads them to iCloud instead.": @"„Smazat toto zařízení“ ho vrátí do stavu po instalaci. „Ponechat uložené hry tohoto zařízení“ je místo toho nahraje na iCloud.",
                 @"Erase This Device": @"Smazat toto zařízení",
                 @"Keep This Device’s Saves": @"Ponechat uložené hry tohoto zařízení",
                 @"Saved games were erased on another device. Close and reopen the app to choose whether to erase them here.": @"Uložené hry byly smazány na jiném zařízení. Chcete-li zvolit, zda je smazat i zde, zavřete a znovu otevřete aplikaci.",
                 @"Try again when the upload finishes.": @"Zkuste to znovu, až nahrávání skončí.",
-                @"This device starts fresh. iCloud Saves is now off on this device; the iCloud copy is unchanged. To sync again, turn iCloud Saves back on in %@.": @"Toto zařízení začíná znovu. Uložené hry na iCloudu jsou na tomto zařízení vypnuté; kopie na iCloudu se nezměnila. Chcete-li znovu synchronizovat, zapněte Uložené hry na iCloudu v části %@.",
+                @"iCloud keeps its copy, and iCloud Saves is now off on this device. To sync again, turn it back on in %@.": @"iCloud si svou kopii ponechá a Uložené hry na iCloudu jsou na tomto zařízení vypnuté. Chcete-li znovu synchronizovat, zapněte je v části %@.",
                 @"This device starts fresh.": @"Toto zařízení začíná znovu.",
-                @"This device and iCloud start fresh. Your other devices ask before erasing theirs.": @"Toto zařízení i iCloud začínají znovu. Vaše další zařízení se před smazáním svých uložených her zeptají.",
+                @"Erased here and in iCloud. Your other devices ask before erasing theirs. To undo, choose iCloud Saves → Restore Erased Saves.": @"Smazáno zde i na iCloudu. Vaše další zařízení se před smazáním svých uložených her zeptají. Vrátit to můžete volbou Uložené hry na iCloudu → Obnovit smazané uložené hry.",
                 @"This device’s saves could not be erased.": @"Uložené hry tohoto zařízení se nepodařilo smazat.",
                 @"This device’s saves could not be read.": @"Uložené hry tohoto zařízení se nepodařilo načíst.",
                 @"Close and reopen the app to erase saves before the game starts.": @"Chcete-li smazat uložené hry před spuštěním hry, zavřete a znovu otevřete aplikaci.",
@@ -319,7 +324,12 @@ static NSDictionary<NSString *, NSDictionary<NSString *, NSString *> *> *BuiltIn
                 @"another device": @"anderes Gerät",
                 @"Date unavailable": @"Datum nicht verfügbar",
                 @"Erase Saved Games?": @"Spielstände löschen?",
-                @"This Device Only keeps the iCloud copy for your other devices and turns iCloud Saves off here. This Device and iCloud also erases the iCloud copy; your other devices ask before following, and iCloud Saves → Restore Erased Saves brings it back.": @"„Nur dieses Gerät“ behält die iCloud-Kopie für deine anderen Geräte und schaltet iCloud-Spielstände hier aus. „Dieses Gerät und iCloud“ löscht auch die iCloud-Kopie; deine anderen Geräte fragen, bevor sie folgen, und iCloud-Spielstände → Gelöschte Spielstände wiederherstellen holt sie zurück.",
+                @"Erase…": @"Löschen…",
+                @"Erase": @"Löschen",
+                @"Erase the iCloud Copy Too?": @"Auch die iCloud-Kopie löschen?",
+                @"This Device Only keeps it for your other devices and turns iCloud Saves off here. With This Device and iCloud, they ask before erasing theirs.": @"„Nur dieses Gerät“ behält sie für deine anderen Geräte und schaltet iCloud-Spielstände hier aus. Bei „Dieses Gerät und iCloud“ fragen deine anderen Geräte, bevor sie ihre Spielstände löschen.",
+                @"Cancel": @"Abbrechen",
+                @"OK": @"OK",
                 @"This resets the game to a fresh install: its saves and settings are erased. The launcher’s settings stay.": @"Das Spiel wird auf den Zustand nach der Installation zurückgesetzt: Spielstände und Einstellungen werden gelöscht. Die Einstellungen des Starters bleiben erhalten.",
                 @"This Device Only": @"Nur dieses Gerät",
                 @"This Device and iCloud": @"Dieses Gerät und iCloud",
@@ -328,21 +338,21 @@ static NSDictionary<NSString *, NSDictionary<NSString *, NSString *> *> *BuiltIn
                 @"Saved Games Not Erased": @"Spielstände nicht gelöscht",
                 @"Use the New Game": @"Neues Spiel verwenden",
                 @"iCloud now holds a newer game from %@, %@.": @"iCloud enthält jetzt ein neueres Spiel von %@, %@.",
-                @"Using the new game replaces this device’s saves, keeping them as a backup on this device. Keep publishes this device’s saves to iCloud instead.": @"Das neue Spiel ersetzt die Spielstände dieses Geräts (sie bleiben als Sicherung auf diesem Gerät). Behalten lädt stattdessen die Spielstände dieses Geräts in iCloud hoch.",
+                @"Use the New Game replaces this device’s saves, keeping them as a backup here. Keep This Device’s Saves uploads them to iCloud instead.": @"„Neues Spiel verwenden“ ersetzt die Spielstände dieses Geräts (sie bleiben hier als Sicherung). „Spielstände dieses Geräts behalten“ lädt sie stattdessen in iCloud hoch.",
                 @"Restore Erased Saves": @"Gelöschte Spielstände wiederherstellen",
                 @"Restore Erased Saves?": @"Gelöschte Spielstände wiederherstellen?",
                 @"Restoring replaces this device’s saves, keeping them as a backup on this device, and turns on iCloud Saves.": @"Die Wiederherstellung ersetzt die Spielstände dieses Geräts (sie bleiben als Sicherung auf diesem Gerät) und schaltet iCloud-Spielstände ein.",
                 @"No erased saves were found in iCloud.": @"In iCloud wurden keine gelöschten Spielstände gefunden.",
                 @"Erase Saved Games Here Too?": @"Spielstände auch hier löschen?",
                 @"Saved games were erased on %@, %@.": @"Die Spielstände wurden auf %@ gelöscht, %@.",
-                @"Erase resets this device to a fresh install. Keep publishes this device’s saves to iCloud instead.": @"Löschen setzt dieses Gerät auf den Zustand nach der Installation zurück. Behalten lädt stattdessen die Spielstände dieses Geräts in iCloud hoch.",
+                @"Erase This Device resets it to a fresh install. Keep This Device’s Saves uploads them to iCloud instead.": @"„Dieses Gerät löschen“ setzt es auf den Zustand nach der Installation zurück. „Spielstände dieses Geräts behalten“ lädt sie stattdessen in iCloud hoch.",
                 @"Erase This Device": @"Dieses Gerät löschen",
                 @"Keep This Device’s Saves": @"Spielstände dieses Geräts behalten",
                 @"Saved games were erased on another device. Close and reopen the app to choose whether to erase them here.": @"Die Spielstände wurden auf einem anderen Gerät gelöscht. Schließe die App und öffne sie erneut, um zu wählen, ob sie auch hier gelöscht werden.",
                 @"Try again when the upload finishes.": @"Versuche es erneut, wenn der Upload abgeschlossen ist.",
-                @"This device starts fresh. iCloud Saves is now off on this device; the iCloud copy is unchanged. To sync again, turn iCloud Saves back on in %@.": @"Dieses Gerät beginnt neu. iCloud-Spielstände sind auf diesem Gerät jetzt aus; die iCloud-Kopie bleibt unverändert. Um wieder zu synchronisieren, schalte iCloud-Spielstände unter %@ wieder ein.",
+                @"iCloud keeps its copy, and iCloud Saves is now off on this device. To sync again, turn it back on in %@.": @"iCloud behält seine Kopie, und iCloud-Spielstände sind auf diesem Gerät jetzt aus. Um wieder zu synchronisieren, schalte sie unter %@ wieder ein.",
                 @"This device starts fresh.": @"Dieses Gerät beginnt neu.",
-                @"This device and iCloud start fresh. Your other devices ask before erasing theirs.": @"Dieses Gerät und iCloud beginnen neu. Deine anderen Geräte fragen, bevor sie ihre Spielstände löschen.",
+                @"Erased here and in iCloud. Your other devices ask before erasing theirs. To undo, choose iCloud Saves → Restore Erased Saves.": @"Hier und in iCloud gelöscht. Deine anderen Geräte fragen, bevor sie ihre Spielstände löschen. Rückgängig machen: iCloud-Spielstände → Gelöschte Spielstände wiederherstellen.",
                 @"This device’s saves could not be erased.": @"Die Spielstände dieses Geräts konnten nicht gelöscht werden.",
                 @"This device’s saves could not be read.": @"Die Spielstände dieses Geräts konnten nicht gelesen werden.",
                 @"Close and reopen the app to erase saves before the game starts.": @"Schließe die App und öffne sie erneut, um Spielstände vor dem Spielstart zu löschen.",
@@ -362,7 +372,12 @@ static NSDictionary<NSString *, NSDictionary<NSString *, NSString *> *> *BuiltIn
                 @"another device": @"otro dispositivo",
                 @"Date unavailable": @"Fecha no disponible",
                 @"Erase Saved Games?": @"¿Borrar partidas guardadas?",
-                @"This Device Only keeps the iCloud copy for your other devices and turns iCloud Saves off here. This Device and iCloud also erases the iCloud copy; your other devices ask before following, and iCloud Saves → Restore Erased Saves brings it back.": @"Solo este dispositivo conserva la copia de iCloud para tus otros dispositivos y desactiva Partidas en iCloud aquí. Este dispositivo e iCloud también borra la copia de iCloud; tus otros dispositivos preguntarán antes de seguirlo, y Partidas en iCloud → Restaurar partidas borradas la recupera.",
+                @"Erase…": @"Borrar…",
+                @"Erase": @"Borrar",
+                @"Erase the iCloud Copy Too?": @"¿Borrar también la copia de iCloud?",
+                @"This Device Only keeps it for your other devices and turns iCloud Saves off here. With This Device and iCloud, they ask before erasing theirs.": @"«Solo este dispositivo» la conserva para tus otros dispositivos y desactiva aquí Partidas en iCloud. Con «Este dispositivo e iCloud», tus otros dispositivos preguntarán antes de borrar sus partidas.",
+                @"Cancel": @"Cancelar",
+                @"OK": @"Aceptar",
                 @"This resets the game to a fresh install: its saves and settings are erased. The launcher’s settings stay.": @"El juego vuelve al estado de una instalación nueva: se borran sus partidas guardadas y sus ajustes. Los ajustes del lanzador se conservan.",
                 @"This Device Only": @"Solo este dispositivo",
                 @"This Device and iCloud": @"Este dispositivo e iCloud",
@@ -371,21 +386,21 @@ static NSDictionary<NSString *, NSDictionary<NSString *, NSString *> *> *BuiltIn
                 @"Saved Games Not Erased": @"No se borraron las partidas guardadas",
                 @"Use the New Game": @"Usar la nueva partida",
                 @"iCloud now holds a newer game from %@, %@.": @"iCloud tiene ahora una partida más reciente de %@, %@.",
-                @"Using the new game replaces this device’s saves, keeping them as a backup on this device. Keep publishes this device’s saves to iCloud instead.": @"Usar la nueva partida reemplaza las partidas de este dispositivo (se guardan como copia de seguridad en este dispositivo). Conservar sube en su lugar las partidas de este dispositivo a iCloud.",
+                @"Use the New Game replaces this device’s saves, keeping them as a backup here. Keep This Device’s Saves uploads them to iCloud instead.": @"«Usar la nueva partida» reemplaza las partidas de este dispositivo (se guardan aquí como copia de seguridad). «Conservar las partidas de este dispositivo» las sube a iCloud en su lugar.",
                 @"Restore Erased Saves": @"Restaurar partidas borradas",
                 @"Restore Erased Saves?": @"¿Restaurar partidas borradas?",
                 @"Restoring replaces this device’s saves, keeping them as a backup on this device, and turns on iCloud Saves.": @"Restaurar reemplaza las partidas de este dispositivo (se guardan como copia de seguridad en este dispositivo) y activa Partidas en iCloud.",
                 @"No erased saves were found in iCloud.": @"No se encontraron partidas borradas en iCloud.",
                 @"Erase Saved Games Here Too?": @"¿Borrar también aquí las partidas guardadas?",
                 @"Saved games were erased on %@, %@.": @"Las partidas guardadas se borraron en %@, %@.",
-                @"Erase resets this device to a fresh install. Keep publishes this device’s saves to iCloud instead.": @"Borrar devuelve este dispositivo al estado de una instalación nueva. Conservar sube en su lugar las partidas de este dispositivo a iCloud.",
+                @"Erase This Device resets it to a fresh install. Keep This Device’s Saves uploads them to iCloud instead.": @"«Borrar este dispositivo» lo devuelve al estado de una instalación nueva. «Conservar las partidas de este dispositivo» las sube a iCloud en su lugar.",
                 @"Erase This Device": @"Borrar este dispositivo",
                 @"Keep This Device’s Saves": @"Conservar las partidas de este dispositivo",
                 @"Saved games were erased on another device. Close and reopen the app to choose whether to erase them here.": @"Las partidas guardadas se borraron en otro dispositivo. Cierra y vuelve a abrir la app para elegir si borrarlas también aquí.",
                 @"Try again when the upload finishes.": @"Inténtalo de nuevo cuando termine la subida.",
-                @"This device starts fresh. iCloud Saves is now off on this device; the iCloud copy is unchanged. To sync again, turn iCloud Saves back on in %@.": @"Este dispositivo empieza de cero. Partidas en iCloud está desactivado en este dispositivo; la copia de iCloud no ha cambiado. Para volver a sincronizar, activa de nuevo Partidas en iCloud en %@.",
+                @"iCloud keeps its copy, and iCloud Saves is now off on this device. To sync again, turn it back on in %@.": @"iCloud conserva su copia y Partidas en iCloud está desactivado en este dispositivo. Para volver a sincronizar, actívalo de nuevo en %@.",
                 @"This device starts fresh.": @"Este dispositivo empieza de cero.",
-                @"This device and iCloud start fresh. Your other devices ask before erasing theirs.": @"Este dispositivo e iCloud empiezan de cero. Tus otros dispositivos preguntarán antes de borrar sus partidas.",
+                @"Erased here and in iCloud. Your other devices ask before erasing theirs. To undo, choose iCloud Saves → Restore Erased Saves.": @"Borrado aquí y en iCloud. Tus otros dispositivos preguntarán antes de borrar sus partidas. Para deshacerlo, elige Partidas en iCloud → Restaurar partidas borradas.",
                 @"This device’s saves could not be erased.": @"No se pudieron borrar las partidas de este dispositivo.",
                 @"This device’s saves could not be read.": @"No se pudieron leer las partidas de este dispositivo.",
                 @"Close and reopen the app to erase saves before the game starts.": @"Cierra y vuelve a abrir la app para borrar las partidas antes de que empiece el juego.",
@@ -405,7 +420,12 @@ static NSDictionary<NSString *, NSDictionary<NSString *, NSString *> *> *BuiltIn
                 @"another device": @"autre appareil",
                 @"Date unavailable": @"Date indisponible",
                 @"Erase Saved Games?": @"Effacer les sauvegardes ?",
-                @"This Device Only keeps the iCloud copy for your other devices and turns iCloud Saves off here. This Device and iCloud also erases the iCloud copy; your other devices ask before following, and iCloud Saves → Restore Erased Saves brings it back.": @"Cet appareil uniquement conserve la copie iCloud pour vos autres appareils et désactive Sauvegardes iCloud ici. Cet appareil et iCloud efface aussi la copie iCloud ; vos autres appareils demanderont avant de suivre, et Sauvegardes iCloud → Restaurer les sauvegardes effacées la récupère.",
+                @"Erase…": @"Effacer…",
+                @"Erase": @"Effacer",
+                @"Erase the iCloud Copy Too?": @"Effacer aussi la copie iCloud ?",
+                @"This Device Only keeps it for your other devices and turns iCloud Saves off here. With This Device and iCloud, they ask before erasing theirs.": @"« Cet appareil uniquement » la conserve pour vos autres appareils et désactive Sauvegardes iCloud ici. Avec « Cet appareil et iCloud », vos autres appareils demanderont avant d’effacer leurs sauvegardes.",
+                @"Cancel": @"Annuler",
+                @"OK": @"OK",
                 @"This resets the game to a fresh install: its saves and settings are erased. The launcher’s settings stay.": @"Le jeu revient à l’état d’une nouvelle installation : ses sauvegardes et ses réglages sont effacés. Les réglages du lanceur sont conservés.",
                 @"This Device Only": @"Cet appareil uniquement",
                 @"This Device and iCloud": @"Cet appareil et iCloud",
@@ -414,21 +434,21 @@ static NSDictionary<NSString *, NSDictionary<NSString *, NSString *> *> *BuiltIn
                 @"Saved Games Not Erased": @"Sauvegardes non effacées",
                 @"Use the New Game": @"Utiliser la nouvelle partie",
                 @"iCloud now holds a newer game from %@, %@.": @"iCloud contient maintenant une partie plus récente de %@, %@.",
-                @"Using the new game replaces this device’s saves, keeping them as a backup on this device. Keep publishes this device’s saves to iCloud instead.": @"Utiliser la nouvelle partie remplace les sauvegardes de cet appareil (elles restent en copie de secours sur cet appareil). Conserver publie plutôt les sauvegardes de cet appareil sur iCloud.",
+                @"Use the New Game replaces this device’s saves, keeping them as a backup here. Keep This Device’s Saves uploads them to iCloud instead.": @"« Utiliser la nouvelle partie » remplace les sauvegardes de cet appareil (elles restent ici en copie de secours). « Conserver les sauvegardes de cet appareil » les envoie plutôt sur iCloud.",
                 @"Restore Erased Saves": @"Restaurer les sauvegardes effacées",
                 @"Restore Erased Saves?": @"Restaurer les sauvegardes effacées ?",
                 @"Restoring replaces this device’s saves, keeping them as a backup on this device, and turns on iCloud Saves.": @"La restauration remplace les sauvegardes de cet appareil (elles restent en copie de secours sur cet appareil) et active Sauvegardes iCloud.",
                 @"No erased saves were found in iCloud.": @"Aucune sauvegarde effacée n’a été trouvée sur iCloud.",
                 @"Erase Saved Games Here Too?": @"Effacer aussi les sauvegardes ici ?",
                 @"Saved games were erased on %@, %@.": @"Les sauvegardes ont été effacées sur %@, %@.",
-                @"Erase resets this device to a fresh install. Keep publishes this device’s saves to iCloud instead.": @"Effacer remet cet appareil à l’état d’une nouvelle installation. Conserver publie plutôt les sauvegardes de cet appareil sur iCloud.",
+                @"Erase This Device resets it to a fresh install. Keep This Device’s Saves uploads them to iCloud instead.": @"« Effacer cet appareil » le remet à l’état d’une nouvelle installation. « Conserver les sauvegardes de cet appareil » les envoie plutôt sur iCloud.",
                 @"Erase This Device": @"Effacer cet appareil",
                 @"Keep This Device’s Saves": @"Conserver les sauvegardes de cet appareil",
                 @"Saved games were erased on another device. Close and reopen the app to choose whether to erase them here.": @"Les sauvegardes ont été effacées sur un autre appareil. Fermez et rouvrez l’app pour choisir de les effacer ici aussi ou non.",
                 @"Try again when the upload finishes.": @"Réessayez une fois l’envoi terminé.",
-                @"This device starts fresh. iCloud Saves is now off on this device; the iCloud copy is unchanged. To sync again, turn iCloud Saves back on in %@.": @"Cet appareil repart de zéro. Sauvegardes iCloud est désormais désactivé sur cet appareil ; la copie iCloud est inchangée. Pour synchroniser à nouveau, réactivez Sauvegardes iCloud dans %@.",
+                @"iCloud keeps its copy, and iCloud Saves is now off on this device. To sync again, turn it back on in %@.": @"iCloud garde sa copie, et Sauvegardes iCloud est désormais désactivé sur cet appareil. Pour synchroniser à nouveau, réactivez-le dans %@.",
                 @"This device starts fresh.": @"Cet appareil repart de zéro.",
-                @"This device and iCloud start fresh. Your other devices ask before erasing theirs.": @"Cet appareil et iCloud repartent de zéro. Vos autres appareils demanderont avant d’effacer leurs sauvegardes.",
+                @"Erased here and in iCloud. Your other devices ask before erasing theirs. To undo, choose iCloud Saves → Restore Erased Saves.": @"Effacé ici et sur iCloud. Vos autres appareils demanderont avant d’effacer leurs sauvegardes. Pour annuler, choisissez Sauvegardes iCloud → Restaurer les sauvegardes effacées.",
                 @"This device’s saves could not be erased.": @"Les sauvegardes de cet appareil n’ont pas pu être effacées.",
                 @"This device’s saves could not be read.": @"Les sauvegardes de cet appareil n’ont pas pu être lues.",
                 @"Close and reopen the app to erase saves before the game starts.": @"Fermez et rouvrez l’app pour effacer les sauvegardes avant le début du jeu.",
@@ -448,7 +468,12 @@ static NSDictionary<NSString *, NSDictionary<NSString *, NSString *> *> *BuiltIn
                 @"another device": @"másik eszköz",
                 @"Date unavailable": @"A dátum nem érhető el",
                 @"Erase Saved Games?": @"Törlöd a mentéseket?",
-                @"This Device Only keeps the iCloud copy for your other devices and turns iCloud Saves off here. This Device and iCloud also erases the iCloud copy; your other devices ask before following, and iCloud Saves → Restore Erased Saves brings it back.": @"A Csak ez az eszköz megtartja az iCloud-másolatot a többi eszközödnek, és itt kikapcsolja az iCloud-mentéseket. Az Ez az eszköz és az iCloud az iCloud-másolatot is törli; a többi eszközöd rákérdez, mielőtt követné, és az iCloud-mentések → Törölt mentések visszaállítása visszahozza.",
+                @"Erase…": @"Törlés…",
+                @"Erase": @"Törlés",
+                @"Erase the iCloud Copy Too?": @"Az iCloud-másolatot is törlöd?",
+                @"This Device Only keeps it for your other devices and turns iCloud Saves off here. With This Device and iCloud, they ask before erasing theirs.": @"A „Csak ez az eszköz” megtartja a többi eszközöd számára, és itt kikapcsolja az iCloud-mentéseket. Az „Ez az eszköz és az iCloud” választásakor a többi eszközöd rákérdez, mielőtt törli a mentéseit.",
+                @"Cancel": @"Mégse",
+                @"OK": @"OK",
                 @"This resets the game to a fresh install: its saves and settings are erased. The launcher’s settings stay.": @"A játék visszaáll a friss telepítés állapotára: a mentései és a beállításai törlődnek. Az indító beállításai megmaradnak.",
                 @"This Device Only": @"Csak ez az eszköz",
                 @"This Device and iCloud": @"Ez az eszköz és az iCloud",
@@ -457,21 +482,21 @@ static NSDictionary<NSString *, NSDictionary<NSString *, NSString *> *> *BuiltIn
                 @"Saved Games Not Erased": @"A mentések nincsenek törölve",
                 @"Use the New Game": @"Az új játék használata",
                 @"iCloud now holds a newer game from %@, %@.": @"Az iCloudban most egy újabb játék van innen: %@, %@.",
-                @"Using the new game replaces this device’s saves, keeping them as a backup on this device. Keep publishes this device’s saves to iCloud instead.": @"Az új játék lecseréli az eszköz mentéseit (biztonsági másolatként megmaradnak ezen az eszközön). A megtartás helyette feltölti az eszköz mentéseit az iCloudba.",
+                @"Use the New Game replaces this device’s saves, keeping them as a backup here. Keep This Device’s Saves uploads them to iCloud instead.": @"„Az új játék használata” lecseréli az eszköz mentéseit (biztonsági másolatként itt maradnak). „Az eszköz mentéseinek megtartása” helyette feltölti őket az iCloudba.",
                 @"Restore Erased Saves": @"Törölt mentések visszaállítása",
                 @"Restore Erased Saves?": @"Visszaállítod a törölt mentéseket?",
                 @"Restoring replaces this device’s saves, keeping them as a backup on this device, and turns on iCloud Saves.": @"A visszaállítás lecseréli az eszköz mentéseit (biztonsági másolatként megmaradnak ezen az eszközön), és bekapcsolja az iCloud-mentéseket.",
                 @"No erased saves were found in iCloud.": @"Az iCloudban nem található törölt mentés.",
                 @"Erase Saved Games Here Too?": @"Itt is törlöd a mentéseket?",
                 @"Saved games were erased on %@, %@.": @"A mentések törölve lettek ezen: %@, %@.",
-                @"Erase resets this device to a fresh install. Keep publishes this device’s saves to iCloud instead.": @"A törlés visszaállítja ezt az eszközt a friss telepítés állapotára. A megtartás helyette feltölti az eszköz mentéseit az iCloudba.",
+                @"Erase This Device resets it to a fresh install. Keep This Device’s Saves uploads them to iCloud instead.": @"Az „Ez az eszköz törlése” visszaállítja a friss telepítés állapotára. „Az eszköz mentéseinek megtartása” helyette feltölti őket az iCloudba.",
                 @"Erase This Device": @"Ez az eszköz törlése",
                 @"Keep This Device’s Saves": @"Az eszköz mentéseinek megtartása",
                 @"Saved games were erased on another device. Close and reopen the app to choose whether to erase them here.": @"A mentések egy másik eszközön törölve lettek. Zárd be és nyisd meg újra az appot, hogy eldönthesd, itt is törlöd-e őket.",
                 @"Try again when the upload finishes.": @"Próbálja újra, ha a feltöltés befejeződött.",
-                @"This device starts fresh. iCloud Saves is now off on this device; the iCloud copy is unchanged. To sync again, turn iCloud Saves back on in %@.": @"Ez az eszköz elölről kezd. Az iCloud-mentések most ki vannak kapcsolva ezen az eszközön; az iCloud-másolat nem változott. Az újbóli szinkronizáláshoz kapcsold vissza az iCloud-mentéseket itt: %@.",
+                @"iCloud keeps its copy, and iCloud Saves is now off on this device. To sync again, turn it back on in %@.": @"Az iCloud megtartja a másolatát, és az iCloud-mentések most ki vannak kapcsolva ezen az eszközön. Az újbóli szinkronizáláshoz kapcsold vissza itt: %@.",
                 @"This device starts fresh.": @"Ez az eszköz elölről kezd.",
-                @"This device and iCloud start fresh. Your other devices ask before erasing theirs.": @"Ez az eszköz és az iCloud elölről kezd. A többi eszközöd rákérdez, mielőtt törli a mentéseit.",
+                @"Erased here and in iCloud. Your other devices ask before erasing theirs. To undo, choose iCloud Saves → Restore Erased Saves.": @"Törölve itt és az iCloudban. A többi eszközöd rákérdez, mielőtt törli a mentéseit. Visszavonás: iCloud-mentések → Törölt mentések visszaállítása.",
                 @"This device’s saves could not be erased.": @"Az eszköz mentéseit nem sikerült törölni.",
                 @"This device’s saves could not be read.": @"Az eszköz mentéseit nem sikerült beolvasni.",
                 @"Close and reopen the app to erase saves before the game starts.": @"Zárd be és nyisd meg újra az appot, hogy a játék indulása előtt törölhesd a mentéseket.",
@@ -491,7 +516,12 @@ static NSDictionary<NSString *, NSDictionary<NSString *, NSString *> *> *BuiltIn
                 @"another device": @"altro dispositivo",
                 @"Date unavailable": @"Data non disponibile",
                 @"Erase Saved Games?": @"Cancellare i salvataggi?",
-                @"This Device Only keeps the iCloud copy for your other devices and turns iCloud Saves off here. This Device and iCloud also erases the iCloud copy; your other devices ask before following, and iCloud Saves → Restore Erased Saves brings it back.": @"Solo questo dispositivo mantiene la copia su iCloud per gli altri tuoi dispositivi e disattiva qui i Salvataggi iCloud. Questo dispositivo e iCloud cancella anche la copia su iCloud; gli altri tuoi dispositivi chiederanno prima di seguirlo, e Salvataggi iCloud → Ripristina salvataggi cancellati la recupera.",
+                @"Erase…": @"Cancella…",
+                @"Erase": @"Cancella",
+                @"Erase the iCloud Copy Too?": @"Cancellare anche la copia su iCloud?",
+                @"This Device Only keeps it for your other devices and turns iCloud Saves off here. With This Device and iCloud, they ask before erasing theirs.": @"«Solo questo dispositivo» la mantiene per gli altri tuoi dispositivi e qui disattiva Salvataggi iCloud. Con «Questo dispositivo e iCloud», gli altri tuoi dispositivi chiederanno prima di cancellare i loro salvataggi.",
+                @"Cancel": @"Annulla",
+                @"OK": @"OK",
                 @"This resets the game to a fresh install: its saves and settings are erased. The launcher’s settings stay.": @"Il gioco torna come appena installato: i salvataggi e le impostazioni vengono cancellati. Le impostazioni del launcher restano.",
                 @"This Device Only": @"Solo questo dispositivo",
                 @"This Device and iCloud": @"Questo dispositivo e iCloud",
@@ -500,21 +530,21 @@ static NSDictionary<NSString *, NSDictionary<NSString *, NSString *> *> *BuiltIn
                 @"Saved Games Not Erased": @"Salvataggi non cancellati",
                 @"Use the New Game": @"Usa la nuova partita",
                 @"iCloud now holds a newer game from %@, %@.": @"iCloud ora contiene una partita più recente da %@, %@.",
-                @"Using the new game replaces this device’s saves, keeping them as a backup on this device. Keep publishes this device’s saves to iCloud instead.": @"Usare la nuova partita sostituisce i salvataggi di questo dispositivo (restano come backup su questo dispositivo). Mantieni invece pubblica su iCloud i salvataggi di questo dispositivo.",
+                @"Use the New Game replaces this device’s saves, keeping them as a backup here. Keep This Device’s Saves uploads them to iCloud instead.": @"«Usa la nuova partita» sostituisce i salvataggi di questo dispositivo (restano qui come backup). «Mantieni i salvataggi di questo dispositivo» li carica invece su iCloud.",
                 @"Restore Erased Saves": @"Ripristina salvataggi cancellati",
                 @"Restore Erased Saves?": @"Ripristinare i salvataggi cancellati?",
                 @"Restoring replaces this device’s saves, keeping them as a backup on this device, and turns on iCloud Saves.": @"Il ripristino sostituisce i salvataggi di questo dispositivo (restano come backup su questo dispositivo) e attiva Salvataggi iCloud.",
                 @"No erased saves were found in iCloud.": @"Nessun salvataggio cancellato trovato su iCloud.",
                 @"Erase Saved Games Here Too?": @"Cancellare i salvataggi anche qui?",
                 @"Saved games were erased on %@, %@.": @"I salvataggi sono stati cancellati su %@, %@.",
-                @"Erase resets this device to a fresh install. Keep publishes this device’s saves to iCloud instead.": @"Cancella riporta questo dispositivo come appena installato. Mantieni invece pubblica su iCloud i salvataggi di questo dispositivo.",
+                @"Erase This Device resets it to a fresh install. Keep This Device’s Saves uploads them to iCloud instead.": @"«Cancella questo dispositivo» lo riporta come appena installato. «Mantieni i salvataggi di questo dispositivo» li carica invece su iCloud.",
                 @"Erase This Device": @"Cancella questo dispositivo",
                 @"Keep This Device’s Saves": @"Mantieni i salvataggi di questo dispositivo",
                 @"Saved games were erased on another device. Close and reopen the app to choose whether to erase them here.": @"I salvataggi sono stati cancellati su un altro dispositivo. Chiudi e riapri l’app per scegliere se cancellarli anche qui.",
                 @"Try again when the upload finishes.": @"Riprova al termine del caricamento.",
-                @"This device starts fresh. iCloud Saves is now off on this device; the iCloud copy is unchanged. To sync again, turn iCloud Saves back on in %@.": @"Questo dispositivo riparte da zero. Salvataggi iCloud ora è disattivato su questo dispositivo; la copia su iCloud non è cambiata. Per sincronizzare di nuovo, riattiva Salvataggi iCloud in %@.",
+                @"iCloud keeps its copy, and iCloud Saves is now off on this device. To sync again, turn it back on in %@.": @"iCloud mantiene la sua copia e Salvataggi iCloud ora è disattivato su questo dispositivo. Per sincronizzare di nuovo, riattivalo in %@.",
                 @"This device starts fresh.": @"Questo dispositivo riparte da zero.",
-                @"This device and iCloud start fresh. Your other devices ask before erasing theirs.": @"Questo dispositivo e iCloud ripartono da zero. Gli altri tuoi dispositivi chiederanno prima di cancellare i loro salvataggi.",
+                @"Erased here and in iCloud. Your other devices ask before erasing theirs. To undo, choose iCloud Saves → Restore Erased Saves.": @"Cancellati qui e su iCloud. Gli altri tuoi dispositivi chiederanno prima di cancellare i loro salvataggi. Per annullare, scegli Salvataggi iCloud → Ripristina salvataggi cancellati.",
                 @"This device’s saves could not be erased.": @"Impossibile cancellare i salvataggi di questo dispositivo.",
                 @"This device’s saves could not be read.": @"Impossibile leggere i salvataggi di questo dispositivo.",
                 @"Close and reopen the app to erase saves before the game starts.": @"Chiudi e riapri l’app per cancellare i salvataggi prima che inizi il gioco.",
@@ -534,7 +564,12 @@ static NSDictionary<NSString *, NSDictionary<NSString *, NSString *> *> *BuiltIn
                 @"another device": @"inne urządzenie",
                 @"Date unavailable": @"Data niedostępna",
                 @"Erase Saved Games?": @"Usunąć zapisy gry?",
-                @"This Device Only keeps the iCloud copy for your other devices and turns iCloud Saves off here. This Device and iCloud also erases the iCloud copy; your other devices ask before following, and iCloud Saves → Restore Erased Saves brings it back.": @"Tylko to urządzenie zachowuje kopię w iCloud dla innych urządzeń i wyłącza tutaj Zapisy iCloud. To urządzenie i iCloud usuwa też kopię w iCloud; twoje inne urządzenia zapytają, zanim to zrobią, a Zapisy iCloud → Przywróć usunięte zapisy ją przywróci.",
+                @"Erase…": @"Usuń…",
+                @"Erase": @"Usuń",
+                @"Erase the iCloud Copy Too?": @"Usunąć też kopię w iCloud?",
+                @"This Device Only keeps it for your other devices and turns iCloud Saves off here. With This Device and iCloud, they ask before erasing theirs.": @"„Tylko to urządzenie” zachowuje ją dla Twoich innych urządzeń i wyłącza tu Zapisy iCloud. Po wybraniu „To urządzenie i iCloud” Twoje inne urządzenia zapytają, zanim usuną swoje zapisy.",
+                @"Cancel": @"Anuluj",
+                @"OK": @"OK",
                 @"This resets the game to a fresh install: its saves and settings are erased. The launcher’s settings stay.": @"Gra wróci do stanu po instalacji: jej zapisy i ustawienia zostaną usunięte. Ustawienia programu uruchamiającego pozostaną.",
                 @"This Device Only": @"Tylko to urządzenie",
                 @"This Device and iCloud": @"To urządzenie i iCloud",
@@ -543,21 +578,21 @@ static NSDictionary<NSString *, NSDictionary<NSString *, NSString *> *> *BuiltIn
                 @"Saved Games Not Erased": @"Nie usunięto zapisów gry",
                 @"Use the New Game": @"Użyj nowej gry",
                 @"iCloud now holds a newer game from %@, %@.": @"W iCloud jest teraz nowsza gra z urządzenia %@, %@.",
-                @"Using the new game replaces this device’s saves, keeping them as a backup on this device. Keep publishes this device’s saves to iCloud instead.": @"Użycie nowej gry zastąpi zapisy tego urządzenia (zostaną jako kopia zapasowa na tym urządzeniu). Zachowanie zamiast tego wyśle zapisy tego urządzenia do iCloud.",
+                @"Use the New Game replaces this device’s saves, keeping them as a backup here. Keep This Device’s Saves uploads them to iCloud instead.": @"„Użyj nowej gry” zastępuje zapisy tego urządzenia (zostają tu jako kopia zapasowa). „Zachowaj zapisy tego urządzenia” zamiast tego wysyła je do iCloud.",
                 @"Restore Erased Saves": @"Przywróć usunięte zapisy",
                 @"Restore Erased Saves?": @"Przywrócić usunięte zapisy?",
                 @"Restoring replaces this device’s saves, keeping them as a backup on this device, and turns on iCloud Saves.": @"Przywrócenie zastąpi zapisy tego urządzenia (zostaną jako kopia zapasowa na tym urządzeniu) i włączy Zapisy iCloud.",
                 @"No erased saves were found in iCloud.": @"Nie znaleziono usuniętych zapisów w iCloud.",
                 @"Erase Saved Games Here Too?": @"Usunąć zapisy gry także tutaj?",
                 @"Saved games were erased on %@, %@.": @"Zapisy gry usunięto na urządzeniu %@, %@.",
-                @"Erase resets this device to a fresh install. Keep publishes this device’s saves to iCloud instead.": @"Usunięcie przywróci to urządzenie do stanu po instalacji. Zachowanie zamiast tego wyśle zapisy tego urządzenia do iCloud.",
+                @"Erase This Device resets it to a fresh install. Keep This Device’s Saves uploads them to iCloud instead.": @"„Wyczyść to urządzenie” przywraca je do stanu po instalacji. „Zachowaj zapisy tego urządzenia” zamiast tego wysyła je do iCloud.",
                 @"Erase This Device": @"Wyczyść to urządzenie",
                 @"Keep This Device’s Saves": @"Zachowaj zapisy tego urządzenia",
                 @"Saved games were erased on another device. Close and reopen the app to choose whether to erase them here.": @"Zapisy gry usunięto na innym urządzeniu. Zamknij i ponownie otwórz aplikację, aby zdecydować, czy usunąć je także tutaj.",
                 @"Try again when the upload finishes.": @"Spróbuj ponownie po zakończeniu przesyłania.",
-                @"This device starts fresh. iCloud Saves is now off on this device; the iCloud copy is unchanged. To sync again, turn iCloud Saves back on in %@.": @"To urządzenie zaczyna od nowa. Zapisy iCloud są teraz wyłączone na tym urządzeniu; kopia w iCloud się nie zmieniła. Aby znów synchronizować, włącz ponownie Zapisy iCloud w: %@.",
+                @"iCloud keeps its copy, and iCloud Saves is now off on this device. To sync again, turn it back on in %@.": @"iCloud zachowuje swoją kopię, a Zapisy iCloud są teraz wyłączone na tym urządzeniu. Aby znów synchronizować, włącz je ponownie w: %@.",
                 @"This device starts fresh.": @"To urządzenie zaczyna od nowa.",
-                @"This device and iCloud start fresh. Your other devices ask before erasing theirs.": @"To urządzenie i iCloud zaczynają od nowa. Twoje inne urządzenia zapytają, zanim usuną swoje zapisy.",
+                @"Erased here and in iCloud. Your other devices ask before erasing theirs. To undo, choose iCloud Saves → Restore Erased Saves.": @"Usunięto tutaj i w iCloud. Twoje inne urządzenia zapytają, zanim usuną swoje zapisy. Aby cofnąć, wybierz Zapisy iCloud → Przywróć usunięte zapisy.",
                 @"This device’s saves could not be erased.": @"Nie udało się usunąć zapisów z tego urządzenia.",
                 @"This device’s saves could not be read.": @"Nie udało się odczytać zapisów z tego urządzenia.",
                 @"Close and reopen the app to erase saves before the game starts.": @"Zamknij i ponownie otwórz aplikację, aby usunąć zapisy przed uruchomieniem gry.",
@@ -577,7 +612,12 @@ static NSDictionary<NSString *, NSDictionary<NSString *, NSString *> *> *BuiltIn
                 @"another device": @"другое устройство",
                 @"Date unavailable": @"Дата недоступна",
                 @"Erase Saved Games?": @"Стереть сохранения?",
-                @"This Device Only keeps the iCloud copy for your other devices and turns iCloud Saves off here. This Device and iCloud also erases the iCloud copy; your other devices ask before following, and iCloud Saves → Restore Erased Saves brings it back.": @"«Только это устройство» оставит копию в iCloud для других ваших устройств и выключит здесь «Сохранения iCloud». «Это устройство и iCloud» сотрёт и копию в iCloud; другие ваши устройства спросят, прежде чем последовать, а «Сохранения iCloud» → «Восстановить стёртые сохранения» вернёт её.",
+                @"Erase…": @"Стереть…",
+                @"Erase": @"Стереть",
+                @"Erase the iCloud Copy Too?": @"Стереть и копию в iCloud?",
+                @"This Device Only keeps it for your other devices and turns iCloud Saves off here. With This Device and iCloud, they ask before erasing theirs.": @"«Только это устройство» оставит её для других ваших устройств и выключит здесь «Сохранения iCloud». При выборе «Это устройство и iCloud» другие ваши устройства спросят, прежде чем стереть свои сохранения.",
+                @"Cancel": @"Отменить",
+                @"OK": @"ОК",
                 @"This resets the game to a fresh install: its saves and settings are erased. The launcher’s settings stay.": @"Игра вернётся к состоянию после установки: её сохранения и настройки будут стёрты. Настройки лаунчера сохранятся.",
                 @"This Device Only": @"Только это устройство",
                 @"This Device and iCloud": @"Это устройство и iCloud",
@@ -586,21 +626,21 @@ static NSDictionary<NSString *, NSDictionary<NSString *, NSString *> *> *BuiltIn
                 @"Saved Games Not Erased": @"Сохранения не стёрты",
                 @"Use the New Game": @"Использовать новую игру",
                 @"iCloud now holds a newer game from %@, %@.": @"В iCloud теперь более новая игра с устройства %@, %@.",
-                @"Using the new game replaces this device’s saves, keeping them as a backup on this device. Keep publishes this device’s saves to iCloud instead.": @"Новая игра заменит сохранения этого устройства (они останутся резервной копией на этом устройстве). Сохранение вместо этого отправит сохранения этого устройства в iCloud.",
+                @"Use the New Game replaces this device’s saves, keeping them as a backup here. Keep This Device’s Saves uploads them to iCloud instead.": @"«Использовать новую игру» заменит сохранения этого устройства (они останутся здесь резервной копией). «Оставить сохранения этого устройства» вместо этого отправит их в iCloud.",
                 @"Restore Erased Saves": @"Восстановить стёртые сохранения",
                 @"Restore Erased Saves?": @"Восстановить стёртые сохранения?",
                 @"Restoring replaces this device’s saves, keeping them as a backup on this device, and turns on iCloud Saves.": @"Восстановление заменит сохранения этого устройства (они останутся резервной копией на этом устройстве) и включит «Сохранения iCloud».",
                 @"No erased saves were found in iCloud.": @"Стёртые сохранения в iCloud не найдены.",
                 @"Erase Saved Games Here Too?": @"Стереть сохранения и здесь?",
                 @"Saved games were erased on %@, %@.": @"Сохранения стёрты на устройстве %@, %@.",
-                @"Erase resets this device to a fresh install. Keep publishes this device’s saves to iCloud instead.": @"Стирание вернёт это устройство к состоянию после установки. Сохранение вместо этого отправит сохранения этого устройства в iCloud.",
+                @"Erase This Device resets it to a fresh install. Keep This Device’s Saves uploads them to iCloud instead.": @"«Стереть это устройство» вернёт его к состоянию после установки. «Оставить сохранения этого устройства» вместо этого отправит их в iCloud.",
                 @"Erase This Device": @"Стереть это устройство",
                 @"Keep This Device’s Saves": @"Оставить сохранения этого устройства",
                 @"Saved games were erased on another device. Close and reopen the app to choose whether to erase them here.": @"Сохранения стёрты на другом устройстве. Закройте и снова откройте приложение, чтобы решить, стирать ли их здесь.",
                 @"Try again when the upload finishes.": @"Повторите попытку после завершения загрузки.",
-                @"This device starts fresh. iCloud Saves is now off on this device; the iCloud copy is unchanged. To sync again, turn iCloud Saves back on in %@.": @"Это устройство начинает заново. «Сохранения iCloud» на этом устройстве теперь выключены; копия в iCloud не изменилась. Чтобы снова синхронизировать, включите «Сохранения iCloud» в разделе «%@».",
+                @"iCloud keeps its copy, and iCloud Saves is now off on this device. To sync again, turn it back on in %@.": @"iCloud сохраняет свою копию, а «Сохранения iCloud» на этом устройстве теперь выключены. Чтобы снова синхронизировать, включите их в разделе «%@».",
                 @"This device starts fresh.": @"Это устройство начинает заново.",
-                @"This device and iCloud start fresh. Your other devices ask before erasing theirs.": @"Это устройство и iCloud начинают заново. Другие ваши устройства спросят, прежде чем стереть свои сохранения.",
+                @"Erased here and in iCloud. Your other devices ask before erasing theirs. To undo, choose iCloud Saves → Restore Erased Saves.": @"Стёрто здесь и в iCloud. Другие ваши устройства спросят, прежде чем стереть свои сохранения. Чтобы отменить, выберите «Сохранения iCloud» → «Восстановить стёртые сохранения».",
                 @"This device’s saves could not be erased.": @"Не удалось стереть сохранения этого устройства.",
                 @"This device’s saves could not be read.": @"Не удалось прочитать сохранения этого устройства.",
                 @"Close and reopen the app to erase saves before the game starts.": @"Закройте и снова откройте приложение, чтобы стереть сохранения до запуска игры.",
@@ -620,7 +660,12 @@ static NSDictionary<NSString *, NSDictionary<NSString *, NSString *> *> *BuiltIn
                 @"another device": @"其他设备",
                 @"Date unavailable": @"日期不可用",
                 @"Erase Saved Games?": @"抹掉存档？",
-                @"This Device Only keeps the iCloud copy for your other devices and turns iCloud Saves off here. This Device and iCloud also erases the iCloud copy; your other devices ask before following, and iCloud Saves → Restore Erased Saves brings it back.": @"“仅此设备”会为你的其他设备保留 iCloud 副本，并在此处关闭 iCloud 存档。“此设备和 iCloud”还会抹掉 iCloud 副本；你的其他设备会先询问再跟随，而“iCloud 存档”→“恢复已抹掉的存档”可将其恢复。",
+                @"Erase…": @"抹掉…",
+                @"Erase": @"抹掉",
+                @"Erase the iCloud Copy Too?": @"也抹掉 iCloud 副本？",
+                @"This Device Only keeps it for your other devices and turns iCloud Saves off here. With This Device and iCloud, they ask before erasing theirs.": @"“仅此设备”会为你的其他设备保留该副本，并在此设备上关闭“iCloud 存档”。 选择“此设备和 iCloud”时，你的其他设备会先询问，再抹掉其存档。",
+                @"Cancel": @"取消",
+                @"OK": @"好",
                 @"This resets the game to a fresh install: its saves and settings are erased. The launcher’s settings stay.": @"游戏将恢复为刚安装时的状态：其存档和设置都会被抹掉。启动器的设置会保留。",
                 @"This Device Only": @"仅此设备",
                 @"This Device and iCloud": @"此设备和 iCloud",
@@ -629,21 +674,21 @@ static NSDictionary<NSString *, NSDictionary<NSString *, NSString *> *> *BuiltIn
                 @"Saved Games Not Erased": @"存档未抹掉",
                 @"Use the New Game": @"使用新游戏",
                 @"iCloud now holds a newer game from %@, %@.": @"iCloud 中现在有来自 %@ 的较新游戏，%@。",
-                @"Using the new game replaces this device’s saves, keeping them as a backup on this device. Keep publishes this device’s saves to iCloud instead.": @"使用新游戏会替换此设备上的存档（原存档作为备份保留在此设备上）。保留则会改为将此设备的存档上传到 iCloud。",
+                @"Use the New Game replaces this device’s saves, keeping them as a backup here. Keep This Device’s Saves uploads them to iCloud instead.": @"“使用新游戏”会替换此设备上的存档（原存档作为备份保留在此设备上）。“保留此设备的存档”则会改为将存档上传到 iCloud。",
                 @"Restore Erased Saves": @"恢复已抹掉的存档",
                 @"Restore Erased Saves?": @"要恢复已抹掉的存档吗？",
                 @"Restoring replaces this device’s saves, keeping them as a backup on this device, and turns on iCloud Saves.": @"恢复会替换此设备上的存档（原存档作为备份保留在此设备上），并打开“iCloud 存档”。",
                 @"No erased saves were found in iCloud.": @"在 iCloud 中找不到已抹掉的存档。",
                 @"Erase Saved Games Here Too?": @"也要抹掉此处的存档吗？",
                 @"Saved games were erased on %@, %@.": @"存档已在 %@ 上抹掉，%@。",
-                @"Erase resets this device to a fresh install. Keep publishes this device’s saves to iCloud instead.": @"抹掉会将此设备恢复为刚安装时的状态。保留则会改为将此设备的存档上传到 iCloud。",
+                @"Erase This Device resets it to a fresh install. Keep This Device’s Saves uploads them to iCloud instead.": @"“抹掉此设备”会将其恢复为刚安装时的状态。“保留此设备的存档”则会改为将存档上传到 iCloud。",
                 @"Erase This Device": @"抹掉此设备",
                 @"Keep This Device’s Saves": @"保留此设备的存档",
                 @"Saved games were erased on another device. Close and reopen the app to choose whether to erase them here.": @"存档已在另一台设备上抹掉。请关闭并重新打开 App，以选择是否也抹掉此处的存档。",
                 @"Try again when the upload finishes.": @"上传完成后再试一次。",
-                @"This device starts fresh. iCloud Saves is now off on this device; the iCloud copy is unchanged. To sync again, turn iCloud Saves back on in %@.": @"此设备已重新开始。此设备上的“iCloud 存档”现已关闭；iCloud 副本未更改。要重新同步，请在“%@”中重新打开“iCloud 存档”。",
+                @"iCloud keeps its copy, and iCloud Saves is now off on this device. To sync again, turn it back on in %@.": @"iCloud 保留其副本，此设备上的“iCloud 存档”现已关闭。要重新同步，请在“%@”中重新打开。",
                 @"This device starts fresh.": @"此设备已重新开始。",
-                @"This device and iCloud start fresh. Your other devices ask before erasing theirs.": @"此设备和 iCloud 已重新开始。你的其他设备会先询问，再抹掉其存档。",
+                @"Erased here and in iCloud. Your other devices ask before erasing theirs. To undo, choose iCloud Saves → Restore Erased Saves.": @"已在此设备和 iCloud 中抹掉。你的其他设备会先询问，再抹掉其存档。要撤销，请选择“iCloud 存档”→“恢复已抹掉的存档”。",
                 @"This device’s saves could not be erased.": @"无法抹掉此设备的存档。",
                 @"This device’s saves could not be read.": @"无法读取此设备的存档。",
                 @"Close and reopen the app to erase saves before the game starts.": @"请关闭并重新打开 App，以便在游戏开始前抹掉存档。",
@@ -663,7 +708,12 @@ static NSDictionary<NSString *, NSDictionary<NSString *, NSString *> *> *BuiltIn
                 @"another device": @"其他裝置",
                 @"Date unavailable": @"無法取得日期",
                 @"Erase Saved Games?": @"清除存檔？",
-                @"This Device Only keeps the iCloud copy for your other devices and turns iCloud Saves off here. This Device and iCloud also erases the iCloud copy; your other devices ask before following, and iCloud Saves → Restore Erased Saves brings it back.": @"「僅限此裝置」會為你的其他裝置保留 iCloud 副本，並在此處關閉 iCloud 存檔。「此裝置和 iCloud」也會清除 iCloud 副本；你的其他裝置會先詢問再跟隨，而「iCloud 存檔」→「回復已清除的存檔」可將其回復。",
+                @"Erase…": @"清除…",
+                @"Erase": @"清除",
+                @"Erase the iCloud Copy Too?": @"也要清除 iCloud 副本嗎？",
+                @"This Device Only keeps it for your other devices and turns iCloud Saves off here. With This Device and iCloud, they ask before erasing theirs.": @"「僅限此裝置」會為你的其他裝置保留該副本，並在此裝置上關閉「iCloud 存檔」。 選擇「此裝置和 iCloud」時，你的其他裝置會先詢問，再清除其存檔。",
+                @"Cancel": @"取消",
+                @"OK": @"好",
                 @"This resets the game to a fresh install: its saves and settings are erased. The launcher’s settings stay.": @"遊戲將回復為剛安裝時的狀態：其存檔和設定都會被清除。啟動器的設定會保留。",
                 @"This Device Only": @"僅限此裝置",
                 @"This Device and iCloud": @"此裝置和 iCloud",
@@ -672,21 +722,21 @@ static NSDictionary<NSString *, NSDictionary<NSString *, NSString *> *> *BuiltIn
                 @"Saved Games Not Erased": @"存檔未清除",
                 @"Use the New Game": @"使用新遊戲",
                 @"iCloud now holds a newer game from %@, %@.": @"iCloud 中現在有來自 %@ 的較新遊戲，%@。",
-                @"Using the new game replaces this device’s saves, keeping them as a backup on this device. Keep publishes this device’s saves to iCloud instead.": @"使用新遊戲會取代此裝置上的存檔（原存檔作為備份保留在此裝置上）。保留則會改為將此裝置的存檔上傳到 iCloud。",
+                @"Use the New Game replaces this device’s saves, keeping them as a backup here. Keep This Device’s Saves uploads them to iCloud instead.": @"「使用新遊戲」會取代此裝置上的存檔（原存檔作為備份保留在此裝置上）。「保留此裝置的存檔」則會改為將存檔上傳到 iCloud。",
                 @"Restore Erased Saves": @"回復已清除的存檔",
                 @"Restore Erased Saves?": @"要回復已清除的存檔嗎？",
                 @"Restoring replaces this device’s saves, keeping them as a backup on this device, and turns on iCloud Saves.": @"回復會取代此裝置上的存檔（原存檔作為備份保留在此裝置上），並開啟「iCloud 存檔」。",
                 @"No erased saves were found in iCloud.": @"在 iCloud 中找不到已清除的存檔。",
                 @"Erase Saved Games Here Too?": @"也要清除此處的存檔嗎？",
                 @"Saved games were erased on %@, %@.": @"存檔已在 %@ 上清除，%@。",
-                @"Erase resets this device to a fresh install. Keep publishes this device’s saves to iCloud instead.": @"清除會將此裝置回復為剛安裝時的狀態。保留則會改為將此裝置的存檔上傳到 iCloud。",
+                @"Erase This Device resets it to a fresh install. Keep This Device’s Saves uploads them to iCloud instead.": @"「清除此裝置」會將其回復為剛安裝時的狀態。「保留此裝置的存檔」則會改為將存檔上傳到 iCloud。",
                 @"Erase This Device": @"清除此裝置",
                 @"Keep This Device’s Saves": @"保留此裝置的存檔",
                 @"Saved games were erased on another device. Close and reopen the app to choose whether to erase them here.": @"存檔已在另一部裝置上清除。請關閉並重新開啟 App，以選擇是否也清除此處的存檔。",
                 @"Try again when the upload finishes.": @"上傳完成後再試一次。",
-                @"This device starts fresh. iCloud Saves is now off on this device; the iCloud copy is unchanged. To sync again, turn iCloud Saves back on in %@.": @"此裝置已重新開始。此裝置上的「iCloud 存檔」現已關閉；iCloud 副本未變更。若要重新同步，請在「%@」中重新開啟「iCloud 存檔」。",
+                @"iCloud keeps its copy, and iCloud Saves is now off on this device. To sync again, turn it back on in %@.": @"iCloud 保留其副本，此裝置上的「iCloud 存檔」現已關閉。若要重新同步，請在「%@」中重新開啟。",
                 @"This device starts fresh.": @"此裝置已重新開始。",
-                @"This device and iCloud start fresh. Your other devices ask before erasing theirs.": @"此裝置和 iCloud 已重新開始。你的其他裝置會先詢問，再清除其存檔。",
+                @"Erased here and in iCloud. Your other devices ask before erasing theirs. To undo, choose iCloud Saves → Restore Erased Saves.": @"已在此裝置和 iCloud 中清除。你的其他裝置會先詢問，再清除其存檔。若要復原，請選擇「iCloud 存檔」→「回復已清除的存檔」。",
                 @"This device’s saves could not be erased.": @"無法清除此裝置的存檔。",
                 @"This device’s saves could not be read.": @"無法讀取此裝置的存檔。",
                 @"Close and reopen the app to erase saves before the game starts.": @"請關閉並重新開啟 App，以便在遊戲開始前清除存檔。",
@@ -1290,8 +1340,8 @@ static CUCloudSaves *sharedSync;
     if (newGame) [message appendFormat:@"\n%@", [NSString stringWithFormat:[self text:@"iCloud now holds a newer game from %@, %@."],
         device, savedAt ? SaveDateLabel(savedAt) : [self text:@"Date unavailable"]]];
     [message appendFormat:@"\n\n%@", newGame ?
-        [self text:@"Using the new game replaces this device’s saves, keeping them as a backup on this device. Keep publishes this device’s saves to iCloud instead."] :
-        [self text:@"Erase resets this device to a fresh install. Keep publishes this device’s saves to iCloud instead."]];
+        [self text:@"Use the New Game replaces this device’s saves, keeping them as a backup here. Keep This Device’s Saves uploads them to iCloud instead."] :
+        [self text:@"Erase This Device resets it to a fresh install. Keep This Device’s Saves uploads them to iCloud instead."]];
     NSUUID *request = self.request;
     [self afterWaiting:^(UIViewController *presenter) {
         if (self.request != request) return;
@@ -1649,7 +1699,7 @@ static CUCloudSaves *sharedSync;
         [self setEnabled:NO keepingBaseline:NO];
         // Sync is off now: say so, and where to turn it back on (a Settings-bundle switch names the Settings app
         // in settingsLocationName, for example "Settings > <Game>").
-        erased(self.availableInBuild ? [NSString stringWithFormat:[self text:@"This device starts fresh. iCloud Saves is now off on this device; the iCloud copy is unchanged. To sync again, turn iCloud Saves back on in %@."],
+        erased(self.availableInBuild ? [NSString stringWithFormat:[self text:@"iCloud keeps its copy, and iCloud Saves is now off on this device. To sync again, turn it back on in %@."],
             [self text:config.settingsLocationName]] : [self text:@"This device starts fresh."]);
         return;
     }
@@ -1675,7 +1725,7 @@ static CUCloudSaves *sharedSync;
     self.request = [NSUUID UUID];
     self.canRestore = NO;
     self.presenter = presenter;
-    NSString *done = [self text:@"This device and iCloud start fresh. Your other devices ask before erasing theirs."];
+    NSString *done = [self text:@"Erased here and in iCloud. Your other devices ask before erasing theirs. To undo, choose iCloud Saves → Restore Erased Saves."];
     self.proceed = ^{ erased(done); };
     NSUUID *request = self.request;
     [self showWaiting:[self text:@"Erasing Saved Games"] cancel:[self text:@"Cancel"] from:presenter handler:nil];
@@ -1843,11 +1893,27 @@ static CUCloudSaves *sharedSync;
                     message:[self text:@"Close and reopen the app to erase saves before the game starts."] from:presenter];
         return;
     }
+    // Two short steps, so each fits an iPhone in landscape: what an erase does, then whether iCloud's copy goes too.
     const BOOL cloud = self.availableInBuild;
-    NSString *reset = [self text:@"This resets the game to a fresh install: its saves and settings are erased. The launcher’s settings stay."];
     UIAlertController *alert = [UIAlertController alertControllerWithTitle:[self text:@"Erase Saved Games?"]
-        message:(cloud ? [NSString stringWithFormat:@"%@\n\n%@", reset, [self text:@"This Device Only keeps the iCloud copy for your other devices and turns iCloud Saves off here. This Device and iCloud also erases the iCloud copy; your other devices ask before following, and iCloud Saves → Restore Erased Saves brings it back."]] :
-                 reset)
+        message:[self text:@"This resets the game to a fresh install: its saves and settings are erased. The launcher’s settings stay."]
+        preferredStyle:UIAlertControllerStyleAlert];
+    __weak UIAlertController *prompt = alert;
+    [alert addAction:[UIAlertAction actionWithTitle:(cloud ? [self text:@"Erase…"] : [self text:@"Erase"])
+        style:UIAlertActionStyleDestructive handler:^(UIAlertAction *__unused action) {
+            [self after:prompt from:presenter run:^(UIViewController *controller) {
+                if (!controller) return;
+                if (cloud) [self chooseEraseScopeFrom:controller];
+                else [self eraseFrom:controller includingCloud:NO];
+            }];
+        }]];
+    [alert addAction:[UIAlertAction actionWithTitle:[self text:@"Cancel"] style:UIAlertActionStyleCancel handler:nil]];
+    [presenter presentViewController:alert animated:YES completion:nil];
+}
+
+- (void)chooseEraseScopeFrom:(UIViewController *)presenter {
+    UIAlertController *alert = [UIAlertController alertControllerWithTitle:[self text:@"Erase the iCloud Copy Too?"]
+        message:[self text:@"This Device Only keeps it for your other devices and turns iCloud Saves off here. With This Device and iCloud, they ask before erasing theirs."]
         preferredStyle:UIAlertControllerStyleAlert];
     __weak UIAlertController *prompt = alert;
     // The safe choice first: iCloud keeps its copy.
@@ -1858,14 +1924,12 @@ static CUCloudSaves *sharedSync;
             }];
         }];
     [alert addAction:only];
-    if (cloud) {
-        [alert addAction:[UIAlertAction actionWithTitle:[self text:@"This Device and iCloud"]
-            style:UIAlertActionStyleDestructive handler:^(UIAlertAction *__unused action) {
-                [self after:prompt from:presenter run:^(UIViewController *controller) {
-                    if (controller && !self.request) [self eraseFrom:controller includingCloud:YES];
-                }];
-            }]];
-    }
+    [alert addAction:[UIAlertAction actionWithTitle:[self text:@"This Device and iCloud"]
+        style:UIAlertActionStyleDestructive handler:^(UIAlertAction *__unused action) {
+            [self after:prompt from:presenter run:^(UIViewController *controller) {
+                if (controller && !self.request) [self eraseFrom:controller includingCloud:YES];
+            }];
+        }]];
     [alert addAction:[UIAlertAction actionWithTitle:[self text:@"Cancel"] style:UIAlertActionStyleCancel handler:nil]];
     alert.preferredAction = only;
     [presenter presentViewController:alert animated:YES completion:nil];

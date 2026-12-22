@@ -60,9 +60,12 @@ game has read its saves (`canRestore`); the next launch checks again.
 ends with it in any app that sets up CUCloudSaves (`offersEraseSavedGames`, or
 `-[CULauncherBuilder eraseSavedGames]` to place it), and other apps call
 `eraseSavesFrom:` (erasing until `beforePlayFrom:` lets the game start, then waiting
-for the next launch) or `eraseSavesFrom:canErase:`. It confirms, then resets the
-game's data to a fresh install: everything in the save root, synced or not (saves,
-the game's own options, device files), plus the paths in `alsoErases` outside it.
+for the next launch) or `eraseSavesFrom:canErase:`. It asks in two short alerts,
+so each fits an iPhone in landscape: *Erase Saved Games?* (what an erase does,
+**Erase…**), then, in builds with iCloud, *Erase the iCloud Copy Too?* with the
+two choices below. Then it resets the game's data to a fresh install: everything
+in the save root, synced or not (saves, the game's own options, device files),
+plus the paths in `alsoErases` outside it.
 Only the paths `keepsOnErase` accepts stay, for a launcher that keeps its settings
 files in the save root; settings in NSUserDefaults are never touched. What was
 erased becomes a dated *Erased* backup in the backups folder (`Other files` holds
