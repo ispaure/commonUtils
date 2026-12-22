@@ -74,3 +74,10 @@ detaches until it returns.
 `tests/run_tests.sh <out>`: device and Simulator compiles, C and C++ header checks,
 and the geometry host test with NOLF2's expectations. Scene connection, AirPlay and
 mirroring need a manual check with a display.
+
+For that check, the `log` block reports what the system decides, not just what the
+port asks for: the TV scene's states (foreground, background, active, inactive), the
+accessory registration's `available` and `enabled` on each change (iOS 27; the display
+mirrors the device whenever `available` is 0), and `attached` / `detached`. A display
+that flickers back to mirroring while the port stays attached shows up as
+`available` changing.

@@ -23,6 +23,7 @@
 @property(nonatomic, weak, nullable) CUExternalDisplaySceneDelegate *delegate;
 @property(nonatomic, strong, nullable) id registration;
 @property(nonatomic) BOOL frameDue, wasAttached;
+@property(nonatomic) int shownState;   // the registration's last logged availability (-1: not read yet)
 @property(nonatomic) CGPoint pointer, mirrorPointer;
 @property(nonatomic) CGRect pointerInput;
 @property(nonatomic) BOOL pointerVisible, mirrorPointerVisible;
@@ -34,6 +35,8 @@
 - (void)sceneConnected:(CUExternalDisplaySceneDelegate *)delegate;
 - (void)sceneLeft:(CUExternalDisplaySceneDelegate *)delegate;
 - (void)updateAttachment;
+- (void)logShownState;
+- (void)log:(NSString *)message;
 @end
 
 @interface CUExternalDisplaySceneDelegate ()
@@ -102,11 +105,26 @@ static UIImage *CursorImage(CUExternalDisplay *display) {
     self.window = nil;
 }
 
-// AirPlay can put the display's scene in the background; the picture returns meanwhile.
-- (void)sceneDidEnterBackground:(UIScene *)scene { (void)scene; [CUExternalDisplay.shared updateAttachment]; }
+// AirPlay can put the display's scene in the background; the picture returns meanwhile. The system
+// decides when the scene's content shows, so its states are logged: a test report then tells a scene
+// the system stopped showing (mirroring returns on the display) from one the app stopped drawing.
+- (void)sceneDidEnterBackground:(UIScene *)scene {
+    (void)scene;
+    [CUExternalDisplay.shared log:@"external display scene in the background"];
+    [CUExternalDisplay.shared updateAttachment];
+}
 - (void)sceneWillEnterForeground:(UIScene *)scene {
     (void)scene;
+    [CUExternalDisplay.shared log:@"external display scene in the foreground"];
     dispatch_async(dispatch_get_main_queue(), ^{ [CUExternalDisplay.shared updateAttachment]; });
+}
+- (void)sceneWillResignActive:(UIScene *)scene {
+    (void)scene;
+    [CUExternalDisplay.shared log:@"external display scene inactive"];
+}
+- (void)sceneDidBecomeActive:(UIScene *)scene {
+    (void)scene;
+    [CUExternalDisplay.shared log:@"external display scene active"];
 }
 
 - (void)updateGameCursor {
@@ -149,6 +167,7 @@ static UIImage *CursorImage(CUExternalDisplay *display) {
 - (void)refresh:(CADisplayLink *)link {
     CUExternalDisplay *display = CUExternalDisplay.shared;
     if (display.delegate != self) return;
+    [display logShownState];
     UIView *source = display.mirrorSource;
     const BOOL showGame = display.presenting && !source;
     self.surface.hidden = !showGame;
@@ -206,6 +225,7 @@ static UIImage *CursorImage(CUExternalDisplay *display) {
         _sceneConfigurationName = @"External Display";
         _mirrorFramesPerSecond = 30;
         _cursorHotspot = CGPointMake(1, 1);
+        _shownState = -1;
     }
     return self;
 }
@@ -227,6 +247,22 @@ static UIImage *CursorImage(CUExternalDisplay *display) {
     }
 #else
     (void)controller;
+#endif
+}
+
+// The system shows the accessory's scene only while its registration is available; otherwise the display
+// mirrors the device. Logged on each change, read once per display refresh.
+- (void)logShownState {
+#if CU_HAS_IOS27_SDK
+    if (@available(iOS 27.0, *)) {
+        UISceneAccessoryRegistration *registration = self.registration;
+        if (!registration) return;
+        const int state = (registration.available ? 1 : 0) | (registration.enabled ? 2 : 0);
+        if (state == self.shownState) return;
+        self.shownState = state;
+        [self log:[NSString stringWithFormat:@"external display accessory available=%d enabled=%d",
+            state & 1, (state >> 1) & 1]];
+    }
 #endif
 }
 
@@ -261,6 +297,7 @@ static UIImage *CursorImage(CUExternalDisplay *display) {
     if (attached == self.wasAttached) return;
     self.wasAttached = attached;
     if (!attached) self.frameDue = NO;
+    [self log:[NSString stringWithFormat:@"external display %@", attached ? @"attached" : @"detached"]];
     if (self.attachmentChanged) self.attachmentChanged(attached);
     if (self.attachCallback) self.attachCallback(attached, self.attachContext);
 }
