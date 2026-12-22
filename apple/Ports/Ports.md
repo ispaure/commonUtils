@@ -22,7 +22,7 @@ behind `@available`; otherwise the module takes its earlier path.
 | Common | `CUPortsBase.h` (in `ports/Common`): C linkage, export and nullability macros, SDK checks | header only | |
 | [CloudSaves](CloudSaves/CloudSaves.md) | iCloud save sync with conflict choice and backups | `CUCloudSaves.m`, `CUSaveSnapshot.m`, `cu_save_choose.c` | CloudKit, UIKit |
 | [ExternalDisplay](ExternalDisplay/ExternalDisplay.md) | Game picture on an external display, launcher mirroring | `CUExternalDisplay.m` | UIKit, QuartzCore, Metal |
-| [LaunchMenu](LaunchMenu/LaunchMenu.md) | Launcher, settings categories, pause quick settings, fold layout | `CULauncher.m`, `CULaunchLayout.c` + Input menu navigation | UIKit, GameController, UniformTypeIdentifiers |
+| [LaunchMenu](LaunchMenu/LaunchMenu.md) | Launcher, settings categories, pause quick settings, fold layout; `CUAudioSession.h`, the audio standard (below) | `CULauncher.m`, `CULaunchLayout.c` + Input menu navigation | UIKit, GameController, UniformTypeIdentifiers, AVFAudio |
 | [Input](Input/Input.md) | Controllers, keyboard, mouse, haptics, gyro, bindings, menu navigation, touch layouts | per service | GameController, CoreHaptics, CoreMotion |
 | [Diagnostics](Diagnostics/Diagnostics.md) | Crash-safe session journal and shareable reports | core `CUDiagnostics.c`, `CUDiagnosticsSession.m` | Foundation, UIKit |
 | [RetailImport](RetailImport/RetailImport.md) | Importing and verifying the player's own game files | `CURetailImport.m` | Foundation |
@@ -31,6 +31,33 @@ behind `@available`; otherwise the module takes its earlier path.
 Dependencies: LaunchMenu uses Input (`CUInputDevices`, `CUMenuNavigation`). Every
 module uses Common. Input, Diagnostics and ExternalDisplay compile their core files
 from `ports/` too (see each guide). Nothing else depends on another module.
+
+## Audio
+
+Every port plays its sound the same way, through `LaunchMenu/include/CUAudioSession.h`
+(header-only, so a port adds no source file):
+
+1. **Ambient by default.** The Ring/Silent switch (or Silent mode on the Action
+   button) mutes the game, as players expect of games, and their own music or
+   podcast keeps playing alongside it. Starting a game never stops it.
+2. **Other audio silences the game's music, not its effects.** While another
+   app's audio plays (`CUAudioOtherAudioIsPlaying`, `CUAudioObserveOtherAudio`),
+   the game turns its music down to silence and keeps its sound effects.
+3. **"Play sound in silent mode"**, off by default, in the Sound section that
+   CULauncher adds to "Display & Sound" in every port. On, the game uses Playback
+   mixed with other audio, so the switch no longer mutes it. An app whose players
+   should hear it in silent mode out of the box (Jane Jigsaw, for a grandmother
+   who may not know the switch) sets `CUAudioPlaysInSilentModeByDefault` in its
+   Info.plist.
+
+A port calls `CUAudioSessionApply(YES, nil)` before its audio starts (CULauncher
+re-applies it when the choice changes and posts
+`CUAudioPlaysInSilentModeDidChangeNotification`). An SDL port instead sets
+`SDL_HINT_AUDIO_CATEGORY` from `CUAudioSessionSDLCategoryHint()` before SDL opens
+audio, because SDL sets the category itself; with no hint SDL 2.30 plays with
+Playback mixed with other audio and lowers that audio while the game plays.
+Swift apps without the submodule follow the same three rules with
+`AVAudioSession` directly, under the same `CUAudioPlaysInSilentMode` defaults key.
 
 ## Compiling a module
 

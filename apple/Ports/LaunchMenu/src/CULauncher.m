@@ -3,6 +3,7 @@
 // occlusion handling, navigation by touch, pointer, keyboard and controller.
 // The game's option set, palette and custom pages stay in the app.
 #import "CULauncher.h"
+#import "CUAudioSession.h"
 #import "CUInputDevices.h"
 #import "CUMenuNavigation.h"
 
@@ -14,7 +15,7 @@ NSString *CUSettingsCategoryTitle(CUSettingsCategory category) {
         case CUSettingsCategoryTouch: return @"Touch";
         case CUSettingsCategoryController: return @"Controller";
         case CUSettingsCategoryKeyboard: return @"Keyboard & mouse";
-        case CUSettingsCategoryDisplay: return @"Display";
+        case CUSettingsCategoryDisplay: return @"Display & Sound";
         case CUSettingsCategoryAccessibility: return @"Accessibility";
         case CUSettingsCategoryProgression: return @"Saves & Progression";
     }
@@ -1196,8 +1197,23 @@ static NSString *CategoryIcon(CUSettingsCategory category) {
 #pragma mark Settings
 
 - (BOOL)showsCategory:(CUSettingsCategory)category {
+    // "Display & Sound" always holds the shared Sound section (CUAudioSession.h).
+    if (category == CUSettingsCategoryDisplay && [self showsSilentModeSetting]) return YES;
     return ![self.delegate respondsToSelector:@selector(launcher:showsCategory:)] ||
         [self.delegate launcher:self showsCategory:category];
+}
+
+- (BOOL)showsSilentModeSetting {
+    return ![self.delegate respondsToSelector:@selector(launcherShowsSilentModeSetting:)] ||
+        [self.delegate launcherShowsSilentModeSetting:self];
+}
+
+// The Sound section every port shows at the end of "Display & Sound".
+- (void)buildSoundSection {
+    [self.builder section:@"Sound"];
+    [self.builder toggle:@"Play sound in silent mode" key:CUAudioPlaysInSilentModeKey];
+    [self.builder note:@"Off: the Ring/Silent switch mutes the game, as in most games. Music or podcasts "
+                        "from other apps keep playing either way, and the game's own music stays quiet while they do."];
 }
 
 - (NSArray<NSNumber *> *)visibleCategories {
@@ -1222,6 +1238,8 @@ static NSString *CategoryIcon(CUSettingsCategory category) {
         id value = [self.store valueForKey:key invalid:&invalid];
         if (value) draft[key] = value;
     }
+    // Stored outside the port's store: the same key in every port.
+    if ([self showsSilentModeSetting]) draft[CUAudioPlaysInSilentModeKey] = @(CUAudioPlaysInSilentMode());
     self.invalidOptions = invalid;
     self.draft = draft;
     if ([self.delegate respondsToSelector:@selector(launcher:didLoadDraft:)]) [self.delegate launcher:self didLoadDraft:draft];
@@ -1269,6 +1287,7 @@ static NSString *CategoryIcon(CUSettingsCategory category) {
     }
     NSUInteger categoryEnd = self.focusable.count;
     [self.delegate launcher:self buildCategory:self.category builder:self.builder];
+    if (self.category == CUSettingsCategoryDisplay && [self showsSilentModeSetting]) [self buildSoundSection];
     if (!focus) {
         focus = self.selectedCategoryButton.accessibilityIdentifier;
         if (!focus && categoryEnd < self.focusable.count) focus = self.focusable[categoryEnd].accessibilityIdentifier;
@@ -1361,6 +1380,13 @@ static NSString *CategoryIcon(CUSettingsCategory category) {
     if ([self.delegate respondsToSelector:@selector(launcher:saveExtraSettings:)])
         changed = [self.delegate launcher:self saveExtraSettings:self.draft];
     changed |= [self.store saveDraft:self.draft comparedWith:self.savedOptions];
+    NSNumber *silent = self.draft[CUAudioPlaysInSilentModeKey];
+    if (silent && ![silent isEqual:self.savedOptions[CUAudioPlaysInSilentModeKey]]) {
+        [NSUserDefaults.standardUserDefaults setBool:silent.boolValue forKey:CUAudioPlaysInSilentModeKey];
+        CUAudioSessionApply(NO, nil);
+        [NSNotificationCenter.defaultCenter postNotificationName:CUAudioPlaysInSilentModeDidChangeNotification object:nil];
+        changed = YES;
+    }
     self.savedOptions = [self.draft copy];
     self.invalidOptions = [self.store hasInvalidValues];
     if (changed && self.settingsChanged) self.settingsChanged();

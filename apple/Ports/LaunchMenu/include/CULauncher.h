@@ -127,6 +127,10 @@ CU_EXPORT NSArray<NSNumber *> *CUSettingsAllCategories(void);
 @optional
 // Hide a category with nothing to show (default: shown).
 - (BOOL)launcher:(CULauncher *)launcher showsCategory:(CUSettingsCategory)category;
+// Show the shared "Play sound in silent mode" setting (CUAudioSession.h) in a
+// Sound section at the end of "Display & Sound", which is then always shown
+// (default: YES). Return NO only for an app that offers the choice elsewhere.
+- (BOOL)launcherShowsSilentModeSetting:(CULauncher *)launcher;
 // The subtitle under a category in the single-column index.
 - (nullable NSString *)launcher:(CULauncher *)launcher summaryForCategory:(CUSettingsCategory)category;
 // Before each build of the home page (also when it returns from a pushed page

@@ -18,12 +18,22 @@ supplies its option set, palette, nested pages and callbacks.
 | Touch | Touch style (movement, steering), aim, touch haptics; control positions are fixed per build (Input's touch layouts) |
 | Controller | Sticks, vibration, gyro, bindings |
 | Keyboard & mouse | Key bindings, mouse sensitivity |
-| Display | Resolution, frame rate, picture, external display |
+| Display & Sound | Resolution, frame rate, picture, external display; then the shared Sound section |
 | Accessibility | Text size, subtitles, motion, assists |
 | Saves & Progression | iCloud Saves, difficulty, unlocks, resets |
 
 Put an option in the category a player would look in first. Hide a category with
 no options through `launcher:showsCategory:`; never rename or reorder them.
+
+The launcher ends "Display & Sound" with a Sound section of its own: "Play sound
+in silent mode" (`CUAudioPlaysInSilentModeKey`, see Ports.md, "Audio"), so that
+page is shown even when the port has no display options. The value lives
+outside the port's `CUSettingsStore`, under the same key in every port; saving a
+change re-applies `CUAudioSessionApply` and posts
+`CUAudioPlaysInSilentModeDidChangeNotification`. Return NO from
+`launcherShowsSilentModeSetting:` only in an app that offers the choice
+elsewhere. Translated ports add "Display & Sound", "Sound", "Play sound in silent
+mode" and its footnote to their strings table.
 
 ## Layout
 
