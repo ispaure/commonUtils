@@ -114,7 +114,17 @@ Import `DirectoryCache`, `directory_cache`, `Entry` and `Snapshot` from
 `invalidate()` requests future work rather than scanning immediately.
 
 To remove saved data, `forget(roots)` drops exactly those roots, keeping any
-scan another root still uses. `clear(root)` also drops roots above and below
+scan another root still uses. `prune(stale_after=7 days, cancelled=...)` culls
+what nothing can use again and returns its counts. It forgets roots whose folder
+is gone while its parent remains, so an unmounted volume keeps its roots. It
+retires building scans no root resumes or that have made no progress within
+`stale_after`, then removes records and names that no generation links. It
+commits in batches, so a cancelled pass keeps what it did. An `IndexCoordinator`
+runner calls it when it has no job, at most once a day across hosts
+(`<database>.pruned` records the last pass), and stops it as soon as a job is
+queued. Rescans drop the records of changed or deleted files as they go,
+including when they resume an interrupted scan. File space freed inside the
+SQLite file is reused rather than returned; `VACUUM` returns it. `clear(root)` also drops roots above and below
 `root`, because a folder without its own root reads the nearest enclosing scan.
 `clear_all(report=...)` empties the whole file through SQLite's database
 reset (`SQLITE_DBCONFIG_RESET_DATABASE` and `VACUUM`), in time that does not

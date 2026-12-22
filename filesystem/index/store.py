@@ -39,7 +39,8 @@ from ..storage import cache_directory
 from ..links import is_junction
 from .totals import store_folder_stats
 from .exclusions import scan_exclusions, is_excluded
-from .schema import ensure_folder, write_entries, delete_children, delete_entries, retire_generation
+from .schema import (ensure_folder, write_entries, delete_children, delete_entries, retire_generation,
+                     collect_replaced, prune_replaced, note_scan_activity)
 
 
 def directory_index_path():
@@ -445,11 +446,13 @@ class DirectoryCache:
             # The parent has already reconciled its entries. Preserve a new file
             # or link at the old directory's path while deleting its old children.
             if table == 'entries':
-                if db.execute("SELECT 1 FROM sqlite_temp_master WHERE name='reconcile_records'").fetchone():
-                    db.execute('INSERT OR IGNORE INTO reconcile_records '
-                               'SELECT g.record_id FROM generation_entries g JOIN folder_paths f ON f.id=g.parent_id '
-                               'WHERE g.generation=? AND (f.path=? OR (f.path>=? AND f.path<?))',
-                               (generation,folder,prefix,upper))
+                reconciling = db.execute("SELECT 1 FROM sqlite_temp_master WHERE name='reconcile_records'").fetchone()
+                if not reconciling:
+                    db.execute('CREATE TEMP TABLE IF NOT EXISTS replaced_records(id INTEGER PRIMARY KEY)')
+                db.execute(f'INSERT OR IGNORE INTO {"reconcile_records" if reconciling else "replaced_records"} '
+                           'SELECT g.record_id FROM generation_entries g JOIN folder_paths f ON f.id=g.parent_id '
+                           'WHERE g.generation=? AND (f.path=? OR (f.path>=? AND f.path<?))',
+                           (generation,folder,prefix,upper))
                 delete_entries(db, generation, scope=folder)
             else:
                 db.execute(f'DELETE FROM {table} WHERE generation=? AND path=?',(generation,folder))
@@ -469,6 +472,10 @@ class DirectoryCache:
         if not checkpoint:
             db.execute('INSERT OR IGNORE INTO reconcile_records SELECT record_id FROM generation_entries '
                        'WHERE generation=? AND parent_id=?', (generation,parent_id))
+        else:
+            # A resumed building generation replaces records only it links;
+            # _scan_folder prunes them once the folder's new rows are written.
+            collect_replaced(db, generation, parent_id)
         delete_children(db, generation, folder)
         return text, parent_id
 
@@ -557,6 +564,14 @@ class DirectoryCache:
             self._flush_scan_batch(db, generation, parent_id, entry_rows, folder_rows, cancelled)
             self._mark_totals_changed(folder,root)
             if checkpoint:
+                # Unchanged files are relinked by now; even a cancelled folder only
+                # drops records no generation links, which resume writes again.
+                db.set_progress_handler(None,0)
+                try:
+                    prune_replaced(db)
+                    note_scan_activity(db, generation)
+                finally:
+                    db.set_progress_handler(lambda:int(cancelled()),10000)
                 self._checkpoint(db,cancelled)
                 self._save_progressive_totals(db, generation, root, cancelled, report)
 
@@ -773,8 +788,64 @@ class DirectoryCache:
                 self._exclusion_checked.clear()
         return removed
 
+    def prune(self, *, stale_after=7 * 86400, cancelled=lambda: False,
+              report=lambda done, total, message: None):
+        """Cull saved data nothing can use again; return counts of what went.
+
+        Forgets roots whose folder no longer exists while its parent does (only
+        a missing path counts, never a permission error or an unmounted volume),
+        retires building scans no root resumes or with no progress for
+        ``stale_after`` seconds (a root left with no scan goes too), then
+        removes metadata no generation links. Completed generations of existing roots are kept.
+        Batches commit as they go, so a cancelled prune keeps its progress.
+        """
+        from .schema import prune_unreferenced
+        result = dict(roots=0, scans=0, records=0, nodes=0)
+        if not self.database.exists():
+            return result
+        missing = []
+        for root in self.roots():
+            check_cancelled(cancelled)
+            try:
+                os.lstat(root)
+            except FileNotFoundError:
+                # An unmounted volume or share hides its parents too: keep those
+                # roots for when it returns. A deleted folder leaves its parent.
+                if os.path.isdir(os.path.dirname(root.rstrip(os.sep)) or os.sep):
+                    missing.append(root)
+            except OSError:
+                pass
+        if missing:
+            report(0, 0, 'Forgetting saved folders that no longer exist')
+            result['roots'] = self.forget(missing, cancelled=cancelled)
+        cutoff = time() - stale_after
+        with self._writer(cancelled, report) as db:
+            for root, recursive, building in db.execute(
+                    'SELECT root,recursive,building FROM roots WHERE building IS NOT NULL').fetchall():
+                # Scans saved by earlier versions carry only progressive totals, if that.
+                progress = db.execute(
+                    'SELECT max(coalesce((SELECT updated FROM scan_activity WHERE generation=?),0),'
+                    'coalesce((SELECT max(scanned_at) FROM folder_totals WHERE generation=?),0))',
+                    (building, building)).fetchone()[0]
+                if progress < cutoff:
+                    db.execute('UPDATE roots SET building=NULL WHERE root=? AND recursive=?', (root, recursive))
+            # A root whose only scan was abandoned holds nothing; its next visit starts afresh.
+            db.execute('DELETE FROM roots WHERE completed IS NULL AND building IS NULL')
+            for (generation,) in db.execute(
+                    'SELECT id FROM scans WHERE id NOT IN (SELECT completed FROM roots WHERE completed IS NOT NULL) '
+                    'AND id NOT IN (SELECT building FROM roots WHERE building IS NOT NULL)').fetchall():
+                check_cancelled(cancelled)
+                retire_generation(db, generation)
+                result['scans'] += 1
+            db.commit()
+            report(0, 0, 'Removing saved metadata no folder uses')
+            result['records'], result['nodes'] = prune_unreferenced(db, self._yielding(cancelled))
+            with self._state_lock:
+                self._session_checked.clear()
+        return result
+
     # Every table that holds index data. Tables not listed are kept.
-    _CLEAR_ORDER = ('folder_checks', 'folder_totals', 'errors', 'folders', 'generation_entries',
+    _CLEAR_ORDER = ('scan_activity', 'folder_checks', 'folder_totals', 'errors', 'folders', 'generation_entries',
                     'entry_allocations', 'entry_records', 'entry_nodes', 'folder_paths',
                     'legacy_entries', 'entries', 'scans', 'roots')
 

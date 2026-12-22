@@ -20,6 +20,7 @@ __status__ = 'Production'
 
 from contextlib import closing
 import os
+from time import time
 from pathlib import Path
 import sqlite3
 from .order import _sort_key
@@ -248,6 +249,55 @@ def delete_children(db, generation, parent):
                'AND parent_id=(SELECT id FROM folder_paths WHERE path=?)', (generation, str(parent)))
 
 
+def collect_replaced(db, generation, parent_id):
+    """Remember one folder's records before a checkpointed rescan replaces them."""
+    db.execute('CREATE TEMP TABLE IF NOT EXISTS replaced_records(id INTEGER PRIMARY KEY)')
+    db.execute('INSERT OR IGNORE INTO replaced_records SELECT record_id FROM generation_entries '
+               'WHERE generation=? AND parent_id=?', (generation, parent_id))
+
+
+def prune_replaced(db):
+    """Drop remembered records no generation still links, and their unused names.
+
+    A rescan relinks unchanged files to their existing records first, so only
+    metadata of changed or deleted files goes. Records written by an interrupted
+    building generation are linked nowhere else and would otherwise stay forever.
+    """
+    if not db.execute("SELECT 1 FROM sqlite_temp_master WHERE name='replaced_records'").fetchone():
+        return
+    db.execute('CREATE TEMP TABLE IF NOT EXISTS replaced_nodes(id INTEGER PRIMARY KEY)')
+    db.execute('INSERT OR IGNORE INTO replaced_nodes SELECT node_id FROM entry_records '
+               'WHERE id IN (SELECT id FROM replaced_records)')
+    db.execute('DELETE FROM entry_records WHERE id IN (SELECT id FROM replaced_records) '
+               'AND NOT EXISTS (SELECT 1 FROM generation_entries WHERE record_id=entry_records.id)')
+    db.execute('DELETE FROM entry_nodes WHERE id IN (SELECT id FROM replaced_nodes) '
+               'AND NOT EXISTS (SELECT 1 FROM entry_records WHERE node_id=entry_nodes.id)')
+    db.execute('DELETE FROM replaced_records')
+    db.execute('DELETE FROM replaced_nodes')
+
+
+def prune_unreferenced(db, cancelled=lambda: False, *, batch=50000):
+    """Remove records and names no generation links, in bounded committed batches.
+
+    This repairs metadata that earlier versions or a crash between a rescan's
+    checkpoints left behind. It never touches anything a generation still uses.
+    Return (records, nodes) removed.
+    """
+    removed = [0, 0]
+    for index, (table, statement) in enumerate((
+            ('entry_records', 'DELETE FROM entry_records WHERE id>? AND id<=? AND NOT EXISTS '
+             '(SELECT 1 FROM generation_entries g WHERE g.record_id=entry_records.id)'),
+            ('entry_nodes', 'DELETE FROM entry_nodes WHERE id>? AND id<=? AND NOT EXISTS '
+             '(SELECT 1 FROM entry_records r WHERE r.node_id=entry_nodes.id) AND NOT EXISTS '
+             '(SELECT 1 FROM generation_entries g WHERE g.node_id=entry_nodes.id)'))):
+        highest = db.execute(f'SELECT max(id) FROM {table}').fetchone()[0] or 0
+        for low in range(0, highest, batch):
+            check_cancelled(cancelled)
+            removed[index] += db.execute(statement, (low, low + batch)).rowcount
+            db.commit()
+    return tuple(removed)
+
+
 def retire_generation(db, generation):
     """Retire one scope and prune only its now-unreferenced metadata and names.
 
@@ -271,6 +321,18 @@ def retire_generation(db, generation):
     db.execute('DELETE FROM retired_nodes')
 
 
+def _ensure_scan_activity(db):
+    # When a checkpointed scan last wrote a folder, so prune can tell an
+    # abandoned building scan from one a person paused a moment ago.
+    db.execute('CREATE TABLE IF NOT EXISTS scan_activity('
+               'generation INTEGER PRIMARY KEY REFERENCES scans(id) ON DELETE CASCADE,'
+               'updated REAL NOT NULL)')
+
+
+def note_scan_activity(db, generation):
+    db.execute('INSERT OR REPLACE INTO scan_activity VALUES(?,?)', (generation, time()))
+
+
 def initialize_schema(db, cancelled=lambda: False, report=lambda done, total, message: None):
     """Create or upgrade the persistent schema under the caller's writer lock."""
     version = db.execute('PRAGMA user_version').fetchone()[0]
@@ -283,6 +345,7 @@ def initialize_schema(db, cancelled=lambda: False, report=lambda done, total, me
         db.execute('CREATE TABLE IF NOT EXISTS folder_checks('
                    'generation INTEGER NOT NULL REFERENCES scans(id) ON DELETE CASCADE,'
                    'path TEXT NOT NULL,checked_at REAL NOT NULL,PRIMARY KEY(generation,path))')
+        _ensure_scan_activity(db)
         ensure_reader_view(db)
         # Foreign-key checks when pruning a name must not scan every scope.
         if not db.execute("SELECT 1 FROM sqlite_master WHERE name='generation_node'").fetchone():
@@ -326,6 +389,7 @@ def initialize_schema(db, cancelled=lambda: False, report=lambda done, total, me
             path TEXT NOT NULL,checked_at REAL NOT NULL,PRIMARY KEY(generation,path));
     ''')
     db.execute('DROP INDEX IF EXISTS folder_queue_order')
+    _ensure_scan_activity(db)
     upgrade_entries(db, cancelled)
     upgrade_allocation(db, cancelled)
 

@@ -81,6 +81,41 @@ class IndexCoordinator:
         self.set_priority = set_priority
         self.select_job = select_job
         self.should_yield = should_yield
+        # Idle maintenance: at most once per interval across every host, marked by this file.
+        self.prune_interval = 86400.
+        self.prune_marker = cache.database.with_suffix('.pruned')
+
+    def _prune_due(self):
+        try:
+            return time() - self.prune_marker.stat().st_mtime >= self.prune_interval
+        except FileNotFoundError:
+            return True
+
+    def _has_active_job(self):
+        with self._connection() as db:
+            return db.execute(f'SELECT 1 FROM jobs WHERE state IN {_ACTIVE_STATES} LIMIT 1').fetchone() is not None
+
+    def _prune_when_idle(self, worker, cancelled):
+        """Cull vanished roots, abandoned scans and unlinked metadata; yield to any new job.
+
+        A cancelled or failed pass leaves the marker alone, so the next idle moment resumes it.
+        """
+        if not self._prune_due():
+            return None
+        checked = [0., False]
+        def interrupted():
+            if cancelled():
+                return True
+            if monotonic() - checked[0] >= 1:
+                checked[:] = monotonic(), _retry_sql(self._has_active_job)
+            return checked[1]
+        try:
+            result = worker.prune(cancelled=interrupted)
+        except OperationCancelled:
+            return None
+        self.prune_marker.parent.mkdir(parents=True, exist_ok=True)
+        self.prune_marker.write_text(json.dumps(dict(result, at=time())))
+        return result
 
     @staticmethod
     def _peek(cache, root):
@@ -351,6 +386,8 @@ class IndexCoordinator:
                             job = self._claim()
                             if job is not None:
                                 self._perform(worker, job, cancelled)
+                            else:
+                                self._prune_when_idle(worker, cancelled)
                 except sqlite3.OperationalError as error:
                     if not _busy(error):
                         raise
