@@ -11,6 +11,7 @@ import ssl
 from urllib.parse import urlsplit
 
 
+from .reconnect import ReconnectWindow
 from .relay_websocket import RECORD_LIMIT, RelayWebSocket
 from .stream import FRAGMENT_SIZE, IO_TIMEOUT, close_stream, protocol_stream
 
@@ -293,6 +294,24 @@ class RelayRoom:
         self.watch = asyncio.create_task(self._listen(reader))
 
     async def _listen(self, reader):
+        while not self.closing:
+            await self._forward_guests(reader)
+            await close_stream(self.owner)
+            self.owner = None
+            retry = ReconnectWindow(30)
+            while not self.closing and (timeout := await retry.next_attempt()):
+                try:
+                    async with asyncio.timeout(timeout):
+                        reader, self.owner = await self.relay.route(b"HOST", self.invite.room, self.token, noun=self.noun)
+                except (OSError, ValueError, TimeoutError):
+                    continue
+                break
+            if self.owner is None:
+                if not self.closing:
+                    await self.lost()
+                return
+
+    async def _forward_guests(self, reader):
         try:
             while line := await reader.readline():
                 command, _, peer = line.rstrip(b"\n").partition(b" ")
@@ -304,9 +323,6 @@ class RelayRoom:
                     link.add_done_callback(self.links.discard)
         except (OSError, ValueError):
             pass
-        finally:
-            if not self.closing:
-                await self.lost()
 
     async def _guest(self, peer):
         channel = None
@@ -334,6 +350,7 @@ class RelayRoom:
         if self.owner:
             await close_stream(self.owner)
         if self.watch and self.watch is not asyncio.current_task():
+            self.watch.cancel()
             await asyncio.gather(self.watch, return_exceptions=True)
         remaining = tuple(self.links)
         for link in remaining:
