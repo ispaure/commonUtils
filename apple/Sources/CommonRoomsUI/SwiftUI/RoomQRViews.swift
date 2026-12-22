@@ -13,29 +13,29 @@ import SwiftUI
 import CommonRooms
 #endif
 
-/// An invite's QR code, pixel-sharp on a white tile.
+/// An invite's QR code on a plain or app-coloured tile.
 @available(iOS 17.0, *)
 public struct RoomQRCodeView: View
 {
     public var invite: RoomInvite
     public var maxSide: CGFloat
+    public var style: RoomQRCodeStyle?
 
-    public init(invite: RoomInvite, maxSide: CGFloat = 320)
+    public init(invite: RoomInvite, maxSide: CGFloat = 320, style: RoomQRCodeStyle? = nil)
     {
         self.invite = invite
         self.maxSide = maxSide
+        self.style = style
     }
 
     public var body: some View {
-        if let image = RoomQRCode.image(for: self.invite)
+        if let image = RoomQRCode.image(for: self.invite, style: self.style)
         {
             Image(uiImage: image)
                 .interpolation(.none)
                 .resizable()
                 .scaledToFit()
                 .frame(maxWidth: self.maxSide, maxHeight: self.maxSide)
-                .padding(12)
-                .background(Color.white, in: RoundedRectangle(cornerRadius: 14))
                 .accessibilityLabel(Text(self.invite.url.absoluteString))
         }
     }

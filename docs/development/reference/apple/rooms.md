@@ -78,10 +78,10 @@ Release or `cancel()` the `RoomObservation` to stop them. Modern apps can read
 
 | Type | Use |
 | --- | --- |
-| `RoomInvite` | Invite links: `url`, `init?(url:scheme:)`, `init?(text:scheme:)` (a pasted message or a bare `a.b.c.d:port`) |
+| `RoomInvite` | Share link `url`, shorter camera link `scanURL`, and parsers `init?(url:scheme:)` and `init?(text:scheme:)` |
 | `RoomBrowser` | Nearby rooms: `start()`, `stop()`, `observe(_:)`, `excludedNames` |
 | `RoomLocalAddress` | The address for invites: hotspot (`bridge*`), then Wi-Fi (`en0`), then other `en*`, private addresses first |
-| `RoomQRCode` | `image(for: invite)` (UIKit) and `cgImage(for:)` |
+| `RoomQRCode` | `image(for: invite)` (UIKit) and `cgImage(for:)`, with an optional `RoomQRCodeStyle` for an app palette |
 | `RoomQRScannerViewController` | Camera QR reader: `onCode`, `accepts`, `scanAgain()` |
 | `RoomSeating` | The host's seat bookkeeping, usable on its own |
 | `RoomLoopbackTransport` | An in-process network for tests and previews |
@@ -114,6 +114,21 @@ rank; everyone ranked first wins); a score's optional `tiebreak` orders equal sc
 lower first, such as a quiz's total answer time. Layouts follow the available width
 (`RoomLayout.sideBySideWidth`), not the device type, so iPhone, iPad, Split View and each
 side of a foldable get the layout that fits.
+
+Pass a `RoomQRCodeStyle(ink:finder:paper:)` with opaque 24-bit RGB colours to
+`RoomQRCodeView(style:)`, `RoomLobbySections(qrStyle:)` or the UIKit lobby's
+`init(lobby:qrStyle:)`. Choose high-contrast inks on light paper. The styled
+tile keeps a four-module quiet zone inside the image and the reader retries an unreadable
+camera frame with inverted luminance.
+
+Style a larger motif with `inkAt` (normalised horizontal and vertical
+coordinates) and `cornerInks` (top-left, top-right, bottom-left). An optional
+`RoomQRBadge` sits in a nearby data-only area when alignment marks occupy the
+centre. Badged symbols use level Q error correction. Styled views use
+`scanURL`, which drops the display name and the default version marker
+while keeping the address, key and application fields. Both URL forms work
+with the same scanner. Test the shortest and longest invitations at the
+intended display size.
 
 ## Build a game on a room
 

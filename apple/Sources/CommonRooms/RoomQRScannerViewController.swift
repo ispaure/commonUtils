@@ -8,14 +8,16 @@
 //
 //  The app's Info.plist needs NSCameraUsageDescription.
 //
-//  Legacy-safe: AVCaptureMetadataOutput (iOS 7); the ultra-wide camera behind #available.
+//  Legacy-safe: Vision barcodes (iOS 11); the ultra-wide camera behind #available.
 //
 
 #if canImport(UIKit) && canImport(AVFoundation) && os(iOS)
 import UIKit
 import AVFoundation
+import CoreImage
+import Vision
 
-open class RoomQRScannerViewController: UIViewController, AVCaptureMetadataOutputObjectsDelegate
+open class RoomQRScannerViewController: UIViewController
 {
     /// Called once on the main thread with the first accepted code.
     public var onCode: ((String) -> Void)?
@@ -27,8 +29,11 @@ open class RoomQRScannerViewController: UIViewController, AVCaptureMetadataOutpu
     private let session = AVCaptureSession()
     private let sessionQueue = DispatchQueue(label: "commonUtils.rooms.scanner")
     private var previewLayer: AVCaptureVideoPreviewLayer?
+    private var wantsCamera = false  // Session queue.
+    private var isVisible = false
     private var didFinish = false
     private let messageLabel = UILabel()
+    private lazy var frameReader = RoomQRFrameReader { [weak self] codes in self?.receive(codes) }
 
     public init()
     {
@@ -63,11 +68,12 @@ open class RoomQRScannerViewController: UIViewController, AVCaptureMetadataOutpu
             self.messageLabel.trailingAnchor.constraint(equalTo: self.view.layoutMarginsGuide.trailingAnchor),
         ])
 
+        let reader = self.frameReader
         AVCaptureDevice.requestAccess(for: .video) { [weak self] granted in
             guard let self = self else { return }
             if granted
             {
-                self.sessionQueue.async { self.configure() }
+                self.sessionQueue.async { self.configure(reader: reader) }
             }
             else
             {
@@ -85,15 +91,21 @@ open class RoomQRScannerViewController: UIViewController, AVCaptureMetadataOutpu
     override open func viewWillAppear(_ animated: Bool)
     {
         super.viewWillAppear(animated)
+        self.isVisible = true
         self.sessionQueue.async {
-            if !self.session.inputs.isEmpty && !self.session.isRunning { self.session.startRunning() }
+            self.wantsCamera = true
+            self.startCameraIfVisible()
         }
     }
 
     override open func viewWillDisappear(_ animated: Bool)
     {
         super.viewWillDisappear(animated)
-        self.sessionQueue.async { self.session.stopRunning() }
+        self.isVisible = false
+        self.sessionQueue.async {
+            self.wantsCamera = false
+            if self.session.isRunning { self.session.stopRunning() }
+        }
     }
 
     /// Accept another code (after the app turned the first one down).
@@ -127,7 +139,15 @@ open class RoomQRScannerViewController: UIViewController, AVCaptureMetadataOutpu
         return wide ?? AVCaptureDevice.default(for: .video)
     }
 
-    private func configure()
+    private func startCameraIfVisible()
+    {
+        if self.wantsCamera && !self.session.outputs.isEmpty && !self.session.isRunning
+        {
+            self.session.startRunning()
+        }
+    }
+
+    private func configure(reader: RoomQRFrameReader)
     {
         guard let device = self.camera(), let input = try? AVCaptureDeviceInput(device: device), self.session.canAddInput(input) else {
             DispatchQueue.main.async { self.showUnavailable() }
@@ -136,13 +156,16 @@ open class RoomQRScannerViewController: UIViewController, AVCaptureMetadataOutpu
 
         self.session.beginConfiguration()
         self.session.addInput(input)
-        let output = AVCaptureMetadataOutput()
-        if self.session.canAddOutput(output)
+        let output = AVCaptureVideoDataOutput()
+        guard self.session.canAddOutput(output) else
         {
-            self.session.addOutput(output)
-            output.setMetadataObjectsDelegate(self, queue: .main)
-            if output.availableMetadataObjectTypes.contains(.qr) { output.metadataObjectTypes = [.qr] }
+            self.session.commitConfiguration()
+            DispatchQueue.main.async { self.showUnavailable() }
+            return
         }
+        output.alwaysDiscardsLateVideoFrames = true
+        self.session.addOutput(output)
+        output.setSampleBufferDelegate(reader, queue: reader.queue)
         self.session.commitConfiguration()
 
         if (try? device.lockForConfiguration()) != nil
@@ -151,20 +174,55 @@ open class RoomQRScannerViewController: UIViewController, AVCaptureMetadataOutpu
             if device.isAutoFocusRangeRestrictionSupported { device.autoFocusRangeRestriction = .near }
             device.unlockForConfiguration()
         }
-        self.session.startRunning()
+        self.startCameraIfVisible()
     }
 
-    public func metadataOutput(_ output: AVCaptureMetadataOutput, didOutput metadataObjects: [AVMetadataObject], from connection: AVCaptureConnection)
+    private func receive(_ codes: [String])
     {
-        guard !self.didFinish else { return }
-        for object in metadataObjects
+        guard self.isVisible, !self.didFinish, let code = codes.first(where: self.accepts) else { return }
+        self.didFinish = true
+        UINotificationFeedbackGenerator().notificationOccurred(.success)
+        self.onCode?(code)
+    }
+}
+
+private final class RoomQRFrameReader: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate
+{
+    let queue = DispatchQueue(label: "commonUtils.rooms.barcode")
+    private let request = VNDetectBarcodesRequest()
+    private let onCodes: ([String]) -> Void
+    private var lastScan: TimeInterval = -.infinity
+
+    init(onCodes: @escaping ([String]) -> Void)
+    {
+        self.onCodes = onCodes
+        super.init()
+        self.request.symbologies = [.qr]
+    }
+
+    func captureOutput(_ output: AVCaptureOutput, didOutput sampleBuffer: CMSampleBuffer, from connection: AVCaptureConnection)
+    {
+        let now = ProcessInfo.processInfo.systemUptime
+        guard now - self.lastScan >= 0.20,
+              let pixels = CMSampleBufferGetImageBuffer(sampleBuffer) else { return }
+        self.lastScan = now
+        var codes = self.read(VNImageRequestHandler(cvPixelBuffer: pixels, options: [:]))
+        if codes.isEmpty
         {
-            guard let code = (object as? AVMetadataMachineReadableCodeObject)?.stringValue, self.accepts(code) else { continue }
-            self.didFinish = true
-            UINotificationFeedbackGenerator().notificationOccurred(.success)
-            self.onCode?(code)
-            return
+            let inverted = CIImage(cvPixelBuffer: pixels).applyingFilter("CIColorInvert")
+            codes = self.read(VNImageRequestHandler(ciImage: inverted, options: [:]))
         }
+        if !codes.isEmpty
+        {
+            let found = codes
+            DispatchQueue.main.async { self.onCodes(found) }
+        }
+    }
+
+    private func read(_ handler: VNImageRequestHandler) -> [String]
+    {
+        guard (try? handler.perform([self.request])) != nil else { return [] }
+        return (self.request.results ?? []).compactMap { $0.payloadStringValue }
     }
 }
 #endif
