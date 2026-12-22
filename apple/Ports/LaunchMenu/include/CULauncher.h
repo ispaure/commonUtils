@@ -119,6 +119,11 @@ CU_EXPORT NSArray<NSNumber *> *CUSettingsAllCategories(void);
 - (void)addView:(UIView *)view;
 // The live "Keyboard connected · Mouse … · Controller …" line.
 - (UILabel *)inputStatus;
+// Erase Saved Games (CloudSaves' confirm dialog: this device only, or this
+// device and iCloud), when the app uses CUCloudSaves; nil otherwise or in
+// pause settings. Saves & Progression adds it at the end of the page by
+// itself: call this only to place it elsewhere on that page.
+- (nullable UIButton *)eraseSavedGames;
 @end
 
 @protocol CULauncherDelegate <NSObject>
@@ -181,6 +186,11 @@ CU_EXPORT NSArray<NSNumber *> *CUSettingsAllCategories(void);
 @property(nonatomic, copy) NSDictionary<NSNumber *, NSString *> *shortcutIcons;
 // Options left out of the pause quick settings (applied only at Play).
 @property(nonatomic, copy) NSSet<NSString *> *launchOnlyKeys;
+
+// Saves & Progression ends with Erase Saved Games when the app uses
+// CUCloudSaves (default YES; erasing waits for the next launch once Play has
+// started the game through -[CUCloudSaves beforePlayFrom:…]).
+@property(nonatomic) BOOL offersEraseSavedGames;
 
 // Strings go through this table (English keys).
 @property(nonatomic, copy, nullable) NSString *stringsTable;

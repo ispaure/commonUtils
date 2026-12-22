@@ -214,7 +214,23 @@ static NSString *CategoryIcon(CUSettingsCategory category) {
 
 @interface CULauncherBuilder ()
 - (instancetype)initWithLauncher:(CULauncher *)launcher;
+@property(nonatomic) BOOL placedEraseSavedGames;
 @end
+
+// The CloudSaves module (CUCloudSaves), found at run time so LaunchMenu links without it.
+@protocol CULauncherSavesEraser <NSObject>
++ (nullable id)shared;
+- (NSString *)eraseSavedGamesTitle;
+- (void)eraseSavesFrom:(UIViewController *)presenter;
+@end
+
+static id<CULauncherSavesEraser> CULauncherSavesEraser(void) {
+    Class saves = NSClassFromString(@"CUCloudSaves");
+    if (![saves respondsToSelector:@selector(shared)]) return nil;
+    id shared = [(id)saves shared];
+    return [shared respondsToSelector:@selector(eraseSavesFrom:)] &&
+        [shared respondsToSelector:@selector(eraseSavedGamesTitle)] ? shared : nil;
+}
 
 @implementation CULauncherBuilder
 - (instancetype)initWithLauncher:(CULauncher *)launcher {
@@ -227,6 +243,15 @@ static NSString *CategoryIcon(CUSettingsCategory category) {
 - (UIStackView *)stack { return self.launcher.stack; }
 
 - (void)section:(NSString *)title { [self.launcher beginSection:[self.launcher text:title]]; }
+
+- (UIButton *)eraseSavedGames {
+    id<CULauncherSavesEraser> saves = CULauncherSavesEraser();
+    if (!saves || self.pause || self.placedEraseSavedGames) return nil;
+    self.placedEraseSavedGames = YES;
+    return [self button:saves.eraseSavedGamesTitle icon:@"trash" action:^(CULauncher *launcher, UIButton *__unused button) {
+        [CULauncherSavesEraser() eraseSavesFrom:launcher];
+    }];
+}
 
 - (UIButton *)choice:(NSString *)label key:(NSString *)key values:(NSArray *)values titles:(NSArray<NSString *> *)titles {
     CULauncher *launcher = self.launcher;
@@ -400,6 +425,7 @@ static NSString *CategoryIcon(CUSettingsCategory category) {
         _playReady = YES;
         _homeNotices = @[];
         _homeShortcuts = @[@(CUSettingsCategoryProgression)];
+        _offersEraseSavedGames = YES;
         _shortcutIcons = @{@(CUSettingsCategoryProgression):@"icloud"};
         _launchOnlyKeys = [NSSet set];
         _pages = [NSMutableArray array];
@@ -1286,7 +1312,10 @@ static NSString *CategoryIcon(CUSettingsCategory category) {
         return;
     }
     NSUInteger categoryEnd = self.focusable.count;
+    self.builder.placedEraseSavedGames = NO;
     [self.delegate launcher:self buildCategory:self.category builder:self.builder];
+    // Every game that syncs saves with CloudSaves gets Erase Saved Games at the end of the page.
+    if (self.category == CUSettingsCategoryProgression && self.offersEraseSavedGames) [self.builder eraseSavedGames];
     if (self.category == CUSettingsCategoryDisplay && [self showsSilentModeSetting]) [self buildSoundSection];
     if (!focus) {
         focus = self.selectedCategoryButton.accessibilityIdentifier;

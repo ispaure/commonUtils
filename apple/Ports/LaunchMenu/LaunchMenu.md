@@ -20,7 +20,7 @@ supplies its option set, palette, nested pages and callbacks.
 | Keyboard & mouse | Key bindings, mouse sensitivity |
 | Display & Sound | Resolution, frame rate, picture, external display; then the shared Sound section |
 | Accessibility | Text size, subtitles, motion, assists |
-| Saves & Progression | iCloud Saves, difficulty, unlocks, resets |
+| Saves & Progression | iCloud Saves, difficulty, unlocks, resets; ends with Erase Saved Games when the app uses CloudSaves |
 
 Put an option in the category a player would look in first. Hide a category with
 no options through `launcher:showsCategory:`; never rename or reorder them.
@@ -104,6 +104,12 @@ up, the focused category is selected.
                [CUCloudSaves.shared manageFrom:l canRestore:YES]; }];
    }
    ```
+
+   In an app that sets up `CUCloudSaves` (found at run time; LaunchMenu does not
+   link CloudSaves), Saves & Progression ends with **Erase Saved Games**, outside
+   the pause settings: CloudSaves' localized confirm dialog (this device only, or
+   this device and iCloud). `[b eraseSavedGames]` places it elsewhere on the page;
+   `offersEraseSavedGames = NO` leaves it out.
 
    Rows edit `builder.draft`; each change saves the draft (only changed keys, after
    the validator) and calls `settingsChanged`. Values stored elsewhere (binding

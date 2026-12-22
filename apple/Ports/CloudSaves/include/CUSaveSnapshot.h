@@ -23,6 +23,56 @@ typedef enum {
 CU_EXPORT CUSaveAction cu_save_choose(const char *CU_NULLABLE local, bool has_local,
                                         const char *CU_NULLABLE remote, const char *CU_NULLABLE base);
 
+// Whether an empty device offers the iCloud record before Play, whatever the
+// sync switch says: not when this device holds saves (`has_local`), the player
+// chose to start fresh or erased here (`fresh_start`, the marker in the save
+// root), a restore can no longer install (`can_restore`), or the record holds
+// no saves or is an erase ("This Device and iCloud" on some device). The copy
+// an erase replaced is never offered: only the iCloud Saves menu brings it back.
+typedef enum {
+    CU_SAVE_OFFER_NONE = 0,
+    CU_SAVE_OFFER_RECORD          // the sync record
+} CUSaveOffer;
+
+CU_EXPORT CUSaveOffer cu_save_offer(bool has_local, bool fresh_start, bool can_restore, bool record_has_saves,
+                                    bool record_erased);
+
+// One sync's whole decision, cu_save_choose included. Erases come first: the
+// record carries the date of its last erase ("This Device and iCloud" on some
+// device, `erased_at`, copied forward by every later upload) and each device
+// remembers the one it last synced with (`seen_erased_at`; 0: none). An erase
+// this device has not seen, whether the record is the erased copy or a new
+// game started after it, is never followed silently: a device with saves
+// asks (ASK_ERASE); one without saves takes the record (TAKE_ERASE). Once it
+// has seen it, a device without saves that changed since publishes its copy
+// still marked erased (REPUBLISH_ERASE), so devices with saves keep asking.
+// Then cu_save_choose; a choice becomes MERGE only when the game combines
+// copies (`merges`) and the record is no erase, so an erase never reaches the
+// merge.
+typedef struct {
+    const char *CU_NULLABLE local;      // this device's digest
+    const char *CU_NULLABLE remote;     // iCloud's (NULL: no record)
+    const char *CU_NULLABLE base;       // the last synced one
+    bool has_local;                     // this device holds saves
+    bool record_is_erase;               // the record is an erase's copy (its digest is marked)
+    double erased_at;                   // the record's last erase, seconds since 1970 (0: none)
+    double seen_erased_at;              // the erase this device last synced with (0: none)
+    bool merges;                        // the game combines copies, and the sync may install
+} CUSaveSyncState;
+
+typedef enum {
+    CU_SAVE_STEP_CURRENT = 0,     // nothing to move: remember this copy
+    CU_SAVE_STEP_UPLOAD,
+    CU_SAVE_STEP_DOWNLOAD,
+    CU_SAVE_STEP_CHOOSE,          // ask which copy to keep
+    CU_SAVE_STEP_MERGE,           // combine both copies (config.merge)
+    CU_SAVE_STEP_TAKE_ERASE,      // install the record (no saves here to lose)
+    CU_SAVE_STEP_ASK_ERASE,       // ask: follow the erase, or keep this device's saves
+    CU_SAVE_STEP_REPUBLISH_ERASE  // upload this device's copy, still marked erased
+} CUSaveStep;
+
+CU_EXPORT CUSaveStep cu_save_step(CUSaveSyncState state);
+
 // Whether a build may open its CloudKit container. A provisioning profile
 // decides when one is embedded (it must list the container); without one, a
 // device build is an App Store or TestFlight install whose entitlements are
@@ -145,7 +195,18 @@ typedef NS_ENUM(NSInteger, CUSaveInstall) {
 @property(nonatomic, copy) NSString *previousSyncName;   // "Previous sync"
 @property(nonatomic, copy) NSString *deviceBackupPrefix; // "This device"
 @property(nonatomic, copy) NSString *cloudBackupPrefix;  // "iCloud copy"
+@property(nonatomic, copy) NSString *erasedBackupPrefix; // "Erased" (what Erase Saved Games removed)
 @end
+
+// How many of `files` hold saves of their own: paths the layout's
+// -hasSavesInFiles: accepts one at a time (every path without it).
+CU_EXPORT NSUInteger CUSaveCount(CUSaveFiles *files, id<CUSaveLayout> layout);
+
+// The fresh-start marker: a hidden file `name` in `root` (layouts never sync
+// hidden files). Writing creates the root when it is missing.
+CU_EXPORT BOOL CUSaveFreshStartMarked(NSURL *root, NSString *name);
+CU_EXPORT BOOL CUSaveMarkFreshStart(NSURL *root, NSString *name, NSError **error);
+CU_EXPORT void CUSaveClearFreshStart(NSURL *root, NSString *name);
 
 // Installs `files` under `root`. Replacing builds the new tree beside the
 // root and swaps the two folders atomically, so an interruption leaves one
@@ -157,6 +218,15 @@ CU_EXPORT BOOL CUSaveInstallFiles(NSURL *root, CUSaveFiles *files, CUSaveInstall
 CU_EXPORT BOOL CUSaveInstallFilesWithDates(NSURL *root, CUSaveFiles *files, CUSaveDates *_Nullable dates,
                                            CUSaveInstall action, id<CUSaveLayout> layout,
                                            CUSaveInstallOptions *_Nullable options, NSError **error);
+// Resets the game's data to a fresh install: everything under `root`, synced
+// or not, except the paths `keeps` accepts (relative to `root`, "/"-separated;
+// hidden files are never kept), and the files or folders `others` outside it.
+// The root is swapped for the kept files in one step; what was erased becomes
+// a dated "Erased" backup in the backups directory (`others` in its "Other
+// files" folder). Then the fresh-start marker `marker` is left in `root`.
+CU_EXPORT BOOL CUSaveEraseGameData(NSURL *root, BOOL (^_Nullable keeps)(NSString *path),
+                                   NSArray<NSURL *> *_Nullable others, CUSaveInstallOptions *_Nullable options,
+                                   NSString *marker, NSError **error);
 
 NS_ASSUME_NONNULL_END
 #endif

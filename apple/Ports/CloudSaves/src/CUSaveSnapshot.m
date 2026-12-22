@@ -236,6 +236,7 @@ static BOOL MissingFolder(NSError *failure) {
         _previousSyncName = @"Previous sync";
         _deviceBackupPrefix = @"This device";
         _cloudBackupPrefix = @"iCloud copy";
+        _erasedBackupPrefix = @"Erased";
     }
     return self;
 }
@@ -296,6 +297,11 @@ static BOOL CopyUnsynced(NSURL *from, NSURL *to, NSString *prefix, id<CUSaveLayo
     return YES;
 }
 
+static NSURL *BackupsDirectory(NSURL *root, CUSaveInstallOptions *options) {
+    return options.backupsDirectory ?: [root.URLByDeletingLastPathComponent URLByAppendingPathComponent:
+        [root.lastPathComponent stringByAppendingString:@" Backups"] isDirectory:YES];
+}
+
 BOOL CUSaveInstallFiles(NSURL *root, CUSaveFiles *files, CUSaveInstall action, id<CUSaveLayout> layout,
                         CUSaveInstallOptions *options, NSError **error) {
     return CUSaveInstallFilesWithDates(root, files, nil, action, layout, options, error);
@@ -305,8 +311,7 @@ BOOL CUSaveInstallFilesWithDates(NSURL *root, CUSaveFiles *files, CUSaveDates *d
                                  id<CUSaveLayout> layout, CUSaveInstallOptions *options, NSError **error) {
     NSFileManager *fm = NSFileManager.defaultManager;
     options = options ?: [CUSaveInstallOptions new];
-    NSURL *backups = options.backupsDirectory ?: [root.URLByDeletingLastPathComponent URLByAppendingPathComponent:
-        [root.lastPathComponent stringByAppendingString:@" Backups"] isDirectory:YES];
+    NSURL *backups = BackupsDirectory(root, options);
     if (![fm createDirectoryAtURL:backups withIntermediateDirectories:YES attributes:nil error:error]) return NO;
     if (action == CUSaveInstallBackup) {
         NSURL *copy = UniqueBackup(backups, options.cloudBackupPrefix);
@@ -339,4 +344,99 @@ BOOL CUSaveInstallFilesWithDates(NSURL *root, CUSaveFiles *files, CUSaveDates *d
     if (action == CUSaveInstallReplace) [fm removeItemAtURL:previous error:nil];
     if (![fm moveItemAtURL:stage toURL:previous error:nil]) [fm removeItemAtURL:stage error:nil];
     return YES;
+}
+
+#pragma mark - Erasing and fresh starts
+
+NSUInteger CUSaveCount(CUSaveFiles *files, id<CUSaveLayout> layout) {
+    if (![layout respondsToSelector:@selector(hasSavesInFiles:)]) return files.count;
+    NSUInteger count = 0;
+    for (NSString *path in files)
+        if ([layout hasSavesInFiles:@{path:files[path]}]) ++count;
+    return count;
+}
+
+static NSURL *MarkerURL(NSURL *root, NSString *name) {
+    return [root URLByAppendingPathComponent:name isDirectory:NO];
+}
+
+BOOL CUSaveFreshStartMarked(NSURL *root, NSString *name) {
+    return [NSFileManager.defaultManager fileExistsAtPath:MarkerURL(root, name).path];
+}
+
+BOOL CUSaveMarkFreshStart(NSURL *root, NSString *name, NSError **error) {
+    if (![NSFileManager.defaultManager createDirectoryAtURL:root withIntermediateDirectories:YES attributes:nil
+                                                     error:error]) return NO;
+    NSISO8601DateFormatter *format = [NSISO8601DateFormatter new];
+    NSData *stamp = [[format stringFromDate:NSDate.date] dataUsingEncoding:NSUTF8StringEncoding];
+    return [stamp writeToURL:MarkerURL(root, name) options:NSDataWritingAtomic error:error];
+}
+
+void CUSaveClearFreshStart(NSURL *root, NSString *name) {
+    [NSFileManager.defaultManager removeItemAtURL:MarkerURL(root, name) error:nil];
+}
+
+// Copies the files under `from` that `keeps` accepts into `to`, keeping their folders.
+static BOOL CopyKept(NSURL *from, NSURL *to, NSString *prefix, BOOL (^keeps)(NSString *), NSError **error) {
+    NSFileManager *fm = NSFileManager.defaultManager;
+    NSArray<NSURL *> *contents = [fm contentsOfDirectoryAtURL:from includingPropertiesForKeys:@[NSURLIsDirectoryKey]
+        options:0 error:error];
+    if (!contents) return NO;
+    for (NSURL *child in contents) {
+        NSString *name = child.lastPathComponent;
+        if ([name hasPrefix:@"."]) continue;
+        NSString *path = prefix ? [prefix stringByAppendingFormat:@"/%@", name] : name;
+        NSNumber *directory = nil;
+        if (![child getResourceValue:&directory forKey:NSURLIsDirectoryKey error:error]) return NO;
+        NSURL *target = [to URLByAppendingPathComponent:name];
+        if (directory.boolValue) {
+            if (![fm createDirectoryAtURL:target withIntermediateDirectories:YES attributes:nil error:error] ||
+                !CopyKept(child, target, path, keeps, error)) return NO;
+            if (![fm contentsOfDirectoryAtPath:target.path error:nil].count) [fm removeItemAtURL:target error:nil];
+        } else if (keeps(path) && ![fm copyItemAtURL:child toURL:target error:error]) {
+            return NO;
+        }
+    }
+    return YES;
+}
+
+BOOL CUSaveEraseGameData(NSURL *root, BOOL (^keeps)(NSString *), NSArray<NSURL *> *others,
+                         CUSaveInstallOptions *options, NSString *marker, NSError **error) {
+    NSFileManager *fm = NSFileManager.defaultManager;
+    options = options ?: [CUSaveInstallOptions new];
+    NSURL *backups = BackupsDirectory(root, options);
+    NSURL *backup = nil;
+    BOOL isDirectory = NO;
+    if ([fm fileExistsAtPath:root.path isDirectory:&isDirectory] && isDirectory) {
+        NSURL *stage = [root.URLByDeletingLastPathComponent URLByAppendingPathComponent:
+            [NSString stringWithFormat:@".%@-erase-%@", root.lastPathComponent, NSUUID.UUID.UUIDString] isDirectory:YES];
+        if (![fm createDirectoryAtURL:stage withIntermediateDirectories:NO attributes:nil error:error]) return NO;
+        BOOL ok = !keeps || CopyKept(root, stage, nil, keeps, error);
+        if (ok && renamex_np(stage.fileSystemRepresentation, root.fileSystemRepresentation, RENAME_SWAP) != 0) {
+            if (error) *error = [NSError errorWithDomain:NSPOSIXErrorDomain code:errno userInfo:nil];
+            ok = NO;
+        }
+        if (!ok) {
+            [fm removeItemAtURL:stage error:nil];
+            return NO;
+        }
+        // `stage` now holds the erased data: keep it as the way back.
+        backup = UniqueBackup(backups, options.erasedBackupPrefix);
+        if (![fm createDirectoryAtURL:backups withIntermediateDirectories:YES attributes:nil error:nil] ||
+            ![fm moveItemAtURL:stage toURL:backup error:nil]) [fm removeItemAtURL:stage error:nil];
+    }
+    for (NSURL *other in others ?: @[]) {
+        if (![fm fileExistsAtPath:other.path]) continue;
+        if (!backup) backup = UniqueBackup(backups, options.erasedBackupPrefix);
+        NSURL *folder = [backup URLByAppendingPathComponent:@"Other files" isDirectory:YES];
+        NSURL *target = [folder URLByAppendingPathComponent:other.lastPathComponent];
+        for (unsigned n = 2; [fm fileExistsAtPath:target.path]; ++n)
+            target = [folder URLByAppendingPathComponent:
+                [NSString stringWithFormat:@"%@ (%u)", other.lastPathComponent, n]];
+        if (![fm createDirectoryAtURL:folder withIntermediateDirectories:YES attributes:nil error:nil] ||
+            ![fm moveItemAtURL:other toURL:target error:nil]) {
+            if (![fm removeItemAtURL:other error:error]) return NO;
+        }
+    }
+    return CUSaveMarkFreshStart(root, marker, error);
 }
