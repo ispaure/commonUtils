@@ -6,6 +6,10 @@
 //  focuses closer than the wide one, it uses that, so a code on another phone held close
 //  to the lens stays sharp. Shows a message when camera access is off.
 //
+//  The preview stays level as the device turns, folds or unfolds: on iOS 17 the capture
+//  device's rotation coordinator gives the angle for this preview layer (the same as
+//  CURoomViewfinder for the Python apps); earlier, the window scene's orientation does.
+//
 //  The app's Info.plist needs NSCameraUsageDescription.
 //
 //  Legacy-safe: Vision barcodes (iOS 11); the ultra-wide camera behind #available.
@@ -33,6 +37,8 @@ open class RoomQRScannerViewController: UIViewController
     private var isVisible = false
     private var didFinish = false
     private let messageLabel = UILabel()
+    private var rotationCoordinator: AnyObject?  // AVCaptureDevice.RotationCoordinator on iOS 17.
+    private var rotationObservation: NSKeyValueObservation?
     private lazy var frameReader = RoomQRFrameReader { [weak self] codes in self?.receive(codes) }
 
     public init()
@@ -86,6 +92,19 @@ open class RoomQRScannerViewController: UIViewController
     {
         super.viewDidLayoutSubviews()
         self.previewLayer?.frame = self.view.bounds
+        self.updatePreviewRotation()
+    }
+
+    override open func viewWillTransition(to size: CGSize, with coordinator: UIViewControllerTransitionCoordinator)
+    {
+        super.viewWillTransition(to: size, with: coordinator)
+        // A rotation or a fold change: the scene's orientation is settled once the transition ends.
+        coordinator.animate(alongsideTransition: nil) { [weak self] _ in self?.updatePreviewRotation() }
+    }
+
+    deinit
+    {
+        self.rotationObservation?.invalidate()
     }
 
     override open func viewWillAppear(_ animated: Bool)
@@ -175,6 +194,54 @@ open class RoomQRScannerViewController: UIViewController
             device.unlockForConfiguration()
         }
         self.startCameraIfVisible()
+        DispatchQueue.main.async { self.followRotation(of: device) }
+    }
+
+    private func followRotation(of device: AVCaptureDevice)
+    {
+        if #available(iOS 17.0, *), let preview = self.previewLayer
+        {
+            let coordinator = AVCaptureDevice.RotationCoordinator(device: device, previewLayer: preview)
+            self.rotationCoordinator = coordinator
+            self.rotationObservation = coordinator.observe(\.videoRotationAngleForHorizonLevelPreview) { [weak self] _, _ in
+                DispatchQueue.main.async { self?.updatePreviewRotation() }
+            }
+        }
+        self.updatePreviewRotation()
+    }
+
+    /// Keeps the preview level: the camera's sensor does not turn with the screen.
+    private func updatePreviewRotation()
+    {
+        guard let connection = self.previewLayer?.connection else { return }
+        if #available(iOS 17.0, *), let coordinator = self.rotationCoordinator as? AVCaptureDevice.RotationCoordinator
+        {
+            let angle = coordinator.videoRotationAngleForHorizonLevelPreview
+            if connection.isVideoRotationAngleSupported(angle)
+            {
+                connection.videoRotationAngle = angle
+                return
+            }
+        }
+        guard connection.isVideoOrientationSupported else { return }
+        let orientation: UIInterfaceOrientation
+        if #available(iOS 13.0, *)
+        {
+            guard let scene = self.view.window?.windowScene else { return }
+            orientation = scene.interfaceOrientation
+        }
+        else
+        {
+            orientation = UIApplication.shared.statusBarOrientation
+        }
+        switch orientation
+        {
+        case .landscapeLeft: connection.videoOrientation = .landscapeLeft
+        case .landscapeRight: connection.videoOrientation = .landscapeRight
+        case .portraitUpsideDown: connection.videoOrientation = .portraitUpsideDown
+        case .portrait: connection.videoOrientation = .portrait
+        default: break
+        }
     }
 
     private func receive(_ codes: [String])
