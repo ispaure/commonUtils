@@ -158,7 +158,7 @@ public final class RoomHost
         return self.rosterSnapshot
     }
 
-    /// The current invite, once the room is open on a local network.
+    /// The current invite. An active internet invitation takes precedence over the local one.
     public var invite: RoomInvite? {
         self.snapshotLock.lock()
         defer { self.snapshotLock.unlock() }
@@ -398,7 +398,10 @@ private extension RoomHost
 
     func makeInvite() -> RoomInvite?
     {
-        guard let port = self.port, let address = self.addressProvider() else { return nil }
+        if let ticket = self.listener?.relayTicket {
+            return RoomInvite(scheme: self.configuration.urlScheme, ticket: ticket, name: self.seating.players[0].name)
+        }
+        guard let port = self.port, port != 0, let address = self.addressProvider() else { return nil }
         return RoomInvite(scheme: self.configuration.urlScheme, host: address, port: port,
                           name: self.seating.players[0].name, key: self.key, fields: self.advertisedAttributes)
     }
@@ -534,13 +537,14 @@ private extension RoomHost
         }
 
         let proof = hello.proof ?? ""
-        let hasKey = !proof.isEmpty && RoomProof.verify(proof, key: self.key, appID: self.configuration.appID, nonce: connection.nonce)
-        if !proof.isEmpty && !hasKey
+        let localProof = !proof.isEmpty && RoomProof.verify(proof, key: self.key, appID: self.configuration.appID, nonce: connection.nonce)
+        if !proof.isEmpty && !localProof
         {
             self.reject(connection, RoomRejection(.staleInvite))
             return
         }
 
+        let hasKey = localProof || connection.link.hasAuthenticatedInvite
         let resume = hello.resume ?? ""
         let isReturning = self.seating.seat(resumeToken: resume) != nil
         if self.configuration.access == .inviteOnly && !hasKey && !isReturning
@@ -578,7 +582,7 @@ private extension RoomHost
             self.seatLinks[seat] = ObjectIdentifier(connection.link)
 
             let welcome = RoomWelcome(protocol: RoomProtocol.version, seat: seat, resume: admission.token,
-                                      address: self.currentInvite?.host ?? self.addressProvider(),
+                                      address: connection.link.hasAuthenticatedInvite ? nil : self.addressProvider(),
                                       capabilities: shared, roster: self.makeRoster())
             if let payload = RoomEnvelope.control(RoomControlTag.welcome, welcome) { connection.link.send(payload) }
 

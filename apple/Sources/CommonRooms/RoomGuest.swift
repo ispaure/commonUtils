@@ -67,6 +67,11 @@ public final class RoomGuest
     private var token: String?
     private var attempt = 0
     private var rejoinDeadline: Date?
+    private var relayRetry = RoomRetrySchedule()
+    private var usesRelay: Bool {
+        if case .relay = self.target?.endpoint { return true }
+        return false
+    }
 
     // Snapshots for any thread.
     private let snapshotLock = NSLock()
@@ -185,7 +190,9 @@ public final class RoomGuest
     {
         self.queue.async {
             guard self.state == .reconnecting else { return }
-            self.rejoinDeadline = Date().addingTimeInterval(self.configuration.rejoinWindow)
+            if !self.usesRelay {
+                self.rejoinDeadline = Date().addingTimeInterval(self.configuration.rejoinWindow)
+            }
             if self.link == nil { self.connect() }
         }
     }
@@ -212,6 +219,10 @@ private extension RoomGuest
     func connect()
     {
         guard let target = self.target else { return }
+        if self.state == .reconnecting, let deadline = self.rejoinDeadline, deadline <= Date() {
+            self.end(.lost)
+            return
+        }
         self.attempt += 1
         let attempt = self.attempt
         let link = self.transport.makeLink(to: target.endpoint, configuration: self.configuration)
@@ -224,7 +235,9 @@ private extension RoomGuest
 
         // Give each attempt a deadline: the first join reports the room unreachable; a rejoin
         // drops the attempt and tries again.
-        let limit = self.state == .reconnecting ? min(5, self.configuration.connectTimeout) : self.configuration.connectTimeout
+        let attemptLimit = self.state == .reconnecting && !self.usesRelay
+            ? min(5, self.configuration.connectTimeout) : self.configuration.connectTimeout
+        let limit = min(attemptLimit, self.rejoinDeadline?.timeIntervalSinceNow ?? attemptLimit)
         self.queue.asyncAfter(deadline: .now() + limit) { [weak self] in
             guard let self = self, self.attempt == attempt, self.state != .joined else { return }
             switch self.state
@@ -303,6 +316,7 @@ private extension RoomGuest
             guard let welcome = try? RoomJSON.decode(RoomWelcome.self, from: envelope.body) else { return }
             let returning = self.state == .reconnecting
             self.token = welcome.resume
+            self.relayRetry.reset()
             self.rejoinDeadline = nil
             self.setStatus(.joined)
             self.snapshotLock.lock()
@@ -362,7 +376,9 @@ private extension RoomGuest
     {
         self.attempt += 1
         let attempt = self.attempt
-        self.queue.asyncAfter(deadline: .now() + self.retryInterval) { [weak self] in
+        let delay = self.usesRelay ? self.relayRetry.nextDelay() : self.retryInterval
+        let remaining = self.rejoinDeadline?.timeIntervalSinceNow ?? 0
+        self.queue.asyncAfter(deadline: .now() + max(0, min(delay, remaining))) { [weak self] in
             guard let self = self, self.attempt == attempt, self.state == .reconnecting, self.link == nil else { return }
             guard let deadline = self.rejoinDeadline, Date() < deadline else {
                 self.end(.lost)
@@ -391,6 +407,7 @@ private extension RoomGuest
         self.tearDown()
         self.token = nil
         self.rejoinDeadline = nil
+        self.relayRetry.reset()
         self.setStatus(.ended(reason))
         self.emit(.ended(reason))
     }

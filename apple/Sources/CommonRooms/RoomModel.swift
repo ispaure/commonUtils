@@ -173,12 +173,14 @@ public enum RoomEndpoint: Hashable
 {
     case address(host: String, port: UInt16)
     case service(name: String, type: String, domain: String)
+    case relay(RoomRelayTicket)
 
     public var description: String {
         switch self
         {
         case let .address(host, port): return "\(host):\(port)"
         case let .service(name, _, _): return name
+        case .relay: return "Internet"
         }
     }
 }

@@ -29,6 +29,7 @@ public struct RoomInvite: Equatable
     public var version: Int
     /// The app's own fields (for example Sarahmon's "s": "gba").
     public var fields: [String: String]
+    public private(set) var relayTicket: RoomRelayTicket?
 
     public init(scheme: String, host: String, port: UInt16, name: String = "", key: String = "",
                 fields: [String: String] = [:], version: Int = RoomInvite.currentVersion)
@@ -42,11 +43,19 @@ public struct RoomInvite: Equatable
         self.version = version
     }
 
+    public init(scheme: String, ticket: RoomRelayTicket, name: String = "") {
+        self.init(scheme: scheme, host: "", port: 0, name: name)
+        self.relayTicket = ticket
+    }
+
     /// Where to connect.
-    public var endpoint: RoomEndpoint { return .address(host: self.host, port: self.port) }
+    public var endpoint: RoomEndpoint {
+        if let ticket = self.relayTicket { return .relay(ticket) }
+        return .address(host: self.host, port: self.port)
+    }
 
     /// What to call the room before joining: the host's name, else its address.
-    public var label: String { return self.name.isEmpty ? "\(self.host):\(self.port)" : self.name }
+    public var label: String { return self.name.isEmpty ? self.endpoint.description : self.name }
 
     public var url: URL { self.link(includeName: true, includeDefaultVersion: true) }
 
@@ -55,6 +64,7 @@ public struct RoomInvite: Equatable
     public var scanURL: URL { self.link(includeName: false, includeDefaultVersion: false) }
 
     private func link(includeName: Bool, includeDefaultVersion: Bool) -> URL {
+        if let ticket = self.relayTicket { return ticket.url(scheme: self.scheme) }
         var components = URLComponents()
         components.scheme = self.scheme
         components.host = "join"
@@ -75,8 +85,26 @@ public struct RoomInvite: Equatable
     static let reservedFields: Set<String> = ["v", "n", "k"]
 
     /// Reads an invite link for `scheme`.
-    public init?(url: URL, scheme: String)
+    public init?(url: URL, scheme: String, webPage: URL? = nil)
     {
+        let native = url.scheme?.lowercased() == scheme.lowercased() && url.host == "invite"
+            && (url.path.isEmpty || url.path == "/") && url.port == nil
+        let web = webPage.map {
+            $0.scheme == "https" && url.scheme == $0.scheme && url.host == $0.host
+                && url.port == $0.port && url.path == $0.path
+        } ?? false
+        if native || web {
+            guard url.query == nil, url.user == nil, url.password == nil, let token = url.fragment else { return nil }
+            if let ticket = RoomRelayTicket(token: token) {
+                self.init(scheme: scheme, ticket: ticket)
+                return
+            }
+            guard token.first == "l", let bytes = RoomRelayTicket.decode(String(token.dropFirst())),
+                  let text = String(data: bytes, encoding: .utf8), let link = URL(string: text),
+                  link.host == "join", let invite = RoomInvite(url: link, scheme: scheme) else { return nil }
+            self = invite
+            return
+        }
         guard url.scheme?.lowercased() == scheme.lowercased(), url.host?.lowercased() == "join",
               let components = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return nil }
 
@@ -97,13 +125,12 @@ public struct RoomInvite: Equatable
 
     /// Accepts a pasted invite link (alone or inside a shared message) or a bare
     /// "192.168.1.4:4242" typed by hand.
-    public init?(text: String, scheme: String)
+    public init?(text: String, scheme: String, webPage: URL? = nil)
     {
         let words = text.split(whereSeparator: { $0.isWhitespace || $0 == "<" || $0 == ">" || $0 == "\"" || $0 == "'" })
-        let prefix = "\(scheme.lowercased())://"
-        if let link = words.first(where: { $0.lowercased().hasPrefix(prefix) }),
-           let url = URL(string: String(link)), let invite = RoomInvite(url: url, scheme: scheme)
-        {
+        for word in words {
+            guard let url = URL(string: String(word)), let invite = RoomInvite(url: url, scheme: scheme, webPage: webPage)
+            else { continue }
             self = invite
             return
         }

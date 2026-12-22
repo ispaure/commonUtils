@@ -84,6 +84,7 @@ public final class RoomLobbyController
     /// Where the host's and guest's own events go for the app; nil is the room's queue.
     public var eventQueue: DispatchQueue? = .main
     public var transport: RoomTransport = RoomNetworkTransport()
+    public var inviteWebPage: URL?
     /// The host's address for invites (see RoomHost).
     public var addressProvider: () -> String? = RoomLocalAddress.current
     /// Called with each new host before it opens, to observe it and set it up.
@@ -165,14 +166,14 @@ public final class RoomLobbyController
     // MARK: Hosting
 
     /// Opens a room.
-    public func hostRoom()
+    public func hostRoom(transport: RoomTransport? = nil)
     {
         self.endRoom()
         self.notice = nil
         let name = self.trimmedName
         let host = RoomHost(configuration: self.configuration, playerName: name, roomName: self.roomName(name),
                             playerAttributes: self.playerAttributes, roomAttributes: self.roomAttributes,
-                            advertisedAttributes: self.advertisedAttributes, transport: self.transport,
+                            advertisedAttributes: self.advertisedAttributes, transport: transport ?? self.transport,
                             callbackQueue: self.eventQueue, addressProvider: self.addressProvider)
         host.admission = self.admission
         self.roomObservation = host.observe { [weak self, weak host] event in
@@ -220,7 +221,7 @@ public final class RoomLobbyController
     @discardableResult
     public func join(text: String) -> Bool
     {
-        guard let invite = RoomInvite(text: text, scheme: self.configuration.urlScheme) else { return false }
+        guard let invite = RoomInvite(text: text, scheme: self.configuration.urlScheme, webPage: self.inviteWebPage) else { return false }
         self.join(invite)
         return true
     }
@@ -228,7 +229,7 @@ public final class RoomLobbyController
     /// Whether `text` is an invite of this app (for the QR scanner).
     public func isInvite(_ text: String) -> Bool
     {
-        return RoomInvite(text: text, scheme: self.configuration.urlScheme) != nil
+        return RoomInvite(text: text, scheme: self.configuration.urlScheme, webPage: self.inviteWebPage) != nil
     }
 
     /// Leaves the room, or closes it when hosting.
