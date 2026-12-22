@@ -33,6 +33,8 @@ open class RoomHostViewController: UIViewController
     private var columns: UIStackView!
     private var qrSide: NSLayoutConstraint!
     private var shownInvite: RoomInvite?
+    private var qrAnimation: RoomQRAnimation?
+    private let qrBadge = UIImageView()
 
     public init(lobby: RoomLobbyController)
     {
@@ -71,6 +73,12 @@ open class RoomHostViewController: UIViewController
         self.columns = RoomUIKit.stack([codeColumn, playersColumn], spacing: 24, alignment: .top)
         _ = RoomUIKit.embedScrolling(self.columns, in: self.view)
 
+        self.qrBadge.isUserInteractionEnabled = false
+        self.qrBadge.accessibilityElementsHidden = true
+        self.qrBadge.layer.magnificationFilter = .nearest
+        self.qrView.addSubview(self.qrBadge)
+        NotificationCenter.default.addObserver(self, selector: #selector(self.updateBadgeAnimation),
+                                               name: UIAccessibility.reduceMotionStatusDidChangeNotification, object: nil)
         self.observation = self.lobby.observe { [weak self] in self?.refresh() }
         self.refresh()
     }
@@ -86,6 +94,40 @@ open class RoomHostViewController: UIViewController
         self.qrSide.constant = RoomLayout.qrSide(forWidth: size.width, height: size.height)
     }
 
+    override open func viewDidLayoutSubviews()
+    {
+        super.viewDidLayoutSubviews()
+        if let region = self.qrAnimation?.region
+        {
+            self.qrBadge.frame = region.applying(CGAffineTransform(scaleX: self.qrView.bounds.width,
+                                                                  y: self.qrView.bounds.height))
+        }
+    }
+
+    override open func viewDidAppear(_ animated: Bool)
+    {
+        super.viewDidAppear(animated)
+        self.updateBadgeAnimation()
+    }
+
+    override open func viewWillDisappear(_ animated: Bool)
+    {
+        super.viewWillDisappear(animated)
+        self.qrBadge.stopAnimating()
+    }
+
+    @objc private func updateBadgeAnimation()
+    {
+        let animate = self.isViewLoaded && self.view.window != nil && !self.qrView.isHidden
+            && !UIAccessibility.isReduceMotionEnabled && self.qrAnimation != nil
+        self.qrBadge.isHidden = !animate
+        if animate
+        {
+            if !self.qrBadge.isAnimating { self.qrBadge.startAnimating() }
+        }
+        else { self.qrBadge.stopAnimating() }
+    }
+
     private func refresh()
     {
         let strings = self.lobby.strings
@@ -93,11 +135,18 @@ open class RoomHostViewController: UIViewController
         if let invite = invite, invite != self.shownInvite
         {
             self.shownInvite = invite
-            self.qrView.image = RoomQRCode.image(for: invite, style: self.qrStyle)
+            let tile = self.qrStyle.flatMap { RoomQRCode.styledTile(for: invite.scanURL.absoluteString, style: $0) }
+            self.qrView.image = tile.map { UIImage(cgImage: $0.image) } ?? RoomQRCode.image(for: invite, style: self.qrStyle)
+            self.qrBadge.stopAnimating()
+            self.qrAnimation = tile?.animation
+            self.qrBadge.animationImages = self.qrAnimation?.frames.map { UIImage(cgImage: $0) }
+            self.qrBadge.animationDuration = 1.6
+            self.view.setNeedsLayout()
             self.qrView.accessibilityLabel = invite.url.absoluteString
             self.addressLabel.text = "\(invite.host):\(invite.port)"
         }
         self.qrView.isHidden = invite == nil
+        self.updateBadgeAnimation()
         self.shareButton.isHidden = invite == nil
         self.addressLabel.isHidden = invite == nil
         if self.lobby.state == .opening { self.spinner.startAnimating() } else { self.spinner.stopAnimating() }
