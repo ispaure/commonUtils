@@ -3,6 +3,7 @@
 // The game's option set, palette and custom pages stay in the app.
 #import "CULauncher.h"
 #import "CUAudioSession.h"
+#import "CUSpatialAudio.h"
 #import "CUInputDevices.h"
 #import "CUMenuNavigation.h"
 
@@ -1239,6 +1240,20 @@ static id<CULauncherSavesEraser> CULauncherSavesEraser(void) {
     [self.builder toggle:@"Play sound in silent mode" key:CUAudioPlaysInSilentModeKey];
     [self.builder note:@"Off: the Ring/Silent switch mutes the game, as in most games. Music or podcasts "
                         "from other apps keep playing either way, and the game's own music stays quiet while they do."];
+    // Spatial audio (CUSpatialAudio.h): the app's own renderer has a switch here; iOS's has one in Control Center.
+    switch (CUSpatialAudioCurrentMode()) {
+        case CUSpatialAudioModeApp:
+            [self.builder toggle:@"Spatial audio" key:CUSpatialAudioKey];
+            [self.builder note:@"With headphones, the game's sound plays from in front of you instead of inside your "
+                                "head. With supported AirPods it stays in place as you turn your head. Off: plain stereo."];
+            break;
+        case CUSpatialAudioModeSystem:
+            [self.builder note:@"With supported AirPods, iOS plays the game in spatial audio. To turn it off or on, "
+                                "open Control Center, touch and hold the volume control, then tap Spatial Audio."];
+            break;
+        case CUSpatialAudioModeNone:
+            break;
+    }
 }
 
 - (NSArray<NSNumber *> *)visibleCategories {
@@ -1265,6 +1280,8 @@ static id<CULauncherSavesEraser> CULauncherSavesEraser(void) {
     }
     // Stored outside the port's store: the same key in every port.
     if ([self showsSilentModeSetting]) draft[CUAudioPlaysInSilentModeKey] = @(CUAudioPlaysInSilentMode());
+    if ([self showsSilentModeSetting] && CUSpatialAudioCurrentMode() == CUSpatialAudioModeApp)
+        draft[CUSpatialAudioKey] = @(CUSpatialAudioEnabled());
     self.invalidOptions = invalid;
     self.draft = draft;
     if ([self.delegate respondsToSelector:@selector(launcher:didLoadDraft:)]) [self.delegate launcher:self didLoadDraft:draft];
@@ -1413,6 +1430,12 @@ static id<CULauncherSavesEraser> CULauncherSavesEraser(void) {
         [NSUserDefaults.standardUserDefaults setBool:silent.boolValue forKey:CUAudioPlaysInSilentModeKey];
         CUAudioSessionApply(NO, nil);
         [NSNotificationCenter.defaultCenter postNotificationName:CUAudioPlaysInSilentModeDidChangeNotification object:nil];
+        changed = YES;
+    }
+    NSNumber *spatial = self.draft[CUSpatialAudioKey];
+    if (spatial && ![spatial isEqual:self.savedOptions[CUSpatialAudioKey]]) {
+        [NSUserDefaults.standardUserDefaults setBool:spatial.boolValue forKey:CUSpatialAudioKey];
+        [NSNotificationCenter.defaultCenter postNotificationName:CUSpatialAudioDidChangeNotification object:nil];
         changed = YES;
     }
     self.savedOptions = [self.draft copy];

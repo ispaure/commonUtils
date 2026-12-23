@@ -134,7 +134,9 @@ CU_EXPORT NSArray<NSNumber *> *CUSettingsAllCategories(void);
 - (BOOL)launcher:(CULauncher *)launcher showsCategory:(CUSettingsCategory)category;
 // Show the shared "Play sound in silent mode" setting (CUAudioSession.h) in a
 // Sound section at the end of "Display & Sound", which is then always shown
-// (default: YES). Return NO only for an app that offers the choice elsewhere.
+// (default: YES), followed by spatial audio (CUSpatialAudio.h: a note on the
+// Control Center switch, or "Spatial audio" when the app renders it). Return NO
+// only for an app that offers these choices elsewhere.
 - (BOOL)launcherShowsSilentModeSetting:(CULauncher *)launcher;
 // The subtitle under a category in the single-column index.
 - (nullable NSString *)launcher:(CULauncher *)launcher summaryForCategory:(CUSettingsCategory)category;

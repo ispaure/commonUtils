@@ -32,8 +32,12 @@ outside the port's `CUSettingsStore`, under the same key in every port; saving a
 change re-applies `CUAudioSessionApply` and posts
 `CUAudioPlaysInSilentModeDidChangeNotification`. Return NO from
 `launcherShowsSilentModeSetting:` only in an app that offers the choice
-elsewhere. Translated ports add "Display & Sound", "Sound", "Play sound in silent
-mode" and its footnote to their strings table.
+elsewhere. After it comes spatial audio (`CUSpatialAudio.h`, see the
+[Audio](../Audio/Audio.md) module): a note on the Control Center switch when iOS
+spatializes the game, or "Spatial audio" (`CUSpatialAudioKey`, also outside the
+store; a change posts `CUSpatialAudioDidChangeNotification`) when the app renders
+it with `CUSpatialStereo`. Translated ports add "Display & Sound", "Sound", "Play
+sound in silent mode", "Spatial audio" and their footnotes to their strings table.
 
 ## Layout
 

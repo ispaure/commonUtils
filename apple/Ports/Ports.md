@@ -50,6 +50,14 @@ Every port plays its sound the same way, through `LaunchMenu/include/CUAudioSess
    should hear it in silent mode out of the box (for players who may not know the
    switch) sets `CUAudioPlaysInSilentModeByDefault` in its
    Info.plist.
+4. **Spatial audio on AirPods.** From iOS 18, iOS spatializes a game's output
+   itself (a games category in the Info.plist is enough) and the player switches it
+   in Control Center; the Sound section says where. A port that renders spatial
+   audio itself sets `AVGameBypassSystemSpatialAudio` and uses the
+   [Audio](Audio/Audio.md) module's `CUSpatialStereo`; the Sound section then shows
+   "Spatial audio", on by default. Keep the session free of what removes spatial
+   audio: the AirPods microphone (the headset profile is mono) and the voice chat modes.
+
 A port calls `CUAudioSessionApply(YES, nil)` before its audio starts (CULauncher
 re-applies it when the choice changes and posts
 `CUAudioPlaysInSilentModeDidChangeNotification`). An SDL port instead sets
