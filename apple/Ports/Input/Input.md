@@ -100,6 +100,16 @@ target_link_libraries(game PRIVATE "-framework GameController" "-framework CoreM
   screen axes, including a foldable's folded portrait display with an external screen.
 - `cu_clampf`.
 
+
+### CUMouseSet.h (pure C, header only)
+
+- `cu_mouse_set` merges button edges from several mice, keyed by an opaque device
+  pointer (a GCMouse): `cu_mouse_set_button(set, device, index, pressed)` returns the
+  button's bit when the merged state changed, `cu_mouse_set_remove(set, device)` the
+  buttons released when a device goes away, and `cu_mouse_set_held` and
+  `cu_mouse_set_device_held` the merged and per-device state. `CUInputDevices` uses it;
+  use it directly in a view that attaches its own GCMouse handlers, with one handler set
+  per mouse in `GCMouse.mice`.
 ### CUInputDevices.h
 
 - `CUInputDevices.shared` observes the connect, disconnect and become-current
@@ -112,10 +122,13 @@ target_link_libraries(game PRIVATE "-framework GameController" "-framework CoreM
 - Device properties:
   - `gamepad` is `GCController.current.extendedGamepad`, else the first extended gamepad.
   - `keyboard` is the coalesced keyboard.
-  - `mouse` is `GCMouse.current`, else the previous mouse while it is still connected,
-    else the first mouse. It is attached only while `active` (default YES).
+  - `mice` lists every connected mouse; all of them are listened to while `active`
+    (default YES). One physical mouse can appear as several GCMouse devices, and
+    `GCMouse.current` moves between them as motion and buttons arrive.
+  - `mouse` is the one to report: `GCMouse.current`, else the previous mouse while it is
+    still connected, else the first mouse.
 - `presentKinds` reports `CU_INPUT_KEYBOARD 1 | CU_INPUT_MOUSE 2 | CU_INPUT_GAMEPAD 4`
-  (NOLF2's diagnostic bits). `hardwarePresent` is true when any is present.
+  (stable bits, safe to record). `hardwarePresent` is true when any is present.
 - Overlay policy:
   - `hardwareCoversTouch` is true for a gamepad, or for a keyboard with a mouse.
   - `prefersHiddenTouchOverlay` is true for a gamepad when the last input was not a
@@ -128,9 +141,13 @@ target_link_libraries(game PRIVATE "-framework GameController" "-framework CoreM
   - Thread-safe accumulators: `takeMouseDeltaX:y:` (raw axes, +y up),
     `takeScrollX:y:` and `mouseButtons`. Bits 0, 1 and 2 are left, right and middle;
     bits 3 and up are auxiliary buttons.
+  - Motion and scroll from every mouse add up. A button is held while any mouse holds
+    it ([CUMouseSet.h](../../../ports/Input/include/CUMouseSet.h)), so a switch of
+    `GCMouse.current` mid-click keeps both the press and the release.
   - `mouseDeliveredRawMotion` stays true until the next `resetMouseState`.
-  - `reconcileMouseButtons` releases buttons whose release was lost.
-  - `mouseChanged` runs when the tracked mouse changes.
+  - `reconcileMouseButtons` releases buttons that no mouse still reports pressed.
+  - `mouseChanged` runs when `mouse` changes. Held buttons survive it; buttons only a
+    disconnected mouse held are released.
 - `statusStringWithStrings:` builds the device status line, for example
   "Keyboard connected  ·  Mouse disconnected  ·  DualSense Wireless Controller".
   The class method `+statusStringWithStrings:` builds it without creating the shared

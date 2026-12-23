@@ -1,5 +1,6 @@
 // Hardware input device monitor. See include/CUInputDevices.h.
 #import "CUInputDevices.h"
+#include "CUMouseSet.h"
 
 #import <GameController/GameController.h>
 #import <UIKit/UIKit.h>
@@ -67,7 +68,8 @@ static GCControllerButtonInput *CUMouseButton(GCMouseInput *input, unsigned inde
     float _dx, _dy, _scrollX, _scrollY;
     BOOL _motion, _rawMotion;
     uint32_t _buttons;
-    NSUInteger _generation;
+    cu_mouse_set _mouseSet;  // Under _lock with _buttons.
+    NSArray<GCMouse *> *_mice;
     GCMouse *_mouse;
 }
 
@@ -112,6 +114,7 @@ static GCControllerButtonInput *CUMouseButton(GCMouseInput *input, unsigned inde
 - (GCExtendedGamepad *)gamepad { return CUCurrentGamepad(); }
 - (GCKeyboard *)keyboard { return GCKeyboard.coalescedKeyboard; }
 - (GCMouse *)mouse { return _mouse; }
+- (NSArray<GCMouse *> *)mice { return _mice ?: @[]; }
 - (uint32_t)presentKinds { return atomic_load(&presentDevices); }
 - (BOOL)hardwarePresent { return self.presentKinds != 0; }
 - (BOOL)hardwareCoversTouch { return cu_input_hardware_covers_touch(self.presentKinds); }
@@ -149,6 +152,7 @@ static GCControllerButtonInput *CUMouseButton(GCMouseInput *input, unsigned inde
     _dx = _dy = _scrollX = _scrollY = 0;
     _motion = _rawMotion = NO;
     _buttons = 0;
+    cu_mouse_set_reset(&_mouseSet);
 }
 
 - (void)resetMouseState {
@@ -167,28 +171,56 @@ static GCControllerButtonInput *CUMouseButton(GCMouseInput *input, unsigned inde
     for (GCControllerButtonInput *button in input.auxiliaryButtons) button.pressedChangedHandler = nil;
 }
 
+// Listens to every connected mouse. One physical mouse can appear as several
+// GCMouse devices, and GCMouse.current moves between them as motion and
+// buttons arrive: following only the current one dropped a button held
+// across a switch, so its release never arrived.
 - (void)refreshMouse {
-    NSArray<GCMouse *> *mice = GCMouse.mice;
-    GCMouse *next = !_active ? nil : (GCMouse.current ?: ([mice containsObject:_mouse] ? _mouse : mice.firstObject));
-    if (_mouse == next) return;
-    const NSUInteger generation = ++_generation;
-    [self detachMouse:_mouse];
-    [self resetMouseState];
-    _mouse = next;
-    if (self.mouseChanged) self.mouseChanged(next);
-    if (!next) return;
+    NSArray<GCMouse *> *next = _active ? GCMouse.mice : @[];
+    NSArray<GCMouse *> *previous = _mice ?: @[];
+    if (![[NSSet setWithArray:next] isEqualToSet:[NSSet setWithArray:previous]]) {
+        _mice = [next copy];
+        for (GCMouse *mouse in previous) {
+            if ([next containsObject:mouse]) continue;
+            [self detachMouse:mouse];
+            if (_active) [self releaseButtons:[self removeMouseLocked:mouse]];
+        }
+        if (!_active) [self resetMouseState];
+        for (GCMouse *mouse in next)
+            if (![previous containsObject:mouse]) [self attachMouse:mouse];
+    }
+    GCMouse *current = GCMouse.current;
+    GCMouse *reported = [next containsObject:current] ? current : ([next containsObject:_mouse] ? _mouse : next.firstObject);
+    if (_mouse == reported) return;
+    _mouse = reported;
+    if (self.mouseChanged) self.mouseChanged(reported);
+}
 
-    next.handlerQueue = dispatch_get_main_queue();
-    GCMouseInput *input = next.mouseInput;
+- (unsigned)removeMouseLocked:(GCMouse *)mouse {
+    os_unfair_lock_lock(&_lock);
+    const unsigned released = cu_mouse_set_remove(&_mouseSet, (__bridge const void *)mouse);
+    os_unfair_lock_unlock(&_lock);
+    return released;
+}
+
+- (void)releaseButtons:(unsigned)released {
+    for (unsigned i = 0; i < CU_MOUSE_MAX_BUTTONS; ++i)
+        if (released & (1u << i)) [self mouseButton:i pressed:NO];
+}
+
+- (void)attachMouse:(GCMouse *)mouse {
+    mouse.handlerQueue = dispatch_get_main_queue();
+    GCMouseInput *input = mouse.mouseInput;
     __weak CUInputDevices *weakSelf = self;
-    __weak GCMouse *weakMouse = next;
-    BOOL (^current)(CUInputDevices *) = ^BOOL(CUInputDevices *devices) {
-        return devices && devices->_active && devices->_generation == generation && devices->_mouse == weakMouse;
+    __weak GCMouse *weakMouse = mouse;
+    BOOL (^listening)(CUInputDevices *) = ^BOOL(CUInputDevices *devices) {
+        GCMouse *strongMouse = weakMouse;
+        return devices && strongMouse && devices->_active && [devices->_mice containsObject:strongMouse];
     };
-    input.mouseMovedHandler = ^(GCMouseInput *mouse, float dx, float dy) {
-        (void)mouse;
+    input.mouseMovedHandler = ^(GCMouseInput *unused, float dx, float dy) {
+        (void)unused;
         CUInputDevices *devices = weakSelf;
-        if (!current(devices) || (!dx && !dy)) return;
+        if (!listening(devices) || (!dx && !dy)) return;
         os_unfair_lock_lock(&devices->_lock);
         devices->_dx += dx;
         devices->_dy += dy;
@@ -200,7 +232,7 @@ static GCControllerButtonInput *CUMouseButton(GCMouseInput *input, unsigned inde
     input.scroll.valueChangedHandler = ^(GCControllerDirectionPad *scroll, float x, float y) {
         (void)scroll;
         CUInputDevices *devices = weakSelf;
-        if (!current(devices)) return;
+        if (!listening(devices)) return;
         os_unfair_lock_lock(&devices->_lock);
         devices->_scrollX += x;
         devices->_scrollY += y;
@@ -209,14 +241,27 @@ static GCControllerButtonInput *CUMouseButton(GCMouseInput *input, unsigned inde
     };
     const unsigned count = MIN(CU_MOUSE_MAX_BUTTONS, 3u + (unsigned)input.auxiliaryButtons.count);
     for (unsigned i = 0; i < count; ++i) {
-        CUMouseButton(input, i).pressedChangedHandler = ^(GCControllerButtonInput *button, float value, BOOL pressed) {
-            (void)button;
+        GCControllerButtonInput *button = CUMouseButton(input, i);
+        // A button held as the mouse arrives was pressed before this handler existed.
+        if (button.isPressed) [self mouse:mouse button:i pressed:YES];
+        button.pressedChangedHandler = ^(GCControllerButtonInput *unusedButton, float value, BOOL pressed) {
+            (void)unusedButton;
             (void)value;
             CUInputDevices *devices = weakSelf;
-            if (!current(devices)) return;
-            [devices mouseButton:i pressed:pressed];
+            GCMouse *strongMouse = weakMouse;
+            if (!listening(devices)) return;
+            [devices mouse:strongMouse button:i pressed:pressed];
         };
     }
+}
+
+// One mouse's button edge: reported once the merged state changes.
+- (void)mouse:(GCMouse *)mouse button:(unsigned)index pressed:(BOOL)pressed {
+    os_unfair_lock_lock(&_lock);
+    const unsigned changed = cu_mouse_set_button(&_mouseSet, (__bridge const void *)mouse, index, pressed);
+    os_unfair_lock_unlock(&_lock);
+    if (changed) [self mouseButton:index pressed:pressed];
+    else if (pressed) self.lastInputKind = CU_INPUT_KIND_KEYBOARD_MOUSE;
 }
 
 - (void)mouseButton:(unsigned)index pressed:(BOOL)pressed {
@@ -231,11 +276,15 @@ static GCControllerButtonInput *CUMouseButton(GCMouseInput *input, unsigned inde
 }
 
 - (void)reconcileMouseButtons {
-    const uint32_t held = self.mouseButtons;
-    if (!held) return;
-    GCMouseInput *input = _mouse.mouseInput;
-    for (unsigned i = 0; i < CU_MOUSE_MAX_BUTTONS; ++i)
-        if ((held & (1u << i)) && !CUMouseButton(input, i).isPressed) [self mouseButton:i pressed:NO];
+    if (!self.mouseButtons) return;
+    for (GCMouse *mouse in _mice) {
+        os_unfair_lock_lock(&_lock);
+        const unsigned held = cu_mouse_set_device_held(&_mouseSet, (__bridge const void *)mouse);
+        os_unfair_lock_unlock(&_lock);
+        GCMouseInput *input = mouse.mouseInput;
+        for (unsigned i = 0; i < CU_MOUSE_MAX_BUTTONS; ++i)
+            if ((held & (1u << i)) && !CUMouseButton(input, i).isPressed) [self mouse:mouse button:i pressed:NO];
+    }
 }
 
 - (BOOL)takeMouseDeltaX:(float *)dx y:(float *)dy {

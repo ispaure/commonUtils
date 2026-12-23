@@ -3,9 +3,6 @@
 // notifications, raw mouse motion/buttons/scroll accumulation, a gamepad
 // snapshot for C engines, a "hardware present" signal for auto-hiding touch
 // overlays, a device status line, and a pointer-lock helper.
-//
-// Generalized from NOLF2's GameView (refreshDevices / refreshMouse /
-// devicesChanged) and launcher status line, and NOLF's ClientInputDevices.
 #ifndef CU_INPUT_DEVICES_H
 #define CU_INPUT_DEVICES_H
 
@@ -14,14 +11,14 @@
 CU_EXTERN_C_BEGIN
 CU_INPUT_ASSUME_NONNULL_BEGIN
 
-// Device kinds (bit values match NOLF2's InputDevices diagnostic record).
+// Device kinds (stable bit values, safe to record in diagnostics).
 enum {
     CU_INPUT_KEYBOARD = 1u << 0,
     CU_INPUT_MOUSE = 1u << 1,
     CU_INPUT_GAMEPAD = 1u << 2
 };
 
-// Last input modality (NOLF2's NOLFInputKind, same order).
+// Last input modality (stable values).
 typedef enum CUInputKind {
     CU_INPUT_KIND_UNKNOWN = 0,
     CU_INPUT_KIND_FINGER = 1,
@@ -67,7 +64,7 @@ typedef struct CUGamepadState {
     float left_trigger, right_trigger; // 0..1.
 } CUGamepadState;
 
-// Pure policy (NOLF2): a gamepad, or a keyboard together with a mouse, can
+// Pure policy: a gamepad, or a keyboard together with a mouse, can
 // replace the touch overlay.
 CU_EXPORT bool cu_input_hardware_covers_touch(uint32_t kinds);
 
@@ -76,7 +73,7 @@ CU_EXPORT bool cu_input_hardware_covers_touch(uint32_t kinds);
 CU_EXPORT uint32_t CUInputPresentDevices(void);
 CU_EXPORT bool CUInputHardwarePresent(void);
 CU_EXPORT bool CUInputHardwareCoversTouch(void);
-// Mouse handlers attach only while active (NOLF2: game input active). true.
+// Mouse handlers attach only while active (for example, while game input is active). true.
 CU_EXPORT void CUInputSetActive(bool active);
 // Raw GCMouse motion accumulated since the last take (+y up). Any thread.
 CU_EXPORT bool CUInputMouseTakeDelta(float *CU_INPUT_NULLABLE dx, float *CU_INPUT_NULLABLE dy);
@@ -136,8 +133,14 @@ extern NSString *const CUInputDevicesReasonKey;
 // GCController.current.extendedGamepad, else the first extended gamepad.
 @property(nonatomic, readonly, nullable) GCExtendedGamepad *gamepad;
 @property(nonatomic, readonly, nullable) GCKeyboard *keyboard; // Coalesced keyboard.
-// The tracked mouse: GCMouse.current, else the previous one while connected,
-// else the first. nil while inactive.
+// Every connected mouse is listened to while active. One physical mouse can
+// appear as several GCMouse devices, and GCMouse.current moves between them
+// as motion and buttons arrive; motion and scroll from all of them add up,
+// and a button is held while any of them holds it.
+@property(nonatomic, readonly) NSArray<GCMouse *> *mice; // Empty while inactive.
+// The mouse to report, for example in a status line: GCMouse.current, else
+// the previous one while connected, else the first. nil while inactive.
+// Input comes from every mouse in `mice`, not only this one.
 @property(nonatomic, readonly, nullable) GCMouse *mouse;
 @property(nonatomic, readonly) uint32_t presentKinds; // CU_INPUT_*, regardless of `active`.
 @property(nonatomic, readonly) BOOL hardwarePresent;
@@ -151,7 +154,8 @@ extern NSString *const CUInputDevicesReasonKey;
 
 // Called after each refresh triggered by a GameController notification.
 @property(nonatomic, copy, nullable) void (^devicesChanged)(CUInputDevices *devices, NSNotificationName reason);
-// Called when the tracked mouse changes (after the old one's state is cleared).
+// Called when `mouse` changes. Held buttons and accumulated motion survive the
+// change; buttons a disconnected mouse alone held are released first.
 @property(nonatomic, copy, nullable) void (^mouseChanged)(GCMouse *_Nullable mouse);
 // Raw callbacks on the main queue, in addition to accumulation.
 @property(nonatomic, copy, nullable) void (^mouseMoved)(float dx, float dy); // +y up.
@@ -165,12 +169,12 @@ extern NSString *const CUInputDevicesReasonKey;
 - (BOOL)takeMouseDeltaX:(float *_Nullable)dx y:(float *_Nullable)dy;
 - (BOOL)takeScrollX:(float *_Nullable)x y:(float *_Nullable)y;
 @property(nonatomic, readonly) uint32_t mouseButtons;
-// YES once the tracked mouse delivered raw motion since the last
-// -resetMouseState (NOLF2 locks the pointer only after this).
+// YES once any mouse delivered raw motion since the last -resetMouseState
+// (lock the pointer only after this: see CUPointerLock).
 @property(nonatomic, readonly) BOOL mouseDeliveredRawMotion;
 - (void)resetMouseState;
 // A release can be lost around a pointer-lock transition: release any held
-// button the device no longer reports pressed (fires mouseButtonChanged).
+// button that no mouse still reports pressed (fires mouseButtonChanged).
 - (void)reconcileMouseButtons;
 
 - (NSString *)statusStringWithStrings:(nullable CUInputStatusStrings *)strings;
@@ -188,7 +192,7 @@ extern NSString *const CUInputDevicesReasonKey;
 - (instancetype)init NS_UNAVAILABLE;
 @property(nonatomic, weak, readonly, nullable) UIViewController *viewController;
 @property(nonatomic, readonly) BOOL prefersPointerLocked;
-// Requests an update only when the wish changes. NOLF2 passes
+// Requests an update only when the wish changes. Pass, for example,
 // capture && CUInputDevices.mouseDeliveredRawMotion: UIKit-only pointers stop
 // sending hover under a system lock.
 - (void)setWantsLock:(BOOL)wantsLock;

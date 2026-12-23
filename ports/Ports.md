@@ -19,7 +19,7 @@ platform and is tested once, on the host.
 | Module | Headers | Sources | For |
 | --- | --- | --- | --- |
 | Common | `CUPortsBase.h` | | C linkage, export and nullability macros; Apple SDK checks only on Apple systems |
-| Input | `CUInputBase.h`, `CUInputMath.h`, `CUTouchLayout.h`, `CUGyro.h`, `CUMenuNav.h` | `cu_input_math.c`, `cu_touch_layout.c`, `cu_gyro.c`, `cu_menu_nav.c` | Stick and pointer math, touch-control layouts in one format for every port, gyro aim, menu navigation |
+| Input | `CUInputBase.h`, `CUInputMath.h`, `CUMouseSet.h`, `CUTouchLayout.h`, `CUGyro.h`, `CUMenuNav.h` | `cu_input_math.c`, `cu_touch_layout.c`, `cu_gyro.c`, `cu_menu_nav.c` (`CUMouseSet.h` is header only) | Stick and pointer math, buttons merged across several mice, touch-control layouts in one format for every port, gyro aim, menu navigation |
 | Diagnostics | `CUDiagnostics.h` | `CUDiagnostics.c` | The private session journal: rotation, redaction, previous-session classification, export copy |
 | ExternalDisplay | `CUDisplayFit.h` | header only | Where the game picture goes on a second display, and what it crops |
 

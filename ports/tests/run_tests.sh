@@ -32,6 +32,7 @@ run test_gyro "$cc" -std=c11 "$core/Input/tests/test_gyro.c" "$core/Input/src/cu
 run test_menu_nav "$cc" -std=c11 "$core/Input/tests/test_menu_nav.c" "$core/Input/src/cu_menu_nav.c"
 run test_touch_layout "$cc" -std=c11 "${sanitize[@]}" "$core/Input/tests/test_touch_layout.c" \
     "$core/Input/src/cu_touch_layout.c" -lm
+run test_mouse_set "$cc" -std=c11 "${sanitize[@]}" "$core/Input/tests/test_mouse_set.c"
 "$cc" -std=c11 "${warnings[@]}" "${includes[@]}" -c "$core/Input/src/cu_gyro.c" -o "$out/cu_gyro.o"
 "$cc" -std=c11 "${warnings[@]}" "${includes[@]}" -c "$core/Input/src/cu_input_math.c" -o "$out/cu_input_math.o"
 run test_references "$cxx" -x c++ -std=c++17 "$core/Input/tests/test_references.cpp" -x none \

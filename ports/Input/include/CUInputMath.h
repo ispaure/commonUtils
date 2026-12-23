@@ -20,14 +20,14 @@ enum {
     CU_DIR_DOWN = 1u << 3
 };
 
-// Defaults (NOLF2): a heading needs at least 38% of the stick length on an
+// Defaults: a heading needs at least 38% of the stick length on an
 // axis, so shallow diagonals stay cardinal. Run hysteresis .65 on, .55 off.
 #define CU_STICK_DIAGONAL_RATIO 0.38f
 #define CU_STICK_RUN_ON 0.65f
 #define CU_STICK_RUN_OFF 0.55f
-// Menu-style per-axis threshold NOLF2 uses for stick-to-dpad outside gameplay.
+// Menu-style per-axis threshold for stick-to-dpad outside gameplay.
 #define CU_STICK_MENU_AXIS_THRESHOLD 0.32f
-// Right-stick look rates in counts per second at full deflection (NOLF2).
+// Default right-stick look rates in counts per second at full deflection.
 #define CU_STICK_LOOK_RATE_X 700.0f
 #define CU_STICK_LOOK_RATE_Y 520.0f
 
