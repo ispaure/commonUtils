@@ -101,6 +101,73 @@ CU_EXPORT const cu_touch_control *cu_touch_layout_find(const cu_touch_layout *la
 
 CU_EXPORT bool cu_touch_rect_empty(cu_touch_rect r);
 CU_EXPORT bool cu_touch_rect_intersects(cu_touch_rect a, cu_touch_rect b);
+// Whether the point lies in the rectangle (its top and left edges included).
+CU_EXPORT bool cu_touch_rect_contains(cu_touch_rect r, double x, double y);
+
+// ---- Floating sticks ----
+
+// One model for a touch stick's input and its drawing, so what is drawn is
+// what it reads. A floating stick rests at its face. A touch that begins
+// anywhere the port lets a stick start (its region: a band or half of the
+// screen beside the face, the port's own buttons keeping their touches) moves
+// the face under that finger until it lifts; then the face goes home and the
+// knob springs back to its centre.
+//
+// 1. On touch-down, cu_touch_float_face gives the face; its centre is the
+//    stick's origin for the whole touch, for the input and the drawing alike.
+//    Near the region's edge the face is kept inside it, so the origin is
+//    pulled in from the finger and the stick reads that offset at once.
+//    The origin does not follow a drag past the rim.
+// 2. Each move, cu_touch_stick_read turns the finger's offset from the origin
+//    into the reading the game gets and the knob's offset from the face's
+//    centre. The knob holds still while the reading is in the dead zone, then
+//    goes out along the reading's heading; at a full reading its centre is at
+//    `travel` (its edge on the rim of the round base) and it stays there past
+//    it, pointing at the finger.
+//
+// Every length is in points, scaled with the layout by the port. A slider is
+// a stick with one axis. Screen axes: +x right, +y down (a GameController
+// stick reports +y up).
+
+// The face for a touch that began at (x, y): `rest`'s size centred there, then
+// moved back inside `area` where it would reach past it (centred on an axis
+// the area is too small for). An empty `area` does not bound it; an empty
+// `rest` or a point that is not finite gives `rest`.
+CU_EXPORT cu_touch_rect cu_touch_float_face(cu_touch_rect rest, cu_touch_rect area, double x, double y);
+
+enum {
+    CU_TOUCH_AXIS_X = 1u << 0,
+    CU_TOUCH_AXIS_Y = 1u << 1,
+    CU_TOUCH_AXES = CU_TOUCH_AXIS_X | CU_TOUCH_AXIS_Y
+};
+
+typedef struct {
+    double reach;       // the finger's distance from the origin for a full reading
+    double dead_zone;   // the distance inside which it reads zero (below reach)
+    double travel;      // the knob centre's distance from the face's centre at a full reading
+    unsigned axes;      // CU_TOUCH_AXES for a stick; one axis for a slider (the other reads 0)
+    // A short push walks and a far one runs: the run starts at run_on and holds down
+    // to run_off (hysteresis, below run_on), so it does not flicker at the edge.
+    // 0 for a stick that never runs. A port that runs at a full reading sets
+    // run_on to reach.
+    double run_on, run_off;
+} cu_touch_stick;
+
+// The reading for a finger (dx, dy) from the origin: on the stick's axes, its
+// length is 0 within the dead zone, rises to 1 at `reach` and stays 1 past it,
+// on the finger's heading (cu_stick_radial on (dx, dy) / reach with a dead
+// zone of dead_zone / reach). The knob is the reading times `travel`. Returns
+// whether the reading is outside the dead zone. A stick with no axes, a reach
+// not past its dead zone or a motion that is not finite reads 0. Any output
+// pointer may be NULL.
+CU_EXPORT bool cu_touch_stick_read(const cu_touch_stick *stick, double dx, double dy, double *value_x,
+                                   double *value_y, double *knob_x, double *knob_y);
+
+// Whether the finger (dx, dy) from the origin runs, given whether it ran: on the
+// stick's axes, outside the dead zone, at least run_on away (run_off while it
+// already runs). A port with a run lock (always run) usually sends this as
+// its Run modifier XOR the lock, so the push decides the speed either way.
+CU_EXPORT bool cu_touch_stick_runs(const cu_touch_stick *stick, double dx, double dy, bool was_running);
 
 // ---- Placed controls: what every layout produces ----
 

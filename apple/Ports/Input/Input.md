@@ -357,6 +357,20 @@ Calls:
   over the keep-out rectangles (a HUD counter, a camera; `CU_TOUCH_MAY_OVERLAP` does not
   exempt a control from them), and named once. `cu_touch_layout_check` does the
   same for a table. `cu_touch_issue_describe(placed, n, context, issue, …)` prints one.
+- **Floating sticks**, opt-in, one model for a stick's input and its drawing:
+  `cu_touch_float_face(rest, area, x, y)` puts the face under a touch that picks the
+  stick up anywhere in the port's capture region, kept inside `area`; its centre is the
+  origin for the whole touch, for the input and the drawing (near an edge the origin is
+  pulled in with the face). `cu_touch_stick_read(&stick, dx, dy, …)` turns the finger's
+  offset from that origin into the reading and the knob's offset: `cu_touch_stick` holds
+  `reach` (a full reading), `dead_zone` and `travel` (the knob's centre at a full
+  reading, its edge on the base's rim), in points the port scales with its layout, and
+  `axes` (`CU_TOUCH_AXES` for a stick, one axis for a slider). The reading is
+  `cu_stick_radial` on the offset over `reach`; the knob is the reading times `travel`,
+  so it holds still in the dead zone, stays on the rim past `reach`, pointing at the
+  finger, and springs back when the port stops reading on release. The port keeps the
+  touch, the capture region and what it does with the reading (an analog axis, or
+  digital headings with `cu_stick_directions`). `cu_touch_rect_contains` hit-tests.
 - `cu_touch_screens(&count)`: reference screens with their safe areas (iPhone SE,
   iPhone 16, 16 Pro Max, iPad mini, 11- and 13-inch iPads in landscape, the iPhones and
   the iPad mini in portrait; the Duo's

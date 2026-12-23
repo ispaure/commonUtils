@@ -193,7 +193,84 @@ static void test_check_edges(void) {
     CU_CHECK(cu_touch_layout_frames(&broken, &bounds, 1, frames) == 1);
 }
 
+// A floating stick's face goes under the finger, stays inside its area, and
+// its knob never leaves the travel.
+static void test_float(void) {
+    const cu_touch_rect rest = {20, 200, 80, 80}, area = {0, 100, 300, 200};
+    cu_touch_rect face = cu_touch_float_face(rest, area, 150, 180);
+    CU_CHECK(face.x == 110 && face.y == 140 && face.w == 80 && face.h == 80);       // centred on the touch
+    face = cu_touch_float_face(rest, area, 5, 295);
+    CU_CHECK(face.x == 0 && face.y == 220);                                         // a corner touch: whole face
+    face = cu_touch_float_face(rest, area, 299, 101);
+    CU_CHECK(face.x == 220 && face.y == 100);
+    face = cu_touch_float_face(rest, (cu_touch_rect){0, 0, 60, 300}, 10, 150);
+    CU_CHECK(face.x == -10 && face.y == 110);                                       // too narrow: centred across
+    face = cu_touch_float_face(rest, (cu_touch_rect){0, 0, 0, 0}, 500, -20);
+    CU_CHECK(face.x == 460 && face.y == -60);                                       // no area: unbounded
+    face = cu_touch_float_face(rest, area, NAN, 150);
+    CU_CHECK(face.x == rest.x && face.y == rest.y);
+    face = cu_touch_float_face((cu_touch_rect){0, 0, 0, 0}, area, 150, 150);
+    CU_CHECK(cu_touch_rect_empty(face));
+    CU_CHECK(cu_touch_rect_contains(area, 0, 100) && cu_touch_rect_contains(area, 299.5, 299.5));
+    CU_CHECK(!cu_touch_rect_contains(area, 300, 150) && !cu_touch_rect_contains(area, 150, 300));
+    CU_CHECK(!cu_touch_rect_contains(area, NAN, 150) && !cu_touch_rect_contains((cu_touch_rect){0, 0, 0, 10}, 0, 0));
+
+    // A stick that reads a full 1 at 40 points, nothing within 10, its knob out to 30.
+    const cu_touch_stick stick = {40, 10, 30, CU_TOUCH_AXES, 0, 0};
+    double vx = 1, vy = 1, kx = 1, ky = 1;
+    CU_CHECK(!cu_touch_stick_read(&stick, 0, -8, &vx, &vy, &kx, &ky));
+    CU_CHECK(vx == 0 && vy == 0 && kx == 0 && ky == 0);                             // dead zone: knob centred
+    CU_CHECK(cu_touch_stick_read(&stick, 0, -25, &vx, &vy, &kx, &ky));
+    CU_CHECK_NEAR(vy, -.5, 1e-12);                                                  // halfway out of the dead zone
+    CU_CHECK_NEAR(ky, -15, 1e-12);
+    CU_CHECK(vx == 0 && kx == 0);
+    CU_CHECK(cu_touch_stick_read(&stick, -30, -40, &vx, &vy, &kx, &ky));
+    CU_CHECK_NEAR(hypot(vx, vy), 1, 1e-12);                                         // full at the reach: on the rim
+    CU_CHECK_NEAR(hypot(kx, ky), 30, 1e-12);
+    CU_CHECK_NEAR(kx / ky, .75, 1e-12);
+    cu_touch_stick_read(&stick, 300, 400, &vx, &vy, &kx, &ky);
+    CU_CHECK_NEAR(hypot(kx, ky), 30, 1e-12);                                        // held on the rim past it
+    CU_CHECK_NEAR(kx / ky, .75, 1e-12);                                             // pointing at the finger
+    // One to one: no dead zone and a travel of the reach.
+    const cu_touch_stick follow = {32, 0, 32, CU_TOUCH_AXES, 0, 0};
+    cu_touch_stick_read(&follow, 12, -9, NULL, NULL, &kx, &ky);
+    CU_CHECK_NEAR(kx, 12, 1e-12);
+    CU_CHECK_NEAR(ky, -9, 1e-12);
+    // A slider: one axis, the other ignored even where it is larger.
+    const cu_touch_stick slider = {50, 5, 24, CU_TOUCH_AXIS_X, 0, 0};
+    CU_CHECK(cu_touch_stick_read(&slider, -27.5, 90, &vx, &vy, &kx, &ky));
+    CU_CHECK_NEAR(vx, -.5, 1e-12);
+    CU_CHECK(vy == 0 && ky == 0);
+    CU_CHECK_NEAR(kx, -12, 1e-12);
+    CU_CHECK(!cu_touch_stick_read(&slider, 4, 90, &vx, &vy, NULL, NULL));
+    // Nothing to read.
+    const cu_touch_stick none = {40, 10, 30, 0, 0, 0}, flat = {10, 10, 30, CU_TOUCH_AXES, 0, 0};
+    CU_CHECK(!cu_touch_stick_read(&none, 30, 30, &vx, &vy, &kx, &ky) && vx == 0 && kx == 0);
+    CU_CHECK(!cu_touch_stick_read(&flat, 30, 30, &vx, &vy, &kx, &ky) && vx == 0 && kx == 0);
+    CU_CHECK(!cu_touch_stick_read(&stick, INFINITY, 1, &vx, &vy, &kx, &ky) && vx == 0 && kx == 0);
+    CU_CHECK(!cu_touch_stick_read(NULL, 30, 30, &vx, &vy, &kx, &ky) && vx == 0 && kx == 0);
+    CU_CHECK(cu_touch_stick_read(&stick, 30, 30, NULL, NULL, NULL, NULL));
+
+    // Walk, then run past 34 points, and keep running down to 29 (no flicker between).
+    const cu_touch_stick runner = {34, 7, 30, CU_TOUCH_AXES, 34, 29};
+    CU_CHECK(!cu_touch_stick_runs(&runner, 0, -6, false));                         // dead zone
+    CU_CHECK(!cu_touch_stick_runs(&runner, 0, -20, false));                        // a short push walks
+    CU_CHECK(cu_touch_stick_runs(&runner, 0, -34, false));                         // a far push runs
+    CU_CHECK(!cu_touch_stick_runs(&runner, 18, -24, false));                       // 30 points out: walks
+    CU_CHECK(cu_touch_stick_runs(&runner, 0, -30, true));                          // held down to 29
+    CU_CHECK(!cu_touch_stick_runs(&runner, 0, -30, false));                        // not started below 34
+    CU_CHECK(!cu_touch_stick_runs(&runner, 0, -28, true));                         // let go below 29
+    CU_CHECK(!cu_touch_stick_runs(&stick, 0, -60, false));                         // run_on 0: never runs
+    const cu_touch_stick lever = {50, 5, 24, CU_TOUCH_AXIS_X, 40, 30};
+    CU_CHECK(!cu_touch_stick_runs(&lever, 10, 90, false));                         // a slider: its axis only
+    CU_CHECK(cu_touch_stick_runs(&lever, -45, 0, false));
+    const cu_touch_stick odd = {34, 7, 30, CU_TOUCH_AXES, 34, 40};                 // run_off above run_on
+    CU_CHECK(!cu_touch_stick_runs(&odd, 0, -33, true) && cu_touch_stick_runs(&odd, 0, -34, true));
+    CU_CHECK(!cu_touch_stick_runs(NULL, 0, -60, true));
+}
+
 int main(void) {
+    test_float();
     test_pick();
     test_frames();
     test_check();

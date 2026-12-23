@@ -13,6 +13,55 @@ bool cu_touch_rect_intersects(cu_touch_rect a, cu_touch_rect b) {
     return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 }
 
+bool cu_touch_rect_contains(cu_touch_rect r, double x, double y) {
+    return !cu_touch_rect_empty(r) && x >= r.x && y >= r.y && x < r.x + r.w && y < r.y + r.h;
+}
+
+// One axis of a floating face: its centre kept `half` inside [start, start + size].
+static double float_axis(double centre, double half, double start, double size) {
+    if (2 * half >= size) return start + size / 2;
+    return fmin(fmax(centre, start + half), start + size - half);
+}
+
+cu_touch_rect cu_touch_float_face(cu_touch_rect rest, cu_touch_rect area, double x, double y) {
+    if (cu_touch_rect_empty(rest) || !isfinite(rest.x) || !isfinite(rest.y) || !isfinite(x) || !isfinite(y))
+        return rest;
+    const double half_w = rest.w / 2, half_h = rest.h / 2;
+    if (!cu_touch_rect_empty(area) && isfinite(area.x) && isfinite(area.y) && isfinite(area.w) && isfinite(area.h)) {
+        x = float_axis(x, half_w, area.x, area.w);
+        y = float_axis(y, half_h, area.y, area.h);
+    }
+    return (cu_touch_rect){x - half_w, y - half_h, rest.w, rest.h};
+}
+
+bool cu_touch_stick_read(const cu_touch_stick *stick, double dx, double dy, double *value_x, double *value_y,
+                         double *knob_x, double *knob_y) {
+    double vx = 0, vy = 0, travel = 0;
+    if (stick && (stick->axes & CU_TOUCH_AXES)) {
+        const double x = (stick->axes & CU_TOUCH_AXIS_X) ? dx : 0, y = (stick->axes & CU_TOUCH_AXIS_Y) ? dy : 0;
+        const double dead = stick->dead_zone > 0 ? stick->dead_zone : 0, reach = stick->reach;
+        const double length = hypot(x, y);
+        if (reach > dead && isfinite(reach) && isfinite(length) && length > dead) {
+            const double scale = (fmin(length, reach) - dead) / (reach - dead) / length;
+            vx = x * scale;
+            vy = y * scale;
+        }
+        travel = stick->travel > 0 && isfinite(stick->travel) ? stick->travel : 0;
+    }
+    if (value_x) *value_x = vx;
+    if (value_y) *value_y = vy;
+    if (knob_x) *knob_x = vx * travel;
+    if (knob_y) *knob_y = vy * travel;
+    return vx != 0 || vy != 0;
+}
+
+bool cu_touch_stick_runs(const cu_touch_stick *stick, double dx, double dy, bool was_running) {
+    if (!stick || !(stick->run_on > 0) || !cu_touch_stick_read(stick, dx, dy, NULL, NULL, NULL, NULL)) return false;
+    const double x = (stick->axes & CU_TOUCH_AXIS_X) ? dx : 0, y = (stick->axes & CU_TOUCH_AXIS_Y) ? dy : 0;
+    const double off = stick->run_off > 0 && stick->run_off < stick->run_on ? stick->run_off : stick->run_on;
+    return hypot(x, y) >= (was_running ? off : stick->run_on);
+}
+
 static cu_touch_rect inflate(cu_touch_rect r, double by) {
     return (cu_touch_rect){r.x - by, r.y - by, r.w + 2 * by, r.h + 2 * by};
 }
