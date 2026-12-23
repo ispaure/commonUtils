@@ -1,6 +1,6 @@
 """Browse and advertise local rooms with the system DNS-SD (Bonjour/NSD) services.
 
-The app supplies its DNS-SD service type, such as ``_catcade._tcp``, and declares
+The app supplies its DNS-SD service type, such as ``_example._tcp``, and declares
 the same type in its iOS ``NSBonjourServices``. A room advertises its name, port
 and TXT attributes; ``ip`` always carries the host's address so a guest can join a
 hotspot host whose name does not resolve. Apps add their own attributes.

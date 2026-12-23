@@ -54,8 +54,8 @@ class RetailStoreTest {
     }
 
     @Test
-    fun nolf2ImportPublishesTheCanonicalTreeAndReceipt() {
-        val store = store("nolf2")
+    fun groupedImportPublishesTheCanonicalTreeAndReceipt() {
+        val store = store("grouped")
         val manifest = manifest()
         assertEquals(4, manifest.files.size)
         assertEquals(listOf("Game/Sounds", "Game/Worlds"), manifest.groups.map { it.folder })
@@ -67,7 +67,7 @@ class RetailStoreTest {
         assertEquals(9L, progress.totalUnits)
         assertEquals(9L, progress.completedUnits)
         val payload = store.payloadDirectory
-        assertTrue(payload.path.endsWith("nolf2/Active/Retail"))
+        assertTrue(payload.path.endsWith("grouped/Active/Retail"))
         val expected = setOf("Defaults/autoexec.cfg", "Defaults/default.prf", "Game/sound.rez", "Game/paths/menu.txt",
             "Game/worlds/a.dtx", "Game/worlds/sub/b.dat", "Game/worlds/sub/c.dat", "Game/sounds/one.wav",
             "Game/sounds/deep/er/two.wav")
@@ -95,9 +95,9 @@ class RetailStoreTest {
         assertTrue(store.hasVerifiedImport(manifest()))
         assertFalse(File(store.directory, store.retiredName).exists())
         val worded = RetailFixture.options.copy(messageForError = { code, file, _ ->
-            if (code == RetailImportError.Mismatch) "This file does not match NOLF2 v1.3: $file" else "other"
+            if (code == RetailImportError.Mismatch) "This file does not match Sample v1.3: $file" else "other"
         })
-        assertEquals("This file does not match NOLF2 v1.3: Game/Paths/Menu.TXT",
+        assertEquals("This file does not match Sample v1.3: Game/Paths/Menu.TXT",
             import(store, changed, options = worded)!!.message)
     }
 
@@ -204,7 +204,7 @@ class RetailStoreTest {
         assertFalse(store.pendingDirectory.exists())
     }
 
-    // FlatOut 2's shape: a flat list with sizes, case-insensitive names, hashing while
+    // A flat layout: a flat list with sizes, case-insensitive names, hashing while
     // copying, a profile string as the receipt, files directly in active/.
     @Test
     fun flatFolderWithSizesAndByteProgress() {
@@ -212,7 +212,7 @@ class RetailStoreTest {
         RetailFixture.write(source, "DATA.BFS", "0123456789".toByteArray())
         RetailFixture.write(source, "Patch/Extra.Bfs", "abc".toByteArray())
         RetailFixture.write(source, ".hidden", "ignored".toByteArray())
-        val profile = "flatout2-retail-v1".toByteArray()
+        val profile = "flat-retail-v1".toByteArray()
         val manifest = RetailImportManifest(listOf(
             RetailImportFile("data.bfs", RetailFixture.sha("0123456789".toByteArray()).uppercase(), 10),
             RetailImportFile("patch/extra.bfs", RetailFixture.sha("abc".toByteArray()), 3)), emptyList(), profile)

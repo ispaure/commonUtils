@@ -299,9 +299,9 @@ remains available with its existing shell and critical-error behavior.
 Subclasses of `P4File` can override `_callback_pre_add`, `_callback_post_add`,
 `_callback_pre_sync`, `_callback_post_sync`, `_callback_pre_edit` and
 `_callback_post_edit` to save or reload application state. They take only `self`.
-These hooks wrap the corresponding single-file command helpers. Post hooks run only after a successful command exit; failed or skipped commands do not invoke them. They do not independently re-query the resulting file state. In Blue Hole the post-sync hook reloads the scene before the existing checkout flow continues. Batch operations do not invoke these
-per-file hooks. BlueHole keeps its `BlendP4File` and scene-specific behavior in
-its own adapter; the shared wrapper does not import Blender or add-on preferences.
+These hooks wrap the corresponding single-file command helpers. Post hooks run only after a successful command exit; failed or skipped commands do not invoke them. They do not independently re-query the resulting file state. A post-sync hook can, for example, reload an editor scene before the checkout flow continues. Batch operations do not invoke these
+per-file hooks. An application keeps its own `P4File` subclass and scene-specific
+behavior in its own adapter; the shared wrapper does not import Blender or add-on preferences.
 
 `P4File.run_p4_move(destination)` issues `p4 move` with separate path arguments and returns a boolean command outcome. It performs no checkout preflight or subsequent refresh. The caller must satisfy Perforce's move requirements and refresh if it needs resulting metadata. There are no high-level submit
 or revert methods in these models.

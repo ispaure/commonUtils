@@ -1,11 +1,11 @@
 #!/bin/sh
 # RetailImport checks: device and Simulator compiles, header use from C/C++,
-# and the host import test (ASan/UBSan) against a NOLF2-shaped fixture.
-# usage: run_tests.sh SCRATCH [NOLF2_CHECKOUT]
-# SCRATCH must not exist yet or be empty; NOLF2_CHECKOUT (read-only) makes the
-# fixture also pass NOLF2's iosbuild/retail.py checker first.
+# and the host import test (ASan/UBSan) against a grouped fixture.
+# usage: run_tests.sh SCRATCH [CHECKER_DIR]
+# SCRATCH must not exist yet or be empty; CHECKER_DIR (read-only, holding a
+# port's retail.py) makes the fixture also pass that checker first.
 set -eu
-[ $# -ge 1 ] || { echo "usage: $0 SCRATCH [NOLF2_CHECKOUT]" >&2; exit 2; }
+[ $# -ge 1 ] || { echo "usage: $0 SCRATCH [CHECKER_DIR]" >&2; exit 2; }
 here=$(cd "$(dirname "$0")/.." && pwd)
 ports=$(cd "$here/.." && pwd)
 core=$(cd "$ports/../../ports" && pwd)   # the platform-neutral C core
@@ -28,7 +28,7 @@ done
 echo "iphoneos/iphonesimulator: source and headers compile"
 
 if [ $# -ge 2 ]; then
-    PYTHONDONTWRITEBYTECODE=1 python3 -B "$here/tests/make_fixture.py" "$out/fixture" --nolf2 "$2"
+    PYTHONDONTWRITEBYTECODE=1 python3 -B "$here/tests/make_fixture.py" "$out/fixture" --checker "$2"
 else
     python3 -B "$here/tests/make_fixture.py" "$out/fixture"
 fi

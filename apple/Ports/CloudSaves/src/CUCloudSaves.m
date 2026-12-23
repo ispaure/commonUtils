@@ -1,6 +1,5 @@
-// Generalized from NOLF2's iCloud saves (nolf2-ios runtime/kernel/src/sys/ios/
-// ios_cloud_saves.mm) with FlatOut 2's localization and container key and
-// Portal 2's provisioning-profile check.
+// iCloud saves through CloudKit: localization, a configurable container key
+// and a provisioning-profile check.
 #import "CUCloudSaves.h"
 
 #import <CloudKit/CloudKit.h>

@@ -1,5 +1,4 @@
-// Generalized from NOLF2's launcher (nolf2-ios runtime/kernel/src/sys/ios/
-// ios_launcher.mm): page building, focus, rail/detail layout, fold and
+// Pre-launch settings menu: page building, focus, rail/detail layout, fold and
 // occlusion handling, navigation by touch, pointer, keyboard and controller.
 // The game's option set, palette and custom pages stay in the app.
 #import "CULauncher.h"

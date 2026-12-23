@@ -1,4 +1,4 @@
-"""Generic Perforce CLI models, preserving BlueHole's existing class contracts."""
+"""Generic Perforce CLI models, preserving their existing class contracts."""
 
 # ----------------------------------------------------------------------------------------------------------------------
 # AUTHORSHIP INFORMATION - THIS FILE BELONGS TO MARC-ANDRE VOYER HELPER FUNCTIONS CODEBASE

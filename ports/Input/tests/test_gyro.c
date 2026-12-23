@@ -1,12 +1,11 @@
-// Host tests for the pure C gyro core (src/cu_gyro.c): Portal 2 world-yaw
-// equivalence (reference copied from portal2-ios runtime/ios/gyro_aim.c and
-// its checks), rejections, filters and the stateful clock.
+// Host tests for the pure C gyro core (src/cu_gyro.c): world-yaw
+// equivalence (against a reference implementation and its checks), rejections, filters and the stateful clock.
 #include "CUGyro.h"
 #include "cu_test.h"
 
 #include <string.h>
 
-// ---- Reference: portal2-ios rt_gyro_delta (orient +1 landscape left,
+// ---- Reference: rt_gyro_delta (orient +1 landscape left,
 // -1 landscape right, 2 portrait), copied verbatim apart from names. ----
 #define REF_PORTRAIT 2
 typedef struct { double counts_per_rad, tighten; int turn; } ref_params;
@@ -52,7 +51,7 @@ static void world_config(cu_gyro_config *c, double counts, double tighten, int t
     c->quarter_turn = turn != 0;
 }
 
-static void test_world_matches_portal2(void) {
+static void test_world_matches_reference(void) {
     const int orients[] = {1, -1, REF_PORTRAIT, 0};
     for (int i = 0; i < 20000; ++i) {
         const ref_params p = {cu_test_random(10, 3000), i % 3 ? 0.05 : 0, i % 2};
@@ -76,7 +75,7 @@ static void test_world_matches_portal2(void) {
     }
 }
 
-// Portal 2's own checks (tests/checks_gyro_aim.c), through the new API.
+// The reference implementation's own checks, through the new API.
 static void turn(int orient, const double g[3], const double w[3], double out[2], int quarter) {
     cu_gyro_config c;
     world_config(&c, 1000, 0.05, quarter);
@@ -86,7 +85,7 @@ static void turn(int orient, const double g[3], const double w[3], double out[2]
     out[1] = look.dy;
 }
 
-static void test_portal2_checks(void) {
+static void test_reference_checks(void) {
     double out[2];
     const double left_g[3] = {1, 0, 0};
     turn(1, left_g, (double[3]){-1, 0, 0}, out, 0);
@@ -200,8 +199,8 @@ static void test_stateful_clock(void) {
 }
 
 int main(void) {
-    test_world_matches_portal2();
-    test_portal2_checks();
+    test_world_matches_reference();
+    test_reference_checks();
     test_local_defaults();
     test_stateful_clock();
     return CU_TEST_RESULT("test_gyro");

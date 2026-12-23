@@ -1,5 +1,5 @@
 # ----------------------------------------------------------------------------------------------------------------------
-# AUTHORSHIP INFORMATION - SHARED PERFORCE WRAPPER, EXTRACTED FROM BLUE HOLE
+# AUTHORSHIP INFORMATION - SHARED PERFORCE WRAPPER
 
 __author__ = 'Marc-André Voyer'
 __copyright__ = 'Copyright (C) 2020-2026, Marc-André Voyer'
@@ -15,7 +15,7 @@ __status__ = 'Production'
 from typing import *
 from pathlib import Path
 
-# Blue Hole
+# commonUtils
 from ....runtime.diagnostics import *
 from .. import cmdShellWrapper
 from ....filesystem import files as fileUtils
@@ -139,7 +139,7 @@ def create_empty_binary_file(file_path):
     if template is not None:
         fileUtils.File(template).copy_file(path)
     else:
-        # A NUL byte keeps Perforce's auto-detection binary, matching BlueHole's template.
+        # A NUL byte keeps Perforce's auto-detection binary, matching the original template.
         with path.open('xb') as stream:
             stream.write(b'\x00')
 

@@ -44,9 +44,9 @@ final class WireTests: XCTestCase
 
     func testEnvelopeRoundTrip()
     {
-        let envelope = RoomEnvelope(kind: .app, seat: 3, tag: "jigsaw.move·é", body: Data([9, 8, 7]))
+        let envelope = RoomEnvelope(kind: .app, seat: 3, tag: "puzzle.move·é", body: Data([9, 8, 7]))
         let bytes = envelope.encoded()
-        XCTAssertEqual([UInt8](bytes.prefix(4)), [1, 3, 0, UInt8("jigsaw.move·é".utf8.count)])
+        XCTAssertEqual([UInt8](bytes.prefix(4)), [1, 3, 0, UInt8("puzzle.move·é".utf8.count)])
         XCTAssertEqual(RoomEnvelope(decoding: bytes), envelope)
         // A slice that does not start at index 0 decodes too.
         let padded = Data([0xFF]) + bytes
@@ -64,7 +64,7 @@ final class WireTests: XCTestCase
     func testMessagesCarryJSON() throws
     {
         struct Round: Codable, Equatable { var question: String; var choices: [String] }
-        let round = Round(question: "Qui est Bob Morane ?", choices: ["Un aventurier", "Un pilote"])
+        let round = Round(question: "Qui est le héros ?", choices: ["Un aventurier", "Un pilote"])
         let message = try RoomMessage(tag: "trivia.round", value: round, seat: 0)
         XCTAssertEqual(try message.decode(Round.self), round)
     }

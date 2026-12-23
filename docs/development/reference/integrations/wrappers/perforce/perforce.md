@@ -1,8 +1,8 @@
 # Perforce wrapper
 
-Generic CLI wrapper extracted from BlueHole. Existing P4File, P4FileGroup,
-P4Info, P4FileStatus, P4UserWorkspace and message classes retain their structure,
-fields and callback methods. The library imports neither bpy nor add-on preferences.
+Generic Perforce CLI wrapper. The P4File, P4FileGroup, P4Info, P4FileStatus,
+P4UserWorkspace and message classes keep their existing structure, fields and
+callback methods. The library imports neither bpy nor add-on preferences.
 
 Start with the [developer guide and examples](developer-guide.md) for configuration,
 server/workspace information, file status, single-file and batch checkout, adding
@@ -40,8 +40,9 @@ timeouts and cancellation do not masquerade as success. Binary placeholders
 preserve existing files. Tagged records include the last entry without requiring
 a trailing blank output line.
 
-BlueHole keeps BlendP4File and scene-reload/filter callbacks in its own adapter.
-Its adapter modules re-export the exact shared classes and module state.
+An application keeps its own P4File subclass and scene-reload/filter callbacks in
+its own adapter, whose modules can re-export the exact shared classes and module
+state.
 Tests use fixture outputs and no live server; consumers still configure/install
 Perforce for actual operations.
 

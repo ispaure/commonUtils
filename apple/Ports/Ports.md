@@ -1,10 +1,9 @@
 # Ports
 
-The Apple frontends of the shared game-port modules (NOLF2, NOLF, Portal 2,
-FlatOut 2 and new ones): Objective-C services on UIKit, GameController, Core
-Haptics, CloudKit and Core Motion. The platform-neutral C they build on (touch
-layouts, menu navigation, input math, gyro, diagnostics journal, display fit) is
-the [port core](../../ports/Ports.md) in `ports/`, which the Android frontends in
+The Apple frontends of the shared game-port modules: Objective-C services on
+UIKit, GameController, Core Haptics, CloudKit and Core Motion. The platform-neutral
+C they build on (touch layouts, menu navigation, input math, gyro, diagnostics
+journal, display fit) is the [port core](../../ports/Ports.md) in `ports/`, which the Android frontends in
 `android/Ports` share. Every module is code written for the ports, never
 upstream engine code. Each port compiles only the modules it uses, straight
 from a `vendor/commonUtils` submodule, with its own build (CMake, Xcode or
@@ -46,8 +45,8 @@ Every port plays its sound the same way, through `LaunchMenu/include/CUAudioSess
 3. **"Play sound in silent mode"**, off by default, in the Sound section that
    CULauncher adds to "Display & Sound" in every port. On, the game uses Playback
    mixed with other audio, so the switch no longer mutes it. An app whose players
-   should hear it in silent mode out of the box (Jane Jigsaw, for a grandmother
-   who may not know the switch) sets `CUAudioPlaysInSilentModeByDefault` in its
+   should hear it in silent mode out of the box (for players who may not know the
+   switch) sets `CUAudioPlaysInSilentModeByDefault` in its
    Info.plist.
 
 A port calls `CUAudioSessionApply(YES, nil)` before its audio starts (CULauncher
@@ -77,7 +76,7 @@ Swift apps without the submodule follow the same three rules with
    compiles for device and Simulator with warnings as errors and runs the macOS
    host tests.
 
-CMake example (NOLF2's `iosbuild/App.cmake`):
+CMake example (a port's app target):
 
 ```cmake
 set(CU_PORTS ${CMAKE_SOURCE_DIR}/vendor/commonUtils/apple/Ports)

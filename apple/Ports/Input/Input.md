@@ -1,9 +1,9 @@
 # Input
 
-For developers of the iOS game ports (NOLF2, NOLF, Portal 2, FlatOut 2 and new ones) who
-build with CMake or plain clang. After reading this you can add hardware controller,
-keyboard and mouse input, controller and touch haptics, gyro aim, per-controller
-bindings and controller/keyboard menu navigation to a port by compiling a few sources,
+For developers of iOS game ports who build with CMake or plain clang. After reading this
+you can add hardware controller, keyboard and mouse input, controller and touch haptics,
+gyro aim, per-controller bindings and controller/keyboard menu navigation to a port by
+compiling a few sources,
 without copying another port's code, and keep an existing port's behaviour and stored
 settings unchanged.
 
@@ -55,7 +55,7 @@ Naming:
 4. Link `GameController`, `CoreHaptics`, `CoreMotion`, `UIKit`, `QuartzCore` and `Foundation`.
 5. Info.plist: no key is required. Core Motion rotation rates need no permission.
    `NSMotionUsageDescription` is needed only if you set
-   `CUGyroLook.requiresMotionUsageDescription = YES` (NOLF's defensive rule). If you do,
+   `CUGyroLook.requiresMotionUsageDescription = YES` (a defensive rule). If you do,
    and the key is missing, gyro aim stays unavailable.
    Add `GCSupportsControllerUserInteraction` and `GCSupportedGameControllers` as your
    port already does for controllers.
@@ -93,8 +93,7 @@ target_link_libraries(game PRIVATE "-framework GameController" "-framework CoreM
   - `cu_stick_look(x, y, dead, speed, CU_STICK_LOOK_RATE_X /*700*/, CU_STICK_LOOK_RATE_Y /*520*/, elapsed, &dx, &dy)`:
     right-stick look in screen axes.
 - `cu_pointer_buttons`: begin, end, use_raw and reset. UIKit indirect-pointer touches
-  become button edges, and buttons that deliver raw GCMouse edges are ignored. This is
-  NOLF2's `IOSPointerButtons`.
+  become button edges, and buttons that deliver raw GCMouse edges are ignored.
 - `cu_handheld_mouse_axes(foldable, split, division_empty, portrait, upside_down)` and
   `cu_mouse_raw_delta(x, y, axes, &ox, &oy)`: correct raw GCMouse deltas (+y up) for
   screen axes, including a foldable's folded portrait display with an external screen.
@@ -180,7 +179,7 @@ target_link_libraries(game PRIVATE "-framework GameController" "-framework CoreM
   - `playPulse:` plays an ad-hoc pulse.
   - A pulse requested while the engine is starting plays only if the engine starts
     within `pendingReplayWindow` (.12 s).
-- Continuous rumble (FlatOut 2):
+- Continuous rumble:
   - `setContinuousLevel:` takes 0..1 per frame and drives a looping 30 s continuous
     event (sharpness `continuousSharpness` .25) through the intensity control. 0 stops it.
   - `setContinuousLow:high:` drives the left and right handle motors when the controller
@@ -230,29 +229,30 @@ The pure C core:
 - Output: `look.dx` and `look.dy` in screen axes (+x right, +y down), plus `yaw_rate`,
   `pitch_rate` and `seconds`.
 
-| `cu_gyro_config` field | Default (NOLF2) | Meaning |
+| `cu_gyro_config` field | Default | Meaning |
 | --- | --- | --- |
 | `counts_per_radian` | 180 | Output units per radian at sensitivity 1 |
 | `max_sensitivity` | 4 | Clamp; sensitivity ≤ 0 rejects |
 | `deadband` | .012 rad/s | Subtracted from each rate's magnitude |
-| `soft_threshold` | 0 | Below it a rate is scaled by \|rate\|/threshold (Portal 2: .05) |
+| `soft_threshold` | 0 | Below it a rate is scaled by \|rate\|/threshold (world preset: .05) |
 | `max_gap` | .1 s | Longest accepted sample interval |
-| `max_sample_age` | 0 (off) | Reject samples older than this relative to `now` (NOLF: .1) |
-| `max_rate` | 0 (off) | Reject implausible samples (NOLF: 100 rad/s) |
+| `max_sample_age` | 0 (off) | Reject samples older than this relative to `now` (calibrated preset: .1) |
+| `max_rate` | 0 (off) | Reject implausible samples (calibrated preset: 100 rad/s) |
 | `yaw_mode` | `CU_GYRO_YAW_LOCAL` | `WORLD`: yaw around the real vertical (needs gravity) |
 | `min_gravity`, `world_blend_none`, `world_blend_full` | .3, .5, .8 | World-yaw gravity validity and blend back to screen-up when lying on a side |
 | `quarter_turn` | false | Wide display: device axes turned (x' = -y, y' = x) |
 | `invert_x`, `invert_y` | false | Flip output |
-| `calibrate_bias` | false | Raw-gyro bias from still periods (NOLF) |
+| `calibrate_bias` | false | Raw-gyro bias from still periods |
 | `stationary_limit`, `stationary_stability`, `calibration_time`, `calibration_samples` | .1, .035, .25 s, 8 | Calibration thresholds |
 
-Presets: `cu_gyro_config_default` (NOLF2), `cu_gyro_config_world` (Portal 2: world yaw,
-.05 soft band, `1.5 * 57.29578 / .066` counts/rad) and `cu_gyro_config_calibrated`
-(NOLF: raw gyro, bias calibration, no dead band, .1 s age, 100 rad/s limit).
+Presets: `cu_gyro_config_default` (view-frame look, the defaults above),
+`cu_gyro_config_world` (world yaw, .05 soft band, `1.5 * 57.29578 / .066` counts/rad) and
+`cu_gyro_config_calibrated` (raw gyro, bias calibration, no dead band, .1 s age, 100 rad/s
+limit).
 
 The `CUGyroLook` source wraps a Core Motion manager.
 
-- `stepEnabled:dx:dy:` runs once per frame (NOLF2's `sampleGyro`). Without `enabled`, a
+- `stepEnabled:dx:dy:` runs once per frame. Without `enabled`, a
   scene, a known orientation or a sensor, it stops the updates. Otherwise it starts them
   and returns the movement.
 - `active`, `takeLookX:y:` and `takeLook:` let the app drive start, stop and draining
@@ -261,8 +261,8 @@ The `CUGyroLook` source wraps a Core Motion manager.
   - `view` is the aim view. `frame` is used when there is no view.
   - `sensitivity` (1) and `updateInterval` (1/60).
   - `source`: `DeviceMotion`, or `RawGyro` paired with `calibrate_bias`.
-  - `queueDelivery` (NO): poll the latest sample each frame (NOLF2), or integrate every
-    sample on a private queue (Portal 2, thread-safe draining).
+  - `queueDelivery` (NO): poll the latest sample each frame, or integrate every sample on
+    a private queue (thread-safe draining).
   - `requiresMotionUsageDescription`.
 - Modern path, iOS 27: `CMMotionManager.deviceMotionBody = view`, and the frame is VIEW,
   so foldable displays and folds are handled by Core Motion.
@@ -296,7 +296,7 @@ option falls back to the app's global value.
 - Pure transforms (for settings drafts): `profilesFromValue:`,
   `optionsForDevice:inProfiles:`, `mappingFromOptions:`, `isValidMapping:`,
   `profiles:bySettingValue:forOption:device:`, `profiles:byRemovingDevice:`,
-  `mapping:byCyclingAction:unassignedSlot:newSlot:` (NOLF2's remap gesture) and
+  `mapping:byCyclingAction:unassignedSlot:newSlot:` (a remap gesture) and
   `+doubleOption:options:fallback:minimum:maximum:`.
 - Defaults-backed: `storedProfiles`, `storeProfiles:`, `optionsForGamepad:`,
   `mappingForGamepad:`, `doubleOption:forGamepad:fallback:minimum:maximum:`,
@@ -366,8 +366,8 @@ Calls:
 
 ### CUMenuNavigation.h
 
-- Events: `CU_MENU_ACTIVATE 1`, `BACK 2`, `UP 4`, `DOWN 8`, `LEFT 16` and `RIGHT 32`
-  (NOLF2's bits). Opt-in events: `PREVIOUS`/`NEXT` (shoulders),
+- Events: `CU_MENU_ACTIVATE 1`, `BACK 2`, `UP 4`, `DOWN 8`, `LEFT 16` and `RIGHT 32`.
+  Opt-in events: `PREVIOUS`/`NEXT` (shoulders),
   `PAGE_PREVIOUS`/`PAGE_NEXT` (triggers), `ALTERNATE` (X), `DETAIL` (Y), `MENU` and
   `OPTIONS`.
 - Pure C core:
@@ -376,16 +376,16 @@ Calls:
   - `cu_menu_nav_step(&state, config, device, held, now, &changed)` returns edges. The
     first frame on a new device returns nothing, and buttons held across the change stay
     silent until released.
-  - `cu_menu_nav_first(pressed)` picks one event in NOLF2's priority: back, activate, up,
+  - `cu_menu_nav_first(pressed)` picks one event in this priority: back, activate, up,
     down, left, right, then the rest.
   - `cu_menu_key_event(hid_usage)` maps keys.
-  - `cu_menu_nav_config`: `repeat_delay` and `repeat_interval` (0, no auto-repeat, as in
-    NOLF2), `repeat_mask` (directions) and `event_mask` (`CU_MENU_BASIC`).
+  - `cu_menu_nav_config`: `repeat_delay` and `repeat_interval` (0: no auto-repeat, the
+    default), `repeat_mask` (directions) and `event_mask` (`CU_MENU_BASIC`).
 - `CUMenuNavigation`:
   - Blocks: `handler(event)`, `deviceChanged(gamepad)`, `tick(navigation)` (runs before
     each display-link sample) and `shouldDispatch()` (state stays current while it
     returns NO).
-  - `startWithPreferredFramesPerSecond:` (NOLF2: 30) and `stop`, or call
+  - `startWithPreferredFramesPerSecond:` (e.g. 30) and `stop`, or call
     `sampleGamepad:` / `sampleCurrentGamepad` yourself.
   - `+currentGamepad` and `+buttonsForGamepad:`.
 - `CUMenuKeyboard`: `pressesBegan:handler:` maps the arrows, Return, keypad Enter and
@@ -408,10 +408,11 @@ Calls:
 
 - `apple/Ports/Input/tests/run_tests.sh [out-dir]` runs the host tests on macOS:
   - the touch layout format (picking, frames, growth, regions, checks), with sanitizers;
-  - the gyro core against Portal 2's reference and checks;
-  - equivalence with NOLF2's `IOSGyroLook`, stick, mouse-axis and pointer-button code,
-    and with NOLF's `AppleGyroCalibration`;
-  - menu navigation against NOLF2's `sampleNavigation` rule;
+  - the gyro core against a world-yaw reference and its checks;
+  - equivalence with reference copies of the code the module replaced: the view-frame gyro
+    look (`IOSGyroLook`), stick, mouse-axis and pointer-button code, and a raw-gyro
+    calibration (`AppleGyroCalibration`);
+  - menu navigation against a reference sampling rule;
   - the binding store's format and NSUserDefaults round trip, in an isolated suite.
 - `apple/Ports/Input/tests/check_compile.sh [out-dir]` compiles every source for iOS
   device and simulator (arm64, iOS 16, `-Wall -Wextra -Werror`, guarded availability).
@@ -420,26 +421,28 @@ Calls:
 
 ## Adopting in the existing ports
 
-These are the settings that keep each port's behaviour and stored data unchanged.
+These settings keep an existing port's behaviour and stored data unchanged when it moves
+to the module.
 
-- NOLF2:
-  - Gyro: `cu_gyro_config_default` and `CUGyroLook` (poll, 1/60 s, `view = aimView`),
-    with sensitivity from `NOLFGyroSensitivity`.
-  - Controller haptics: register events 0–4 as (.28,.50,0), (.49,.64,0), (.88,.47,.055),
-    (.42,.25,.036) and (.72,.18,.080).
-  - Bindings store: `@"NOLFControllerBindings"`, standard mapping
-    `@[@0,@1,@2,@8,@4,@5,@6,@7]`, `actionCount` 9. The option keys stay
-    `NOLFStickSensitivity` (.25–2.5) and `NOLFStickDeadZone` (.04–.40).
-  - Menu navigation: the default configuration at 30 fps.
-- Portal 2: `cu_gyro_config_world`, with `counts_per_radian *= P2_GYRO_SPEED`,
-  `soft_threshold = P2_GYRO_TIGHTEN`, `quarter_turn = wide display`. Use the queue
-  delivery at 100 Hz and `CUGyroLookSetFrame` from its orientation: +1 is landscape
-  left, -1 landscape right, 2 portrait.
-- FlatOut 2: `CUControllerHapticsSetFollowsCurrentController(true)`,
-  `CUControllerHapticsSetLevel(level)` and `log` for its `[FO2 PAD FF]` lines. Its
-  keyboard bindings (game action-map file) stay in the port.
-- NOLF: `cu_gyro_config_calibrated` and `source = CUGyroSourceRawGyro`, with
-  `requiresMotionUsageDescription = YES`. Feed `yaw_rate`, `pitch_rate` and `seconds`
-  to `ClientTouchInput::AddGyroLook`. `CUInputDevices` covers the coalesced keyboard and
-  mouse checks in ClientInputDevices. Its DirectInput device enumeration stays in the
+- View-frame gyro look: `cu_gyro_config_default` and `CUGyroLook` (poll, 1/60 s,
+  `view = aimView`), with sensitivity from the port's own setting.
+- World-yaw gyro: `cu_gyro_config_world`, with `counts_per_radian` multiplied by the port's
+  gyro speed, `soft_threshold` set to its tightening value and `quarter_turn` for a wide
+  display. Use the queue delivery at 100 Hz and `CUGyroLookSetFrame` from its
+  orientation: +1 is landscape left, -1 landscape right, 2 portrait.
+- Calibrated raw gyro: `cu_gyro_config_calibrated` and `source = CUGyroSourceRawGyro`,
+  with `requiresMotionUsageDescription = YES`. Feed `yaw_rate`, `pitch_rate` and
+  `seconds` to the engine's gyro look input.
+- Event pulses: register each event once with the port's values, for example events 0–4
+  as (.28,.50,0), (.49,.64,0), (.88,.47,.055), (.42,.25,.036) and (.72,.18,.080).
+- Continuous rumble: `CUControllerHapticsSetFollowsCurrentController(true)`,
+  `CUControllerHapticsSetLevel(level)` each frame, and `log` for the port's own
+  diagnostics lines.
+- Bindings store: keep the port's defaults key, standard mapping and option keys, for
+  example `@"GameControllerBindings"`, standard mapping `@[@0,@1,@2,@8,@4,@5,@6,@7]`,
+  `actionCount` 9, and the option keys `GameStickSensitivity` (.25–2.5) and
+  `GameStickDeadZone` (.04–.40). Keyboard bindings (a game action-map file) stay in the
   port.
+- Menu navigation: the default configuration at the port's rate (for example 30 fps).
+- Devices: `CUInputDevices` covers coalesced keyboard and mouse checks. Engine device
+  enumeration (such as DirectInput) stays in the port.

@@ -1,9 +1,8 @@
 // Gyro aim core: device rotation rate -> relative look movement, pure C
-// (src/cu_gyro.c) and host-testable. It merges NOLF2's view-frame look
-// (orientation frames, hard dead band, sensitivity), Portal 2's world-vertical
-// yaw (gravity, soft dead band, quarter-turned wide display) and NOLF (2000)'s
-// raw-gyro bias calibration with stationary detection. The defaults reproduce
-// NOLF2 exactly. Platform sources feed it: CUGyroLook (Core Motion, apple/Ports)
+// (src/cu_gyro.c) and host-testable. It offers a view-frame look
+// (orientation frames, hard dead band, sensitivity), a world-vertical yaw
+// (gravity, soft dead band, quarter-turned wide display) and raw-gyro bias
+// calibration with stationary detection. The defaults give the view-frame look. Platform sources feed it: CUGyroLook (Core Motion, apple/Ports)
 // and the Android sensor source (android/Ports).
 #ifndef CU_GYRO_H
 #define CU_GYRO_H
@@ -30,21 +29,21 @@ typedef enum cu_gyro_frame {
 CU_EXPORT cu_gyro_frame cu_gyro_frame_for_interface_orientation(long orientation);
 
 typedef enum cu_gyro_yaw_mode {
-    // Yaw about the screen's up axis (NOLF2, NOLF).
+    // Yaw about the screen's up axis.
     CU_GYRO_YAW_LOCAL = 0,
     // Yaw about the real vertical from gravity, blended back to the screen's
-    // up axis as the device lies on its side (Portal 2). Needs gravity.
+    // up axis as the device lies on its side. Needs gravity.
     CU_GYRO_YAW_WORLD = 1
 } cu_gyro_yaw_mode;
 
 typedef struct cu_gyro_config {
-    double counts_per_radian; // Output units per radian at sensitivity 1. NOLF2: 180.
-    double max_sensitivity;   // Sensitivity is clamped to this. NOLF2: 4.
-    double deadband;          // rad/s subtracted from each rate's magnitude. NOLF2: .012.
+    double counts_per_radian; // Output units per radian at sensitivity 1. 180.
+    double max_sensitivity;   // Sensitivity is clamped to this. 4.
+    double deadband;          // rad/s subtracted from each rate's magnitude. .012.
     double soft_threshold;    // rad/s; below it a rate is scaled by |rate|/threshold. 0 = off.
     double max_gap;           // Longest accepted interval between samples, s. .1.
-    double max_sample_age;    // Reject samples older than this vs `now`, s. 0 = off (NOLF: .1).
-    double max_rate;          // Reject samples whose |rate| exceeds this, rad/s. 0 = off (NOLF: 100).
+    double max_sample_age;    // Reject samples older than this vs `now`, s. 0 = off (calibrated: .1).
+    double max_rate;          // Reject samples whose |rate| exceeds this, rad/s. 0 = off (calibrated: 100).
     int yaw_mode;             // cu_gyro_yaw_mode. LOCAL.
     double min_gravity;       // WORLD: gravity length (g) needed before output. .3.
     double world_blend_none;  // WORLD: screen-axis share of the vertical at or below which yaw is local. .5.
@@ -58,12 +57,12 @@ typedef struct cu_gyro_config {
     unsigned calibration_samples; // Calibration: still samples needed. 8.
 } cu_gyro_config;
 
-// NOLF2: local yaw, .012 rad/s hard dead band, 180 counts/rad, sensitivity <= 4.
+// Local yaw, .012 rad/s hard dead band, 180 counts/rad, sensitivity <= 4.
 CU_EXPORT void cu_gyro_config_default(cu_gyro_config *config);
-// Portal 2 behaviour: world yaw, .05 rad/s soft dead band, no hard dead band,
+// World yaw, .05 rad/s soft dead band, no hard dead band,
 // 1.5 * 57.29578 / .066 counts/rad (multiply by the game's speed setting).
 CU_EXPORT void cu_gyro_config_world(cu_gyro_config *config);
-// NOLF behaviour for raw CMGyroData: bias calibration, no dead band, samples
+// For raw CMGyroData: bias calibration, no dead band, samples
 // older than .1 s or faster than 100 rad/s rejected. Use the rates in
 // cu_gyro_look (the app applies its own sensitivity) or set counts_per_radian.
 CU_EXPORT void cu_gyro_config_calibrated(cu_gyro_config *config);
@@ -105,7 +104,7 @@ typedef struct cu_gyro_state {
 
 // Starts a new measurement. With now > 0, samples recorded at or before
 // `now` are rejected (handoff); with now <= 0 the next sample only seeds the
-// clock (NOLF2). Calibration is discarded.
+// clock. Calibration is discarded.
 CU_EXPORT void cu_gyro_reset(cu_gyro_state *state, double now);
 // Drops only the clock (the next sample seeds it); keeps any calibration.
 CU_EXPORT void cu_gyro_reset_timing(cu_gyro_state *state);

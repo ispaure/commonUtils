@@ -1,6 +1,5 @@
 // Game controller haptics. See include/CUControllerHaptics.h.
-// Generalizes NOLF2's NOLFControllerHaptics (event pulses) and FlatOut 2's
-// FO2ControllerRumble (continuous level with engine restart).
+// Event pulses and a continuous level with engine restart.
 #import "CUControllerHaptics.h"
 
 #import <CoreHaptics/CoreHaptics.h>

@@ -5,7 +5,7 @@
 // temporary file for sharing and discards it afterwards, and on iOS presents
 // the share sheet. Compiles for iOS and macOS; the share sheet is iOS only.
 // Every name, folder and string is configuration; the defaults derived from
-// the app name reproduce NOLF2's original layout (Diagnostics.md, "NOLF2").
+// the app name give a complete layout (Diagnostics.md lists them).
 //
 // Guide: apple/Ports/Diagnostics/Diagnostics.md
 #ifndef CU_DIAGNOSTICS_SESSION_H
@@ -57,8 +57,7 @@ typedef NS_ERROR_ENUM(CUDiagnosticsErrorDomain, CUDiagnosticsError) {
 
 @interface CUDiagnosticsConfiguration : NSObject <NSCopying>
 
-// Every default below is derived from `appName`; with @"NOLF2" they are NOLF2's
-// original names and folders.
+// Every default below is derived from `appName`.
 + (instancetype)configurationWithAppName:(NSString *)appName;
 - (instancetype)initWithAppName:(NSString *)appName NS_DESIGNATED_INITIALIZER;
 - (instancetype)init NS_UNAVAILABLE;
@@ -101,7 +100,7 @@ typedef NS_ERROR_ENUM(CUDiagnosticsErrorDomain, CUDiagnosticsError) {
 @property(nonatomic, copy) NSArray<NSString *> *resumeMarkers;
 // Record lifecycle markers from UIApplication notifications (and a normal exit
 // through atexit), memory warnings, thermal state and Low Power Mode. NO by
-// default: NOLF2 records its own scene events.
+// default, for apps that record their own scene events.
 @property(nonatomic) BOOL observesApplicationLifecycle;
 
 @property(nonatomic, copy) CUDiagnosticsRedaction *redaction; // +defaultRedaction

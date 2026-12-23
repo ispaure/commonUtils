@@ -36,7 +36,7 @@ flat text/INI modules share `ui/user_docs/`. No Python packages move.
 Source, exports, tests and Logistics call sites were inspected; no Logistics file
 was edited. The commonUtils checkout had no AGENTS.md, packaging manifest or
 standalone dependency lock. Its CI uses Logistics' environment and isolates test
-modules on three OS runners. Blue Hole was not available for independent validation.
+modules on three OS runners. The vendoring consumer was not available for independent validation.
 
 ## Concerns left unchanged
 
@@ -81,7 +81,7 @@ These are documentation findings; implementation behavior was not changed.
 
 This was focused documentation validation, not a complete native/platform test pass.
 Windows/Linux runtime behavior, real speech engines, installed Mermaid CLI output,
-external applications, hosted CI and Blue Hole were not independently exercised.
+external applications, hosted CI and the vendoring consumer were not independently exercised.
 
 The overhaul consolidates duplicated root/browser examples into the existing feature
 guide; moves index migration notes to the
@@ -98,8 +98,7 @@ the [lifecycle guide](lifecycle-owners.md) describes the current contract. Merma
 missing-tool message is now application-neutral, and diff/formatting errors label
 the existing character bounds accurately. No text limits changed.
 
-Blue Hole is now available for independent consumer checks. Its active development
-branch is `blender-5.2.2/alpha`; the 4.5.1 branch remains a legacy snapshot. Host
+The vendoring consumer is now available for independent consumer checks. Host
 adapter and vendor-copy tests do not replace live Blender/Perforce validation.
 Volume-identity/offline index policy and native platform checks remain separate
 open concerns; neither is established by these corrections.

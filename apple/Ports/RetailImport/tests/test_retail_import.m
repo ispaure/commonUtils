@@ -22,7 +22,7 @@ static NSFileManager *files;
 static NSURL *scratch, *fixture;
 static NSData *manifestBytes;
 
-static NSString *(^const NOLF2Destination)(NSString *) = ^NSString *(NSString *source) {
+static NSString *(^const GroupedDestination)(NSString *) = ^NSString *(NSString *source) {
     if ([source hasPrefix:@"Game/"]) return [@"Game/" stringByAppendingString:[source substringFromIndex:5].lowercaseString];
     if ([source isEqual:@"autoexec.cfg"] || [source isEqual:@"Profiles/default.prf"])
         return [@"Defaults" stringByAppendingPathComponent:source.lastPathComponent];
@@ -54,13 +54,13 @@ static void Write(NSURL *root, NSString *path, NSString *text) {
     [[text dataUsingEncoding:NSUTF8StringEncoding] writeToURL:url atomically:NO];
 }
 
-static CURetailImportOptions *NOLF2Options(void) {
+static CURetailImportOptions *GroupedOptions(void) {
     CURetailImportOptions *options = [CURetailImportOptions new];
-    options.destinationForSource = NOLF2Destination;
+    options.destinationForSource = GroupedDestination;
     return options;
 }
 
-static CURetailImportManifest *NOLF2Manifest(void) {
+static CURetailImportManifest *GroupedManifest(void) {
     NSError *error = nil;
     CURetailImportManifest *manifest = [CURetailImportManifest manifestWithData:manifestBytes groupRoot:@"Game" error:&error];
     CHECK(manifest && !error);
@@ -83,19 +83,19 @@ static NSInteger Import(CURetailStore *store, NSURL *source, CURetailImportManif
     return ok ? 0 : (error.domain == CURetailImportErrorDomain ? error.code : -1);
 }
 
-static void TestNOLF2Import(void) {
-    CURetailStore *store = Store(@"nolf2");
-    CURetailImportManifest *manifest = NOLF2Manifest();
+static void TestGroupedImport(void) {
+    CURetailStore *store = Store(@"grouped");
+    CURetailImportManifest *manifest = GroupedManifest();
     CHECK(manifest.files.count == 4 && manifest.groups.count == 2);
     CHECK([manifest.groups[0].folder isEqual:@"Game/Sounds"] && manifest.groups[0].count == 2);
     CHECK(manifest.totalFileCount == 9 && manifest.knownByteCount == -1);
     CHECK(![store hasVerifiedImportForManifest:manifest options:nil checkSizes:NO]);
 
     NSProgress *progress = [NSProgress discreteProgressWithTotalUnitCount:1];
-    CHECK(Import(store, fixture, manifest, NOLF2Options(), progress, NULL) == 0);
+    CHECK(Import(store, fixture, manifest, GroupedOptions(), progress, NULL) == 0);
     CHECK(progress.totalUnitCount == 9 && progress.completedUnitCount == 9);
     NSURL *payload = store.payloadURL;
-    CHECK([payload.path hasSuffix:@"nolf2/Active/Retail"]);
+    CHECK([payload.path hasSuffix:@"grouped/Active/Retail"]);
     for (NSString *path in @[ @"Defaults/autoexec.cfg", @"Defaults/default.prf", @"Game/sound.rez", @"Game/paths/menu.txt",
                               @"Game/worlds/a.dtx", @"Game/worlds/sub/b.dat", @"Game/worlds/sub/c.dat",
                               @"Game/sounds/one.wav", @"Game/sounds/deep/er/two.wav" ])
@@ -126,7 +126,7 @@ static void TestNOLF2Import(void) {
     NSURL *changed = Copy(@"changed");
     Write(changed, @"Game/Paths/Menu.TXT", @"changed\n");
     NSError *error = nil;
-    CHECK(Import(store, changed, manifest, NOLF2Options(), nil, &error) == CURetailImportErrorMismatch);
+    CHECK(Import(store, changed, manifest, GroupedOptions(), nil, &error) == CURetailImportErrorMismatch);
     CHECK([error.userInfo[CURetailImportFileKey] isEqual:@"Game/Paths/Menu.TXT"]);
     CHECK([error.localizedDescription isEqual:@"This file does not match the supported game files: Game/Paths/Menu.TXT"]);
     CHECK([store hasVerifiedImportForManifest:manifest options:nil checkSizes:NO]);
@@ -136,48 +136,48 @@ static void TestNOLF2Import(void) {
     // A successful re-import swaps the trees.
     NSURL *marker = [store.activeURL URLByAppendingPathComponent:@"marker"];
     [[NSData data] writeToURL:marker atomically:NO];
-    CHECK(Import(store, fixture, manifest, NOLF2Options(), nil, NULL) == 0);
+    CHECK(Import(store, fixture, manifest, GroupedOptions(), nil, NULL) == 0);
     CHECK(![files fileExistsAtPath:marker.path]);
     CHECK([store hasVerifiedImportForManifest:manifest options:nil checkSizes:NO]);
 
-    // NOLF2's own wording through the message hook.
-    CURetailImportOptions *worded = NOLF2Options();
+    // A port's own wording through the message hook.
+    CURetailImportOptions *worded = GroupedOptions();
     worded.messageForError = ^NSString *(CURetailImportError code, NSString *file, int posix) {
         (void)posix;
-        return code == CURetailImportErrorMismatch ? [@"This file does not match NOLF2 v1.3: " stringByAppendingString:file]
+        return code == CURetailImportErrorMismatch ? [@"This file does not match Sample v1.3: " stringByAppendingString:file]
                                                    : @"other";
     };
     CHECK(Import(store, changed, manifest, worded, nil, &error) == CURetailImportErrorMismatch);
-    CHECK([error.localizedDescription isEqual:@"This file does not match NOLF2 v1.3: Game/Paths/Menu.TXT"]);
+    CHECK([error.localizedDescription isEqual:@"This file does not match Sample v1.3: Game/Paths/Menu.TXT"]);
 }
 
 static void TestGroups(void) {
     CURetailStore *store = Store(@"groups");
-    CURetailImportManifest *manifest = NOLF2Manifest();
+    CURetailImportManifest *manifest = GroupedManifest();
     NSError *error = nil;
     NSURL *extra = Copy(@"extra");
     Write(extra, @"Game/Worlds/sub/new.DTX", @"x");
-    CHECK(Import(store, extra, manifest, NOLF2Options(), nil, &error) == CURetailImportErrorIncompleteGroup);
+    CHECK(Import(store, extra, manifest, GroupedOptions(), nil, &error) == CURetailImportErrorIncompleteGroup);
     CHECK([error.userInfo[CURetailImportFileKey] isEqual:@"Game/Worlds"]);
 
     NSURL *different = Copy(@"different");
     Write(different, @"Game/Sounds/deep/er/two.wav", @"3");
-    CHECK(Import(store, different, manifest, NOLF2Options(), nil, &error) == CURetailImportErrorIncompatibleGroup);
+    CHECK(Import(store, different, manifest, GroupedOptions(), nil, &error) == CURetailImportErrorIncompatibleGroup);
 
     NSURL *moved = Copy(@"moved"); // same bytes, different relative name: the digest covers names
     [files moveItemAtURL:[moved URLByAppendingPathComponent:@"Game/Sounds/deep/er/two.wav"]
                    toURL:[moved URLByAppendingPathComponent:@"Game/Sounds/deep/two.wav"] error:nil];
-    CHECK(Import(store, moved, manifest, NOLF2Options(), nil, &error) == CURetailImportErrorIncompatibleGroup);
+    CHECK(Import(store, moved, manifest, GroupedOptions(), nil, &error) == CURetailImportErrorIncompatibleGroup);
 
     NSURL *missing = Copy(@"missing");
     [files removeItemAtURL:[missing URLByAppendingPathComponent:@"Game/Sounds"] error:nil];
-    CHECK(Import(store, missing, manifest, NOLF2Options(), nil, &error) == CURetailImportErrorMissingFolder);
+    CHECK(Import(store, missing, manifest, GroupedOptions(), nil, &error) == CURetailImportErrorMissingFolder);
     CHECK(![files fileExistsAtPath:store.activeURL.path]);
 }
 
 static void TestLinks(void) {
     CURetailStore *store = Store(@"links");
-    CURetailImportManifest *manifest = NOLF2Manifest();
+    CURetailImportManifest *manifest = GroupedManifest();
     NSError *error = nil;
 
     NSURL *linkedFile = Copy(@"linked-file");
@@ -186,7 +186,7 @@ static void TestLinks(void) {
     [files removeItemAtURL:outside error:nil];
     [files moveItemAtURL:target toURL:outside error:nil]; // identical bytes, reached through a link
     CHECK(symlink(outside.fileSystemRepresentation, target.fileSystemRepresentation) == 0);
-    CHECK(Import(store, linkedFile, manifest, NOLF2Options(), nil, &error) == CURetailImportErrorMissingFile);
+    CHECK(Import(store, linkedFile, manifest, GroupedOptions(), nil, &error) == CURetailImportErrorMissingFile);
     CHECK([error.userInfo[CURetailImportFileKey] isEqual:@"Game/Sound.REZ"]);
 
     NSURL *linkedFolder = Copy(@"linked-folder");
@@ -195,44 +195,44 @@ static void TestLinks(void) {
     [files removeItemAtURL:elsewhere error:nil];
     [files moveItemAtURL:paths toURL:elsewhere error:nil];
     CHECK(symlink(elsewhere.fileSystemRepresentation, paths.fileSystemRepresentation) == 0);
-    CHECK(Import(store, linkedFolder, manifest, NOLF2Options(), nil, &error) == CURetailImportErrorMissingFile);
+    CHECK(Import(store, linkedFolder, manifest, GroupedOptions(), nil, &error) == CURetailImportErrorMissingFile);
 
     NSURL *linkedMember = Copy(@"linked-member");
     NSURL *member = [linkedMember URLByAppendingPathComponent:@"Game/Worlds/sub/c.DAT"];
     [files removeItemAtURL:member error:nil];
     CHECK(symlink([fixture URLByAppendingPathComponent:@"Game/Worlds/sub/c.DAT"].fileSystemRepresentation,
                   member.fileSystemRepresentation) == 0);
-    CHECK(Import(store, linkedMember, manifest, NOLF2Options(), nil, &error) == CURetailImportErrorDuplicateFile);
+    CHECK(Import(store, linkedMember, manifest, GroupedOptions(), nil, &error) == CURetailImportErrorDuplicateFile);
 
     NSURL *linkedGroup = Copy(@"linked-group");
     NSURL *sounds = [linkedGroup URLByAppendingPathComponent:@"Game/Sounds"];
     [files removeItemAtURL:sounds error:nil];
     CHECK(symlink([fixture URLByAppendingPathComponent:@"Game/Sounds"].fileSystemRepresentation, sounds.fileSystemRepresentation) == 0);
-    CHECK(Import(store, linkedGroup, manifest, NOLF2Options(), nil, &error) == CURetailImportErrorMissingFolder);
+    CHECK(Import(store, linkedGroup, manifest, GroupedOptions(), nil, &error) == CURetailImportErrorMissingFolder);
 
     NSURL *fifo = Copy(@"fifo");
     NSURL *menu = [fifo URLByAppendingPathComponent:@"Game/Paths/Menu.TXT"];
     [files removeItemAtURL:menu error:nil];
     CHECK(mkfifo(menu.fileSystemRepresentation, 0600) == 0); // must not hang
-    CHECK(Import(store, fifo, manifest, NOLF2Options(), nil, &error) == CURetailImportErrorMissingFile);
+    CHECK(Import(store, fifo, manifest, GroupedOptions(), nil, &error) == CURetailImportErrorMissingFile);
 
-    CHECK(Import(store, [scratch URLByAppendingPathComponent:@"no-such-folder"], manifest, NOLF2Options(), nil, &error) ==
+    CHECK(Import(store, [scratch URLByAppendingPathComponent:@"no-such-folder"], manifest, GroupedOptions(), nil, &error) ==
           CURetailImportErrorSourceUnavailable);
 }
 
 static void TestCancellationAndLocking(void) {
     CURetailStore *store = Store(@"locking");
-    CURetailImportManifest *manifest = NOLF2Manifest();
-    CHECK(Import(store, fixture, manifest, NOLF2Options(), nil, NULL) == 0);
+    CURetailImportManifest *manifest = GroupedManifest();
+    CHECK(Import(store, fixture, manifest, GroupedOptions(), nil, NULL) == 0);
     NSProgress *cancelled = [NSProgress discreteProgressWithTotalUnitCount:1];
     [cancelled cancel];
     NSError *error = nil;
-    CHECK(Import(store, fixture, manifest, NOLF2Options(), cancelled, &error) == CURetailImportErrorCancelled);
+    CHECK(Import(store, fixture, manifest, GroupedOptions(), cancelled, &error) == CURetailImportErrorCancelled);
     CHECK([error.localizedDescription isEqual:@"Import cancelled."]);
 
     // Cancel mid-copy from the progress description hook (called before each file).
     NSProgress *midway = [NSProgress discreteProgressWithTotalUnitCount:1];
-    CURetailImportOptions *options = NOLF2Options();
+    CURetailImportOptions *options = GroupedOptions();
     __block int seen = 0;
     options.progressDescription = ^NSString *(NSString *name) {
         if (++seen == 3) [midway cancel];
@@ -244,7 +244,7 @@ static void TestCancellationAndLocking(void) {
 
     int lock = open(store.URL.fileSystemRepresentation, O_RDONLY | O_DIRECTORY);
     CHECK(lock >= 0 && flock(lock, LOCK_EX | LOCK_NB) == 0);
-    CHECK(Import(store, fixture, manifest, NOLF2Options(), nil, &error) == CURetailImportErrorBusy);
+    CHECK(Import(store, fixture, manifest, GroupedOptions(), nil, &error) == CURetailImportErrorBusy);
     [files createDirectoryAtURL:store.pendingURL withIntermediateDirectories:NO attributes:nil error:nil];
     [store discardInterruptedImport];
     CHECK([files fileExistsAtPath:store.pendingURL.path]); // held by "another import"
@@ -254,7 +254,7 @@ static void TestCancellationAndLocking(void) {
     CHECK([store hasVerifiedImportForManifest:manifest options:nil checkSizes:NO]);
 }
 
-// FlatOut 2's shape: a flat list with sizes, case-insensitive names, hash while
+// A flat layout: a flat list with sizes, case-insensitive names, hash while
 // copying, a profile string as the receipt, files directly in active/.
 static void TestFlatFolder(void) {
     NSURL *source = [scratch URLByAppendingPathComponent:@"flat-source" isDirectory:YES];
@@ -264,7 +264,7 @@ static void TestFlatFolder(void) {
     Write(source, @".hidden", @"ignored");
     NSData *data = [@"0123456789" dataUsingEncoding:NSUTF8StringEncoding];
     NSData *extra = [@"abc" dataUsingEncoding:NSUTF8StringEncoding];
-    NSData *profile = [@"flatout2-retail-v1" dataUsingEncoding:NSUTF8StringEncoding];
+    NSData *profile = [@"flat-retail-v1" dataUsingEncoding:NSUTF8StringEncoding];
     CURetailImportManifest *manifest = [[CURetailImportManifest alloc]
         initWithFiles:@[ [CURetailImportFile fileWithSourcePath:@"data.bfs" sha256:Hex(data).uppercaseString size:10],
                          [CURetailImportFile fileWithSourcePath:@"patch/extra.bfs" sha256:Hex(extra) size:3] ]
@@ -347,7 +347,7 @@ static void TestPickedFolder(void) {
     __block BOOL finished = NO, imported = NO;
     __block NSError *failure = nil;
     NSProgress *progress = [NSProgress discreteProgressWithTotalUnitCount:1];
-    [store importFromPickedFolder:fixture manifest:NOLF2Manifest() options:NOLF2Options() progress:progress
+    [store importFromPickedFolder:fixture manifest:GroupedManifest() options:GroupedOptions() progress:progress
                        completion:^(BOOL ok, NSError *error) {
                            CHECK(NSThread.isMainThread);
                            imported = ok;
@@ -358,12 +358,12 @@ static void TestPickedFolder(void) {
     while (!finished && deadline.timeIntervalSinceNow > 0)
         [NSRunLoop.mainRunLoop runMode:NSDefaultRunLoopMode beforeDate:[NSDate dateWithTimeIntervalSinceNow:0.05]];
     CHECK(finished && imported && !failure);
-    CHECK([store hasVerifiedImportForManifest:NOLF2Manifest() options:nil checkSizes:NO]);
+    CHECK([store hasVerifiedImportForManifest:GroupedManifest() options:nil checkSizes:NO]);
 
     finished = NO;
     NSProgress *cancelled = [NSProgress discreteProgressWithTotalUnitCount:1];
     [cancelled cancel];
-    [store importFromPickedFolder:fixture manifest:NOLF2Manifest() options:nil progress:cancelled
+    [store importFromPickedFolder:fixture manifest:GroupedManifest() options:nil progress:cancelled
                        completion:^(BOOL ok, NSError *error) {
                            imported = ok;
                            failure = error;
@@ -373,7 +373,7 @@ static void TestPickedFolder(void) {
     while (!finished && deadline.timeIntervalSinceNow > 0)
         [NSRunLoop.mainRunLoop runMode:NSDefaultRunLoopMode beforeDate:[NSDate dateWithTimeIntervalSinceNow:0.05]];
     CHECK(finished && !imported && failure);
-    CHECK([store hasVerifiedImportForManifest:NOLF2Manifest() options:nil checkSizes:NO]);
+    CHECK([store hasVerifiedImportForManifest:GroupedManifest() options:nil checkSizes:NO]);
 }
 
 // Needs a case-sensitive volume (iOS's kind): CU_RETAIL_CASE_SENSITIVE_DIR.
@@ -398,14 +398,14 @@ static void TestCaseSensitiveVolume(NSURL *root) {
     CHECK(Import(store, source, manifest, options, nil, &error) == CURetailImportErrorDuplicateFile);
     CHECK([store hasVerifiedImportForManifest:manifest options:nil checkSizes:YES]);
 
-    // NOLF2: case variants inside a group are ambiguous on iOS.
-    NSURL *nolf2 = [root URLByAppendingPathComponent:@"case-nolf2" isDirectory:YES];
-    [files removeItemAtURL:nolf2 error:nil];
-    [files copyItemAtURL:fixture toURL:nolf2 error:nil];
-    Write(nolf2, @"Game/Worlds/sub/b.dat", @"b");
+    // Grouped layout: case variants inside a group are ambiguous on iOS.
+    NSURL *grouped = [root URLByAppendingPathComponent:@"case-grouped" isDirectory:YES];
+    [files removeItemAtURL:grouped error:nil];
+    [files copyItemAtURL:fixture toURL:grouped error:nil];
+    Write(grouped, @"Game/Worlds/sub/b.dat", @"b");
     CURetailStore *groups = [[CURetailStore alloc] initWithURL:[root URLByAppendingPathComponent:@"case-groups"]];
     [files removeItemAtURL:groups.URL error:nil];
-    CHECK(Import(groups, nolf2, NOLF2Manifest(), NOLF2Options(), nil, &error) == CURetailImportErrorDuplicateFile);
+    CHECK(Import(groups, grouped, GroupedManifest(), GroupedOptions(), nil, &error) == CURetailImportErrorDuplicateFile);
     // The 20 MB test volume can't hold a declared 1 GB file: refused before copying.
     CURetailImportManifest *huge = [[CURetailImportManifest alloc]
         initWithFiles:@[ [CURetailImportFile fileWithSourcePath:@"Data.BFS" sha256:Hex(data) size:1LL << 30] ]
@@ -431,7 +431,7 @@ int main(int argc, char **argv) {
             return 2;
         }
         TestManifestParsing();
-        TestNOLF2Import();
+        TestGroupedImport();
         TestGroups();
         TestLinks();
         TestCancellationAndLocking();

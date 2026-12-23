@@ -278,9 +278,9 @@ class SourceRevisionTests(unittest.TestCase):
             self.assertEqual(plistlib.loads(plist.read_bytes())["CUSourceRevision"], "abc")
 
             header = Path(folder) / "gen/rev.h"
-            self.assertTrue(cu_source_revision.stamp_header(header, "abc", macro="FO2_SOURCE_REVISION"))
-            self.assertFalse(cu_source_revision.stamp_header(header, "abc", macro="FO2_SOURCE_REVISION"))
-            self.assertIn('#define FO2_SOURCE_REVISION "abc"', header.read_text())
+            self.assertTrue(cu_source_revision.stamp_header(header, "abc", macro="APP_SOURCE_REVISION"))
+            self.assertFalse(cu_source_revision.stamp_header(header, "abc", macro="APP_SOURCE_REVISION"))
+            self.assertIn('#define APP_SOURCE_REVISION "abc"', header.read_text())
 
             identity = Path(folder) / "PortBuild.json"
             self.assertEqual(cu_source_revision.main(["--root", str(root), "--json", str(identity),
@@ -310,7 +310,7 @@ class InfoPlistTests(unittest.TestCase):
     def test_overlay_and_removals(self):
         base = cu_info_plist.load(ROOT / "Info.base.plist")
         overlay = {"CFBundleVersion": "34", "UIApplicationSceneManifest": {"UIApplicationSupportsMultipleScenes": False},
-                   "NOLF2RetailMode": "$(NOLF2_RETAIL_MODE)"}
+                   "AppRetailMode": "$(APP_RETAIL_MODE)"}
         defines = {key: value for key, value in self.DEFINES.items() if key not in ("BONJOUR_SERVICE", "CLOUD_CONTAINER")}
         merged = cu_info_plist.build(base, [overlay], defines,
                                      ["NSBonjourServices", "NSLocalNetworkUsageDescription", "CUCloudSavesContainer",
@@ -321,7 +321,7 @@ class InfoPlistTests(unittest.TestCase):
         manifest = merged["UIApplicationSceneManifest"]
         self.assertFalse(manifest["UIApplicationSupportsMultipleScenes"])
         self.assertEqual(list(manifest["UISceneConfigurations"]), ["UIWindowSceneSessionRoleApplication"])
-        self.assertEqual(merged["NOLF2RetailMode"], "$(NOLF2_RETAIL_MODE)")
+        self.assertEqual(merged["AppRetailMode"], "$(APP_RETAIL_MODE)")
 
     def test_cli_writes_a_lintable_plist(self):
         with TemporaryDirectory() as folder:

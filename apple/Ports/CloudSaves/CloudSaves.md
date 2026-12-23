@@ -5,10 +5,9 @@ reading this you can add iCloud save sync to a port: one CloudKit record in the
 player's private database holding a snapshot of the synced save files, a conflict
 choice when two devices both changed, and a backup of the copy not chosen.
 
-The code is ours (generalized from NOLF2's `ios_cloud_saves.mm` and
-`ios_save_snapshot.mm`, with FlatOut 2's localization and container key and
-Portal 2's provisioning-profile check). Each game's save rules stay in the game,
-as a `CUSaveLayout`.
+The code is ours, generalized from the sync code of existing ports (snapshot
+and sync, localization, the container key and the provisioning-profile check).
+Each game's save rules stay in the game, as a `CUSaveLayout`.
 
 ## How sync decides
 
@@ -44,7 +43,7 @@ game has read its saves (`canRestore`); otherwise it waits for the next launch.
 Every game gets this by moving its commonUtils pin, as long as it calls
 `beforePlayFrom:` on every Play, whether sync is on or off (with nothing to do it
 calls `proceed` at once). Before Play, a device with no saves of its own (the
-layout's `hasSavesInFiles:`, from `savesFilter`; FlatOut 2's `options.sav` alone is
+layout's `hasSavesInFiles:`, from `savesFilter`; a shared options file alone is
 empty) looks in iCloud even when sync is off, a Settings-bundle switch
 (`followsAccountChanges`) included, and asks once (`offersRestore`, default YES): *Saves Found in iCloud*, from which device and
 when, and how many saves (`saveCountFormat`), with **Restore** (install them, then
@@ -113,7 +112,7 @@ know `erasedAt`, though: once a new game is uploaded after an erase, a device st
 on an old build treats it as an ordinary newer copy.
 
 **CloudKit schema:** `erasedAt` (Date/Time) and `erasedBy` (String) are new fields
-on the port's existing record type (FlatOut 2: `GameSaves`). The development
+on the port's existing record type (default `GameSaves`). The development
 environment adds them on the first save; deploy the schema to production in the
 CloudKit console, for every port's container, before shipping a build with this
 change, or the first "This Device and iCloud" in a production build fails to save.
@@ -128,7 +127,7 @@ removes it.
 The module translates the restore offer and Erase Saved Games itself (cs, de, es,
 fr, hu, it, pl, ru, zh-Hans, zh-Hant), in the app's language
 (`preferredLocalizations`), whenever the app's strings table lacks a key; a game
-puts a key in its own table only to change the wording (FlatOut 2:
+puts a key in its own table only to change the wording (for example
 `Career profiles: %lu`).
 
 For Simulator UI tests, `simulatedCloudDirectory` keeps the record in a folder
@@ -153,9 +152,9 @@ instead of CloudKit (Simulator builds only), and
      (every regular, non-hidden file the filter accepts; versions are
      `[inode, mtime s, mtime ns, size]` per file). Set `savesFilter` when some
      synced files are shared settings rather than saves: a device holding only
-     those counts as empty and downloads instead of asking (FlatOut 2's
-     `options.sav`).
-   - Structured saves: implement `CUSaveLayout` (see NOLF2's `NOLFSaveLayout`). Use
+     those counts as empty and downloads instead of asking (for example a shared
+     options file).
+   - Structured saves: implement `CUSaveLayout`. Use
      `CUSaveSafeComponents`, `CUSaveReadCandidates` (payload deduplication and the
      size budget) and `CUSaveInvalidSnapshot`.
 5. Set up once on the main thread and call the entry points:
@@ -183,14 +182,14 @@ instead of CloudKit (Simulator builds only), and
 | `defaultsPrefix`, `enabledDefaultsKey`, `baselineDefaultsKey`, `errorDomain` | `CU` → `<prefix>CloudSavesEnabled`, `<prefix>CloudSavesBaseline`, `<prefix>CloudSaves` | set explicit keys to keep an app's existing names |
 | `saveRoot`, `layout` | | |
 | `codec` | `CUPlistSaveArchive` | binary plist path→data; SHA-256 over sorted, length-prefixed paths and payloads. Every device of a game must use the same codec |
-| `installOptions` | backups beside the root in `<root name> Backups`; whole root replaced | `preservesUnsyncedFiles` keeps device-only files (FlatOut 2) |
+| `installOptions` | backups beside the root in `<root name> Backups`; whole root replaced | `preservesUnsyncedFiles` keeps device-only files |
 | `maxArchiveBytes` | 128 MiB | snapshots are decoded in memory |
 | `settingsLocationName` | `Saves & Progression` | where messages send the player (the LaunchMenu category) |
 | `assetFilePrefix`, `backgroundTaskName` | `Saves`, `Sync saves` | |
-| `stringsTable`, `stringsBundle` | main bundle `Localizable` | English text is the key; a port's table also overrides a built-in string by that key (Kyodai rewords the erase confirmation's reset sentence, since its `keepsOnErase` keeps the profile and settings), so rewording an English string changes its key: tell the ports that override it |
+| `stringsTable`, `stringsBundle` | main bundle `Localizable` | English text is the key; a port's table also overrides a built-in string by that key (for example, a port whose `keepsOnErase` keeps the profile and settings rewords the erase confirmation's reset sentence), so rewording an English string changes its key: tell the ports that override it |
 | `enableDescription` | "Sync saved games across devices signed in to the same iCloud account." | the manage prompt while sync is off |
 | `offersRestore` | YES | the restore offer of an empty device before Play |
-| `saveCountFormat` | `Saved games: %lu` | the restore offer's count line (FlatOut 2: `Career profiles: %lu`) |
+| `saveCountFormat` | `Saved games: %lu` | the restore offer's count line (for example `Career profiles: %lu`) |
 | `freshStartMarkerName` | `.CUCloudSavesFreshStart` | hidden file in the save root after Start Fresh or an erase |
 | `previousRecordName` | `<recordName>-previous` | the record "This Device and iCloud" replaced |
 | `keepsOnErase` | nil (keep nothing) | paths in the save root that Erase Saved Games keeps: the launcher's own settings files |
@@ -198,23 +197,24 @@ instead of CloudKit (Simulator builds only), and
 | `simulatedCloudDirectory` | nil | Simulator builds only: a folder stands in for CloudKit (UI tests) |
 | `uploadInterval`, `retryDelay` | 10 s, 30 s | |
 | `merge` | nil | combine both copies instead of asking, for saves that can be combined (result lists, newest settings); only when the sync may restore |
-| `settleInterval` | 0 | a background upload waits until every synced file has been unchanged this long (FlatOut 2: 2 s, its saves are rewritten in place) |
+| `settleInterval` | 0 | a background upload waits until every synced file has been unchanged this long (for example 2 s for saves that are rewritten in place) |
 | `log` | `NSLog` | |
 
 ## Compatibility
 
 Existing apps keep their data by configuring the same container, record name,
-defaults keys and layout: the archive and digest formats are NOLF2's (and FlatOut
-2's) unchanged, so old and new builds on different devices interoperate. Backup
+defaults keys and layout: the archive and digest formats are those of the ports'
+original sync code, unchanged, so old and new builds on different devices
+interoperate. Backup
 folder names are now dated (`iCloud copy 2026-12-18 17.20.05`) instead of UUIDs;
-games never read backups. Portal 2 uses its own archive format: wrap
-`save_archive.c` in a `CUSaveArchiveCodec` to keep its records readable.
+games never read backups. A port with its own archive format wraps its
+reader and writer in a `CUSaveArchiveCodec` to keep its records readable.
 
 A codec whose format records file dates implements the optional
 `writeFiles:dates:toURL:limit:error:` and `readURL:limit:dates:error:`: uploads
 then archive each file's version timestamp (`CUSaveVersionDates`) and downloads
 and backups give the files their recorded dates (`CUSaveInstallFilesWithDates`),
-so a game that orders its save list by file date (Portal 2) keeps that order on
+so a game that orders its save list by file date keeps that order on
 every device. Dates never enter the digest.
 
 ## Verification
@@ -224,4 +224,4 @@ errors, includes the headers from C and C++, and runs the snapshot host test on
 macOS (decision table, restore offer, digest vector, archive limits, layout
 capture, installs and backups, erasing and the fresh-start marker). The prompts
 themselves are checked in a game's Simulator UI test with
-`simulatedCloudDirectory` (FlatOut 2: `scripts/check_ios_ui.py --cloud-saves`).
+`simulatedCloudDirectory`.

@@ -1,8 +1,7 @@
 // Menu navigation core: game controller or hardware keyboard input -> menu
 // events, pure C (src/cu_menu_nav.c) and host-testable. A held mask per frame
 // becomes edge-triggered events; the first frame on a new device never fires
-// (a press that changed devices cannot select anything), exactly like NOLF2's
-// launcher. Optional auto-repeat (off by default). Platform frontends sample
+// (a press that changed devices cannot select anything). Optional auto-repeat (off by default). Platform frontends sample
 // the devices: CUMenuNavigation (GameController, apple/Ports) and the Android
 // launcher's navigation (android/Ports).
 #ifndef CU_MENU_NAV_H
@@ -13,7 +12,7 @@
 CU_EXTERN_C_BEGIN
 CU_INPUT_ASSUME_NONNULL_BEGIN
 
-// Event bits. The first six match NOLF2's launcher bits (A=1, B=2, up=4,
+// Event bits. The first six are the basic events (A=1, B=2, up=4,
 // down=8, left=16, right=32).
 enum {
     CU_MENU_ACTIVATE = 1u << 0,  // A / Return / keypad Enter.
@@ -31,15 +30,15 @@ enum {
     CU_MENU_MENU = 1u << 12,         // Menu button.
     CU_MENU_OPTIONS = 1u << 13,      // Options / View button.
     CU_MENU_DIRECTIONS = CU_MENU_UP | CU_MENU_DOWN | CU_MENU_LEFT | CU_MENU_RIGHT,
-    // NOLF2 dispatches only these six; the others are opt-in.
+    // The default event mask: these six; the others are opt-in.
     CU_MENU_BASIC = CU_MENU_ACTIVATE | CU_MENU_BACK | CU_MENU_DIRECTIONS
 };
 
-#define CU_MENU_STICK_THRESHOLD 0.65f // NOLF2: |stick| strictly above .65.
+#define CU_MENU_STICK_THRESHOLD 0.65f // |stick| strictly above .65.
 
 typedef struct cu_menu_nav_config {
     float stick_threshold; // .65.
-    double repeat_delay;    // Seconds before a held event repeats. 0 = no repeat (NOLF2).
+    double repeat_delay;    // Seconds before a held event repeats. 0 = no repeat (default).
     double repeat_interval; // Seconds between repeats. 0 = no repeat.
     uint32_t repeat_mask;   // Events that may repeat. CU_MENU_DIRECTIONS.
     uint32_t event_mask;    // Events reported. CU_MENU_BASIC.
@@ -70,7 +69,7 @@ CU_EXPORT uint32_t cu_menu_nav_step(cu_menu_nav_state *state, const cu_menu_nav_
                                     uint32_t held, double now,
                                     bool *CU_INPUT_NULLABLE device_changed);
 
-// The single event NOLF2 dispatches from a pressed mask: back, activate, up,
+// The single event dispatched from a pressed mask: back, activate, up,
 // down, left, right, then the remaining bits low to high. 0 if none.
 CU_EXPORT uint32_t cu_menu_nav_first(uint32_t pressed);
 

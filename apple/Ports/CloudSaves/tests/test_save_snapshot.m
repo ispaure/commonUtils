@@ -95,7 +95,7 @@ static void TestChoose(void) {
     CHECK(STEP("n", "n", "a", true, false, 100, 0, false) == CU_SAVE_STEP_CURRENT);
     // Took the erase, then its options changed: publish them, still marked erased.
     CHECK(STEP("o", "e", "e", false, true, 100, 100, false) == CU_SAVE_STEP_REPUBLISH_ERASE);
-    // An erased copy never reaches the merge (Kyodai merges): with both changed after a seen erase, it asks.
+    // An erased copy never reaches the merge (merging codecs): with both changed after a seen erase, it asks.
     CHECK(STEP("b", "e2", "e1", true, true, 100, 100, true) == CU_SAVE_STEP_CHOOSE);
     for (int has = 0; has < 2; ++has)
         for (int isErase = 0; isErase < 2; ++isErase)
@@ -215,7 +215,7 @@ static void TestInstall(void) {
     [NSFileManager.defaultManager removeItemAtURL:base error:nil];
 }
 
-// FlatOut 2's shape: options.sav is synced but holds no saves of its own.
+// An options-only layout: options.sav is synced but holds no saves of its own.
 static void TestEraseAndFreshStart(void) {
     NSURL *base = TempRoot();
     NSURL *root = [base URLByAppendingPathComponent:@"Savegame" isDirectory:YES];
@@ -289,7 +289,7 @@ static NSDate *Modified(NSURL *root, NSString *path) {
         error:nil][NSFileModificationDate];
 }
 
-// Dated codecs (Portal 2 lists saves by file date): version timestamps become
+// Dated codecs (for games that list saves by file date): version timestamps become
 // per-file dates, and installs give each file its recorded date.
 static void TestDates(void) {
     CUSaveVersions *versions = @{@"a.sav":@[@7, @1700000000, @123, @3], @"b.sav":@[@8], @"c.sav":@[@9, @1600000000]};

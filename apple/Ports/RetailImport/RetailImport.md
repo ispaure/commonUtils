@@ -10,13 +10,12 @@ reads its files, and a previous verified import stays in place.
 | File | Responsibility |
 | --- | --- |
 | [include/CURetailImport.h](include/CURetailImport.h), [src/CURetailImport.m](src/CURetailImport.m) | Manifest, options, store and the import transaction (Foundation, ARC). |
-| [tests/](tests/) | Device/Simulator compile checks and a host test against a NOLF2-shaped fixture. |
+| [tests/](tests/) | Device/Simulator compile checks and a host test against a grouped fixture. |
 
-It was extracted from NOLF2's `runtime/kernel/src/sys/ios/ios_retail.mm`
-(store layout, Pending/Active swap, receipt, link-safe opens, loose groups,
-hashing the staged copy) with FlatOut 2's `runtime/host/ios_retail_import.mm`
-options (sizes, case-insensitive names, hashing while copying, a profile
-string as receipt, free-space check). The picker screen, wording and what a
+It was generalized from existing ports' import code: the store layout,
+Pending/Active swap, receipt, link-safe opens, loose groups and hashing of the
+staged copy, plus options for flat layouts (sizes, case-insensitive names,
+hashing while copying, a profile string as receipt, free-space check). The picker screen, wording and what a
 port does after an import stay in the port.
 
 ## API
@@ -25,11 +24,11 @@ port does after an import stay in the port.
 
 `CURetailImportManifest` lists the required files and loose groups:
 
-- `+manifestWithData:groupRoot:error:` parses NOLF2's `retail-manifest.json`
+- `+manifestWithData:groupRoot:error:` parses the `retail-manifest.json`
   schema: `files` maps a path to a lower-case SHA-256 hex digest, or to
   `{"sha256": …, "size": N}`; `loose` maps a group name to
   `{"extensions": [".ltb", …], "count": N, "sha256": …}`. A group's folder is
-  `<groupRoot>/<name>` (NOLF2: `Game`). Paths must be relative, without empty,
+  `<groupRoot>/<name>` (e.g. `Game`). Paths must be relative, without empty,
   `.` or `..` components. The exact bytes become `contract`, the receipt a
   verified import keeps.
 - `-initWithFiles:groups:contract:` builds one in code
@@ -42,11 +41,12 @@ A loose group matches every regular file under its folder, recursively,
 whose lower-cased extension is listed. There must be exactly `count`, and the
 SHA-256 of `"<destination>\0<file sha256 hex>\n"` concatenated in literal
 destination order must equal `sha256` — so file names and contents are both
-covered. This is the digest NOLF2's `iosbuild/retail.py` writes.
+covered. A port's build-time checker (the `retail.py` that `run_tests.sh`
+accepts) must compute the same digest.
 
 ### Options
 
-`CURetailImportOptions` (defaults reproduce NOLF2):
+`CURetailImportOptions` (defaults suit a grouped game tree):
 
 | Property | Default | Meaning |
 | --- | --- | --- |
@@ -140,63 +140,66 @@ unchanged (security scope belongs to that URL).
 ## Verify
 
 ```sh
-apple/Ports/RetailImport/tests/run_tests.sh <empty scratch folder> [<NOLF2 checkout>]
+apple/Ports/RetailImport/tests/run_tests.sh <empty scratch folder> [<folder holding a port's retail.py>]
 ```
 
 It compiles the source for device and Simulator (`-Wall -Wextra -Werror`),
 includes the header from C, C++, Objective-C and Objective-C++, writes a
-NOLF2-shaped fixture (`make_fixture.py`; with a NOLF2 checkout, NOLF2's own
-`iosbuild/retail.py` must accept it first) and runs `test_retail_import.m`
-under ASan/UBSan: manifest validation, NOLF2 layout and receipt, failed
+grouped fixture (`make_fixture.py`; with a checker folder, that port's own
+`retail.py` must accept it first) and runs `test_retail_import.m`
+under ASan/UBSan: manifest validation, grouped layout and receipt, failed
 re-imports keeping Active, swaps, group count/content/name changes, linked
 files, folders, group members and groups, FIFOs, missing source, cancellation
 before and mid-import, the store lock and `discardInterruptedImport`, a
-FlatOut 2-shaped flat import with sizes and byte progress, and the picker
+flat-layout import with sizes and byte progress, and the picker
 helper's main-queue completion. Set `CU_RETAIL_CASE_SENSITIVE_DIR` to a
 folder on a case-sensitive volume (e.g. a `hdiutil create -fs
 "Case-sensitive APFS"` image) to also check case matching, ambiguous names
 and the free-space refusal. The picker UI and file-provider folders need a
 manual check on a device.
 
-## NOLF2 migration
+## Migration from a port's own import
 
-`ios_retail.{h,mm}` becomes a thin shim; the launcher and window code keep
-their calls.
+For a port that already imports a grouped game tree with its own code: the
+import source becomes a thin shim, and the launcher and window code keep their
+calls.
 
-| NOLF2 today | With RetailImport |
+| Before adoption | With RetailImport |
 | --- | --- |
-| `NOLFRetailStore()` | `[CURetailStore storeInApplicationSupportNamed:@"NOLF2 Imported Files"]` (defaults: `Pending`, `Active`, `Retail`, `contract.json`, excluded from backup). |
-| `NOLFRetailManifest()` + parsing in `NOLFImportRetail` | `[CURetailImportManifest manifestWithData:<retail-manifest.json bytes> groupRoot:@"Game" error:]`. |
-| `Canonical()` | `options.destinationForSource` = the same function: `Game/…` lower-cased, `autoexec.cfg` and `Profiles/default.prf` → `Defaults/<name>`. |
-| `NOLFHasVerifiedImport(store, manifest)` | `[store hasVerifiedImportForManifest:manifest options:nil checkSizes:NO]` (NO: receipt only, as today). |
-| `NOLFDiscardInterruptedImport(store)` | `[store discardInterruptedImport]`. |
-| `NOLFImportRetail(url, store, manifest, progress, &error)` | `[store importFromFolder:url manifest:manifest options:options progress:progress error:&error]`, inside the launcher's existing coordinated block (or replace that block with `importFromPickedFolder:`). |
-| English strings in `Fail()` | `options.messageForError`, returning NOLF2's texts: SourceUnavailable "Select the folder containing the NOLF2 v1.3 installation.", MissingFile "Missing or unreadable v1.3 file: %@", Mismatch "This file does not match NOLF2 v1.3: %@", MissingFolder "Missing or linked v1.3 folder: %@", DuplicateFile "Duplicate or linked retail file: %@", IncompleteGroup "Incomplete v1.3 files in %@", IncompatibleGroup "Incompatible v1.3 files in %@", IO "Could not access %@ (%s)." with "the verified game folder" when no file is named, ManifestUnavailable "The build's retail manifest is unavailable.", and the Busy, InsufficientSpace and Cancelled texts unchanged. |
+| The port's store accessor | `[CURetailStore storeInApplicationSupportNamed:@"Sample Imported Files"]` (defaults: `Pending`, `Active`, `Retail`, `contract.json`, excluded from backup). |
+| Loading and parsing the bundled manifest | `[CURetailImportManifest manifestWithData:<retail-manifest.json bytes> groupRoot:@"Game" error:]`. |
+| The port's canonical-name function | `options.destinationForSource` = the same function, for example `Game/…` lower-cased and `autoexec.cfg` and `Profiles/default.prf` → `Defaults/<name>`. |
+| The verified-import check at launch | `[store hasVerifiedImportForManifest:manifest options:nil checkSizes:NO]` (NO: receipt only). |
+| Cleanup of an interrupted import | `[store discardInterruptedImport]`. |
+| The import function | `[store importFromFolder:url manifest:manifest options:options progress:progress error:&error]`, inside the launcher's existing coordinated block (or replace that block with `importFromPickedFolder:`). |
+| Hard-coded error strings | `options.messageForError`, returning the port's own texts for the codes it rewords (for example SourceUnavailable "Select the folder containing the game installation.", and an IO text that names "the verified game folder" when no file is named); codes it leaves out keep the default texts. |
 
-Stays in NOLF2: `NOLFUsesImportedRetail()` (`NOLF2RetailMode`),
-`NOLFGameFilesURL()` (bundle `Retail` vs `store.payloadURL`), the launcher UI,
-and `iosbuild/retail.py` (build-time staging and manifest).
+Stays in the port: whether the build plays from bundled or imported files, the
+choice between the bundle's files and `store.payloadURL`, the launcher UI, and
+the build-time staging and manifest script (such as a `retail.py`).
 
 Differences to know: the shared code rejects a manifest only when it has no
-files and no groups (NOLF2 also required both to be non-empty; its manifest
-has both), retries reads and writes interrupted by `EINTR`, writes the
+files and no groups (an import that required both to be non-empty must check
+that itself), retries reads and writes interrupted by `EINTR`, writes the
 receipt with `O_EXCL` instead of `-[NSData writeToURL:]`, and checks free
-space only when every size is known (never for NOLF2's manifest, which has no
-sizes). The on-disk tree, receipt bytes and digests are identical, so an
-existing NOLF2 import stays verified after the switch.
+space only when every size is known (never for a grouped manifest without
+sizes). When the store names, destinations and manifest bytes match the old
+import, the on-disk tree, receipt bytes and digests are identical, so an
+existing import stays verified after the switch.
 
 ## Other ports
 
-- **FlatOut 2**: store `RetailData` with `activeName` `active`,
-  `pendingName` `staging`, `payloadName` nil and `receiptName` `.verified`;
-  a manifest built from `retailFiles` (name, size, sha256) with `contract`
-  the `fo2ios::retailProfile` bytes; options `caseInsensitiveSourceNames`,
-  `verifiesStagedCopy` NO, `synchronizesFiles`, `progressCountsBytes`;
-  `checkSizes:YES`. Its `NSDirectoryEnumerationSkipsHiddenFiles` listing has
-  no equivalent (hidden names never match the manifest, so the result is the
-  same). Its space message with the formatted size goes in
-  `messageForError`. The import screen stays in the port.
-- **NOLF**: not a fit. `InstalledRetailStage` verifies a recipe of byte spans
-  across files, produces a factory configuration and publishes through
-  pinned file descriptors; keep it in the port.
-- **Portal 2**: no retail import today.
+- **Flat layout with sizes and a profile receipt**: a store such as
+  `RetailData` with `activeName` `active`, `pendingName` `staging`,
+  `payloadName` nil and `receiptName` `.verified`; a manifest built in code
+  from the port's file list (name, size, sha256) with `contract` the bytes of
+  its profile string (the test uses `flat-retail-v1`); options
+  `caseInsensitiveSourceNames`, `verifiesStagedCopy` NO, `synchronizesFiles`,
+  `progressCountsBytes`; `checkSizes:YES`. A listing with
+  `NSDirectoryEnumerationSkipsHiddenFiles` has no equivalent (hidden names
+  never match the manifest, so the result is the same). A space message with
+  the formatted size goes in `messageForError`. The import screen stays in the
+  port.
+- **Recipe-based verification** (byte spans across files, producing a
+  configuration and publishing through pinned file descriptors): not a fit;
+  keep it in the port.

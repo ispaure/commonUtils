@@ -11,15 +11,15 @@ final class ProofTests: XCTestCase
 
     func testProofIsBoundToKeyAppAndNonce()
     {
-        let proof = RoomProof.make(key: "k1", appID: "bobmorane.trivia", nonce: "n1")
+        let proof = RoomProof.make(key: "k1", appID: "myapp.trivia", nonce: "n1")
         XCTAssertEqual(proof.count, 64)
-        XCTAssertEqual(proof, RoomProof.hex(RoomProof.hmacSHA256(key: Data("k1".utf8), message: Data("bobmorane.trivia|n1".utf8))))
-        XCTAssertTrue(RoomProof.verify(proof, key: "k1", appID: "bobmorane.trivia", nonce: "n1"))
-        XCTAssertTrue(RoomProof.verify(proof.uppercased(), key: "k1", appID: "bobmorane.trivia", nonce: "n1"))
-        XCTAssertFalse(RoomProof.verify(proof, key: "k2", appID: "bobmorane.trivia", nonce: "n1"))
-        XCTAssertFalse(RoomProof.verify(proof, key: "k1", appID: "jane.jigsaw", nonce: "n1"))
-        XCTAssertFalse(RoomProof.verify(proof, key: "k1", appID: "bobmorane.trivia", nonce: "n2"))
-        XCTAssertFalse(RoomProof.verify("", key: "k1", appID: "bobmorane.trivia", nonce: "n1"))
+        XCTAssertEqual(proof, RoomProof.hex(RoomProof.hmacSHA256(key: Data("k1".utf8), message: Data("myapp.trivia|n1".utf8))))
+        XCTAssertTrue(RoomProof.verify(proof, key: "k1", appID: "myapp.trivia", nonce: "n1"))
+        XCTAssertTrue(RoomProof.verify(proof.uppercased(), key: "k1", appID: "myapp.trivia", nonce: "n1"))
+        XCTAssertFalse(RoomProof.verify(proof, key: "k2", appID: "myapp.trivia", nonce: "n1"))
+        XCTAssertFalse(RoomProof.verify(proof, key: "k1", appID: "other.puzzle", nonce: "n1"))
+        XCTAssertFalse(RoomProof.verify(proof, key: "k1", appID: "myapp.trivia", nonce: "n2"))
+        XCTAssertFalse(RoomProof.verify("", key: "k1", appID: "myapp.trivia", nonce: "n1"))
     }
 
     func testRandomHex()

@@ -8,7 +8,7 @@ example the `online.invite_web` setting; without it, the native link is shared.
 
 - `wrap(link, online_token=None)` returns the link to share. Tagged pages put
   `o<relay token>` or `l<base64url link>` after `#`. With `tagged=False` the
-  page carries the untagged base64url link that earlier Yasashii builds share.
+  page carries the untagged base64url link that earlier app builds share.
 - `unwrap(value)` and `activated(url)` return `("online", token)` or
   `("link", native_link)`. Every form is accepted: tagged, untagged,
   `<scheme>://invite/#<token>` and the page URL. Page tokens must be canonical

@@ -30,7 +30,7 @@ CU_EXPORT void CUGyroLookSetView(void *CU_INPUT_NULLABLE view);
 // Modern-path switch: true (default) uses view-relative motion on iOS 27.
 CU_EXPORT void CUGyroLookSetViewRelative(bool enabled);
 // Integrate every sample on a private queue (true) or poll the latest sample
-// in CUGyroTakeLook (false, default, NOLF2). Takes effect on next start.
+// in CUGyroTakeLook (false, default). Takes effect on next start.
 CU_EXPORT void CUGyroLookSetQueueDelivery(bool queue, double updates_per_second);
 // Starts or stops Core Motion updates.
 CU_EXPORT void CUGyroLookSetActive(bool active);
@@ -50,8 +50,8 @@ CU_EXTERN_C_END
 NS_ASSUME_NONNULL_BEGIN
 
 typedef NS_ENUM(NSInteger, CUGyroSource) {
-    CUGyroSourceDeviceMotion = 0, // Sensor-fused, bias-corrected, with gravity (NOLF2, Portal 2).
-    CUGyroSourceRawGyro = 1       // CMGyroData; pair with calibrate_bias (NOLF).
+    CUGyroSourceDeviceMotion = 0, // Sensor-fused, bias-corrected, with gravity.
+    CUGyroSourceRawGyro = 1       // CMGyroData; pair with calibrate_bias.
 };
 
 // One Core Motion source. Use from the main thread.
@@ -61,13 +61,13 @@ typedef NS_ENUM(NSInteger, CUGyroSource) {
 @property(nonatomic) double sensitivity;          // 1.
 @property(nonatomic) NSTimeInterval updateInterval; // 1/60.
 @property(nonatomic) CUGyroSource source;         // DeviceMotion.
-// NO (default): -takeLookX:y: reads the latest sample (NOLF2). YES: every
+// NO (default): -takeLookX:y: reads the latest sample. YES: every
 // sample is integrated on a private queue and drained by -takeLookX:y:.
 @property(nonatomic) BOOL queueDelivery;
 // Modern path switch. YES (default): on iOS 27, rotation relative to `view`.
 @property(nonatomic) BOOL prefersViewRelativeMotion;
 // NO (default). YES keeps the source unavailable unless Info.plist has
-// NSMotionUsageDescription (NOLF's defensive rule).
+// NSMotionUsageDescription (a defensive rule).
 @property(nonatomic) BOOL requiresMotionUsageDescription;
 @property(nonatomic, weak, nullable) UIView *view;
 // Used when `view` is nil or has no scene. UNKNOWN produces no output.
@@ -76,7 +76,7 @@ typedef NS_ENUM(NSInteger, CUGyroSource) {
 // Starts or stops Core Motion updates (main thread).
 @property(nonatomic, getter=isActive) BOOL active;
 
-// Per-frame convenience (NOLF2's sampleGyro): starts or stops updates for
+// Per-frame convenience: starts or stops updates for
 // `enabled`, then takes the movement. Returns YES with non-zero movement.
 - (BOOL)stepEnabled:(BOOL)enabled dx:(float *_Nullable)dx dy:(float *_Nullable)dy;
 - (BOOL)takeLookX:(float *_Nullable)dx y:(float *_Nullable)dy;

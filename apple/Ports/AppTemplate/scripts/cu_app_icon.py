@@ -21,8 +21,8 @@ import sys
 import tempfile
 
 XCODE_INFO = {"author": "xcode", "version": 1}
-# CFBundleIconFiles renditions for apps without an asset catalog (Portal 2's
-# Info.plist lists AppIcon60x60, AppIcon76x76 and AppIcon83.5x83.5).
+# CFBundleIconFiles renditions for apps without an asset catalog (an
+# Info.plist that lists AppIcon60x60, AppIcon76x76 and AppIcon83.5x83.5).
 LOOSE_ICONS = (("AppIcon60x60@2x.png", 120), ("AppIcon60x60@3x.png", 180),
                ("AppIcon76x76@2x~ipad.png", 152), ("AppIcon83.5x83.5@2x~ipad.png", 167))
 

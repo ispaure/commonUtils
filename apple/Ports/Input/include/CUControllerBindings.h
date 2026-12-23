@@ -2,13 +2,13 @@
 // controller "device key", each entry holding that controller's button
 // mapping and option overrides (stick sensitivity, dead zone, ...).
 //
-// Stored format (byte-compatible with NOLF2's NOLFControllerBindings):
+// Stored format:
 //   <defaultsKey>: NSDictionary {
 //     "<productCategory>/<vendorName or empty>": NSDictionary {
 //       "<mappingKey>": NSArray<NSNumber> of slotCount action indices, one per
 //                       physical slot (default order A, B, X, Y, right trigger,
 //                       left trigger, left shoulder, right shoulder),
-//       "<option key>": NSNumber override (e.g. NOLFStickSensitivity), ...
+//       "<option key>": NSNumber override (e.g. GameStickSensitivity), ...
 //     }, ...
 //   }
 // A mapping is valid only if it has exactly slotCount entries, all distinct,
@@ -46,7 +46,7 @@ NS_ASSUME_NONNULL_BEGIN
 // Optional app-wide store for the C API.
 @property(class, nonatomic, strong, nullable) CUControllerBindingStore *shared;
 
-// NOLF2: defaultsKey @"NOLFControllerBindings", standardMapping
+// Example: defaultsKey @"GameControllerBindings", standardMapping
 // @[@0,@1,@2,@8,@4,@5,@6,@7], actionCount 9.
 - (instancetype)initWithDefaultsKey:(NSString *)defaultsKey
                     standardMapping:(NSArray<NSNumber *> *)standardMapping
@@ -68,7 +68,7 @@ NS_ASSUME_NONNULL_BEGIN
 // controller gives none or there is no controller. fallback must have 8 names.
 + (NSArray<NSString *> *)slotLabelsForGamepad:(nullable GCExtendedGamepad *)gamepad
                                      fallback:(NSArray<NSString *> *)fallback;
-// NOLF2's fallback names: A, B, X, Y, Right trigger, Left trigger, Left bumper, Right bumper.
+// Fallback names: A, B, X, Y, Right trigger, Left trigger, Left bumper, Right bumper.
 + (NSArray<NSString *> *)defaultSlotLabels;
 
 // ---- Pure transforms, usable on a settings draft ----
@@ -84,7 +84,7 @@ NS_ASSUME_NONNULL_BEGIN
                  forOption:(NSString *)key
                     device:(NSString *)deviceKey;
 - (NSDictionary *)profiles:(nullable NSDictionary *)profiles byRemovingDevice:(NSString *)deviceKey;
-// NOLF2's remap gesture: an assigned action swaps with the next slot
+// Remap gesture: an assigned action swaps with the next slot
 // (wrapping); an unassigned action takes `unassignedSlot`. Returns the new
 // mapping; *slot receives the action's new slot.
 - (NSArray<NSNumber *> *)mapping:(NSArray<NSNumber *> *)mapping

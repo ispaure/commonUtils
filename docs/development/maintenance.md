@@ -71,7 +71,7 @@ host example instead of pretending they run independently.
 - Selection filtering, controller lifetime, stale actions and workspace retirement.
 
 Native dialogs, speech voices, terminal windows, trash and external applications
-also need manual platform checks. Blue Hole adapter regressions require its checkout
+also need manual platform checks. Vendored-consumer adapter regressions require its checkout
 and environment; absence should be reported, not treated as a pass.
 
 [Developer hub](development.md)

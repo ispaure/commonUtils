@@ -9,7 +9,7 @@ import kotlin.math.roundToInt
 
 /**
  * Game controller rumble on the controller's own motors (the continuous part of
- * `CUControllerHaptics`, FlatOut 2's model): set a level 0..1 every frame, or separate
+ * `CUControllerHaptics`): set a level 0..1 every frame, or separate
  * low (heavy, left handle) and high (light, right handle) levels where the controller
  * exposes two motors (API 31+); 0 stops. A request is sent only when the motor strength
  * changes. Needs the VIBRATE permission (in this module's manifest). Main thread.

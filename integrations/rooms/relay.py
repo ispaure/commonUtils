@@ -27,7 +27,7 @@ LEGACY_FINGERPRINT_SIZE = 32
 ROOM_SIZE = 16
 # Token length -> (secret, pin) sizes. The room ID always takes the first 16 bytes.
 TOKEN_SIZES = {64: (SECRET_SIZE, FINGERPRINT_SIZE), 107: (LEGACY_SECRET_SIZE, LEGACY_FINGERPRINT_SIZE)}
-# The broker and handshake identifiers keep their original Catcade values for compatibility.
+# The broker and handshake identifiers keep their original values for compatibility.
 AUTH_OK = b"CATCADE-AUTH-1\x00"
 ROUTE_VERSION = b"CATCADE1"
 
@@ -254,7 +254,7 @@ def _trusted_room(invite):
 
 
 async def connect_online(relay, invite, *, socket_mode=False, limit=65536, noun="room", app=""):
-    """Join a relay room. ``noun`` and ``app`` word the errors, such as "lobby" and "Catcade"."""
+    """Join a relay room. ``noun`` and ``app`` word the errors, such as "lobby" and the app's name."""
     try:
         context = _trusted_room(invite)
         reader, writer = await relay.route(b"JOIN", invite.room, noun=noun)

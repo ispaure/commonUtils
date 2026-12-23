@@ -1,5 +1,4 @@
 // Menu navigation sampler and keyboard helper. See include/CUMenuNavigation.h.
-// Generalizes NOLF2's NOLFLauncher -sampleNavigation and -pressesBegan:.
 #import "CUMenuNavigation.h"
 
 #import <GameController/GameController.h>

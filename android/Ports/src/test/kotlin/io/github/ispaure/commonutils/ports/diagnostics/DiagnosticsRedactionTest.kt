@@ -19,12 +19,12 @@ class DiagnosticsRedactionTest {
             "/Users/<user>/Library/Developer/CoreSimulator/Devices/<device>/data")
         check("/Users/Shared/file and /Users/<user>/x", "/Users/Shared/file and /Users/<user>/x")
         check("mail me at first.last+tag@example.co.uk.", "mail me at <email>.")
-        check("loaded Icon@2x.png and Portal2@2x", "loaded Icon@2x.png and Portal2@2x")
+        check("loaded Icon@2x.png and Title2@2x", "loaded Icon@2x.png and Title2@2x")
         check("not a uuid /Application/1234-5678/", "not a uuid /Application/1234-5678/")
         check("steam 76561197960287930", "steam 76561197960287930")
     }
 
-    @Test fun portal2Rules() {
+    @Test fun customRules() {
         val rules = DiagnosticsRedaction(
             literals = listOf("/var/mobile/Containers/Data/Application/$uuid" to "~"),
             containerReplacement = "<app>",

@@ -53,7 +53,7 @@ class RoomChoice:
 
 @dataclass(frozen=True)
 class RoomStrings:
-    """The labels for one app. Defaults use "room"; Catcade passes ``room="lobby", rooms="lobbies"``."""
+    """The labels for one app. Defaults use "room"; an app can pass ``room="lobby", rooms="lobbies"``."""
 
     room: str = "room"
     rooms: str = "rooms"

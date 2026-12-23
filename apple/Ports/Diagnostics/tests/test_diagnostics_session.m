@@ -24,34 +24,34 @@ static NSArray<NSDictionary *> *JSONLines(NSString *text) {
     return rows;
 }
 
-// A bundle with NOLF2's Info.plist values and build identity resource.
+// A bundle with an app's Info.plist values and build identity resource.
 static NSBundle *MakeBundle(NSURL *root) {
-    NSURL *bundle = [root URLByAppendingPathComponent:@"NOLF2.bundle" isDirectory:YES];
+    NSURL *bundle = [root URLByAppendingPathComponent:@"Sample.bundle" isDirectory:YES];
     NSURL *resources = [bundle URLByAppendingPathComponent:@"Contents/Resources" isDirectory:YES];
     [NSFileManager.defaultManager createDirectoryAtURL:resources withIntermediateDirectories:YES attributes:nil error:nil];
-    NSDictionary *info = @{@"CFBundleIdentifier" : @"test.nolf2", @"CFBundleShortVersionString" : @"0.4.7",
+    NSDictionary *info = @{@"CFBundleIdentifier" : @"test.sample", @"CFBundleShortVersionString" : @"0.4.7",
                            @"CFBundleVersion" : @"34", @"CFBundlePackageType" : @"BNDL",
-                           @"P2SourceRevision" : @"abc1234-dirty"};
+                           @"AppSourceRevision" : @"abc1234-dirty"};
     [info writeToURL:[bundle URLByAppendingPathComponent:@"Contents/Info.plist"] error:nil];
-    [@"{\"schema\":1,\"source_commit\":\"deadbeef\"}" writeToURL:[resources URLByAppendingPathComponent:@"NOLF2Build.json"]
+    [@"{\"schema\":1,\"source_commit\":\"deadbeef\"}" writeToURL:[resources URLByAppendingPathComponent:@"SampleBuild.json"]
                                                      atomically:YES encoding:NSUTF8StringEncoding error:nil];
     return [NSBundle bundleWithURL:bundle];
 }
 
 static void TestDefaults(void) {
-    CUDiagnosticsConfiguration *c = [CUDiagnosticsConfiguration configurationWithAppName:@"NOLF2"];
+    CUDiagnosticsConfiguration *c = [CUDiagnosticsConfiguration configurationWithAppName:@"Sample"];
     CHECK([c.currentFileName isEqual:@"diagnostics.jsonl"]);
     CHECK([c.previousFileName isEqual:@"diagnostics.previous.jsonl"]);
     CHECK([c.lockFileName isEqual:@"diagnostics.lock"]);
     CHECK(c.segmentByteLimit == 65536 && c.exportSegmentByteLimit == 65536);
-    CHECK([c.buildIdentityResourceName isEqual:@"NOLF2Build.json"]);
-    CHECK([c.reportTitle isEqual:@"NOLF2 Diagnostics"]);
-    CHECK([c.exportDirectoryName isEqual:@"NOLF2 Diagnostic Export"]);
-    CHECK([c.exportFileName isEqual:@"NOLF2 Diagnostics.jsonl"]);
+    CHECK([c.buildIdentityResourceName isEqual:@"SampleBuild.json"]);
+    CHECK([c.reportTitle isEqual:@"Sample Diagnostics"]);
+    CHECK([c.exportDirectoryName isEqual:@"Sample Diagnostic Export"]);
+    CHECK([c.exportFileName isEqual:@"Sample Diagnostics.jsonl"]);
     CHECK([c.noteReportKey isEqual:@"player_description"] && c.noteCharacterLimit == 1000);
-    CHECK([c.resolvedDirectoryURL.path hasSuffix:@"Library/Logs/NOLF2"]); // macOS default
+    CHECK([c.resolvedDirectoryURL.path hasSuffix:@"Library/Logs/Sample"]); // macOS default
     c.format = CUDiagnosticsFormatText;
-    CHECK([c.currentFileName isEqual:@"session.txt"] && [c.exportFileName isEqual:@"NOLF2 Diagnostics.txt"]);
+    CHECK([c.currentFileName isEqual:@"session.txt"] && [c.exportFileName isEqual:@"Sample Diagnostics.txt"]);
     CUDiagnosticsConfiguration *copy = [c copy];
     CHECK(copy.format == CUDiagnosticsFormatText && [copy.previousFileName isEqual:@"previous-session.txt"]);
 
@@ -64,19 +64,19 @@ static void TestDefaults(void) {
 }
 
 static void TestJSONLinesSession(NSURL *root) {
-    NSURL *directory = [root URLByAppendingPathComponent:@"NOLF2 Diagnostics" isDirectory:YES];
+    NSURL *directory = [root URLByAppendingPathComponent:@"Sample Diagnostics" isDirectory:YES];
     [NSFileManager.defaultManager createDirectoryAtURL:directory withIntermediateDirectories:YES attributes:nil error:nil];
-    // The journal NOLF2 wrote before it adopted the module (same names and format).
+    // A journal an app wrote before it adopted the module (same names and format).
     NSString *legacy = @"{\"build\":{\"identity\":{},\"version\":\"0.4.6\"},\"event\":\"process-start\",\"schema\":1,"
                        @"\"session\":\"LEGACY\",\"unix_ms\":1}\n"
                        @"{\"context\":[0,0,0],\"event\":\"scene-background\",\"unix_ms\":2}\n";
     [legacy writeToURL:[directory URLByAppendingPathComponent:@"diagnostics.jsonl"] atomically:YES
               encoding:NSUTF8StringEncoding error:nil];
 
-    CUDiagnosticsConfiguration *c = [CUDiagnosticsConfiguration configurationWithAppName:@"NOLF2"];
+    CUDiagnosticsConfiguration *c = [CUDiagnosticsConfiguration configurationWithAppName:@"Sample"];
     c.directoryURL = directory;
     c.bundle = MakeBundle(root);
-    c.sourceRevisionInfoKey = @"P2SourceRevision";
+    c.sourceRevisionInfoKey = @"AppSourceRevision";
     c.additionalBuildFields = ^NSDictionary * { return @{@"renderer" : @"metal", @"bad" : NSDate.date}; };
     NSError *error = nil;
     CUDiagnosticsSession *session = [CUDiagnosticsSession startWithConfiguration:c error:&error];
@@ -101,7 +101,7 @@ static void TestJSONLinesSession(NSURL *root) {
     CHECK([[NSSet setWithArray:header.allKeys] isEqual:keys]);
     CHECK([header[@"event"] isEqual:@"process-start"] && [header[@"schema"] isEqual:@1]);
     CHECK([header[@"session"] isEqual:session.sessionIdentifier]);
-    // Keys are sorted, as NOLF2's NSJSONWritingSortedKeys header was.
+    // Keys are sorted (NSJSONWritingSortedKeys).
     CHECK([current hasPrefix:@"{\"build\":{\"bundle_build\":\"34\",\"identity\":{\"schema\":1,\"source_commit\":\"deadbeef\"}"]);
 
     [session recordEvent:@"layout" values:@[@1, @2, @3]];
@@ -111,13 +111,13 @@ static void TestJSONLinesSession(NSURL *root) {
     NSString *note = [[@"" stringByPaddingToLength:999 withString:@"x" startingAtIndex:0] stringByAppendingString:@"👍🏽tail"];
     NSURL *report = [session exportReportWithNote:note error:&error];
     CHECK(report && !error);
-    CHECK([report.lastPathComponent isEqual:@"NOLF2 Diagnostics.jsonl"]);
-    CHECK([report.URLByDeletingLastPathComponent.lastPathComponent isEqual:@"NOLF2 Diagnostic Export"]);
+    CHECK([report.lastPathComponent isEqual:@"Sample Diagnostics.jsonl"]);
+    CHECK([report.URLByDeletingLastPathComponent.lastPathComponent isEqual:@"Sample Diagnostic Export"]);
     NSString *text = [NSString stringWithContentsOfURL:report encoding:NSUTF8StringEncoding error:nil];
     NSArray<NSDictionary *> *lines = JSONLines(text);
     CHECK(lines.count == 7); // report header, legacy header + event, new header + 3 records
     NSDictionary *first = lines.firstObject;
-    CHECK([first[@"report"] isEqual:@"NOLF2 Diagnostics"] && [first[@"schema"] isEqual:@1]);
+    CHECK([first[@"report"] isEqual:@"Sample Diagnostics"] && [first[@"schema"] isEqual:@1]);
     CHECK([first[@"previous_session"] isEqual:@"background"]);
     CHECK([first[@"player_description"] length] == 999); // cut before the composed character at 999
     CHECK([lines[1][@"session"] isEqual:@"LEGACY"]);      // the first export after the upgrade keeps it
@@ -126,7 +126,7 @@ static void TestJSONLinesSession(NSURL *root) {
     CHECK(lines.count == 7 && [lines[5][@"message"] isEqual:@"<home>/secret path"]);
     CHECK(lines.count == 7 && [lines[6][@"event"] isEqual:@"scene-active"]);
     CHECK(![text containsString:NSHomeDirectory()]);
-    CHECK([text rangeOfString:@"\n\n"].location != NSNotFound); // NOLF2's blank line between the two files
+    CHECK([text rangeOfString:@"\n\n"].location != NSNotFound); // a blank line between the two files
 
     [CUDiagnosticsSession discardExport:report];
     CHECK(![NSFileManager.defaultManager fileExistsAtPath:report.path]);
@@ -142,13 +142,13 @@ static void TestJSONLinesSession(NSURL *root) {
 
 static void TestTextSession(NSURL *root) {
     NSURL *directory = [root URLByAppendingPathComponent:@"Diagnostics" isDirectory:YES];
-    CUDiagnosticsConfiguration *c = [CUDiagnosticsConfiguration configurationWithAppName:@"Portal 2"];
+    CUDiagnosticsConfiguration *c = [CUDiagnosticsConfiguration configurationWithAppName:@"Other App"];
     c.format = CUDiagnosticsFormatText;
     c.directoryURL = directory;
     c.lockFileName = nil;
     c.segmentByteLimit = 0;
     c.exportSegmentByteLimit = 384 * 1024;
-    c.exportDirectoryName = @"Portal 2 Export";
+    c.exportDirectoryName = @"Other App Export";
     NSError *error = nil;
     CUDiagnosticsSession *session = [CUDiagnosticsSession startWithConfiguration:c error:&error];
     CHECK(session && session.previousSession == CU_DIAG_PREVIOUS_NONE);
@@ -159,12 +159,12 @@ static void TestTextSession(NSURL *root) {
     CHECK(session.previousSession == CU_DIAG_PREVIOUS_CLEAN);
     NSURL *report = [session exportReportWithNote:@"steps" error:&error];
     NSString *text = [NSString stringWithContentsOfURL:report encoding:NSUTF8StringEncoding error:nil];
-    CHECK([text hasPrefix:@"Portal 2 Diagnostics, "]);
+    CHECK([text hasPrefix:@"Other App Diagnostics, "]);
     CHECK([text containsString:@"Previous session: quit normally\nNote: steps\n"]);
-    CHECK([text containsString:@"===== Previous session =====\nPortal 2 unknown"] ||
-          [text containsString:@"===== Previous session =====\nPortal 2 "]);
+    CHECK([text containsString:@"===== Previous session =====\nOther App unknown"] ||
+          [text containsString:@"===== Previous session =====\nOther App "]);
     CHECK([text containsString:@"s  first map loaded\n"] && [text containsString:@"===== Current session ====="]);
-    CHECK([report.lastPathComponent isEqual:@"Portal 2 Diagnostics.txt"]);
+    CHECK([report.lastPathComponent isEqual:@"Other App Diagnostics.txt"]);
     [session discardStaleExports];
     CHECK(![NSFileManager.defaultManager fileExistsAtPath:report.path]);
     [session stop];

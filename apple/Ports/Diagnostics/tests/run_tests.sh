@@ -3,7 +3,7 @@
 #   - device and Simulator compiles of every source, -Wall -Wextra -Werror
 #   - public headers from C, C++, Objective-C and Objective-C++ translation units
 #   - host tests of the C core and the Foundation layer, with ASan and UBSan
-#   - the NOLF2 adoption shim from Diagnostics.md: device/Simulator compile and a host run
+#   - the adoption shim from Diagnostics.md: device/Simulator compile and a host run
 # Usage: apple/Ports/Diagnostics/tests/run_tests.sh [scratch directory]
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
@@ -23,7 +23,7 @@ for sdk in iphoneos iphonesimulator; do
             -c "$source" -o "$scratch/$(basename "$source").$sdk.o"
     done
     xcrun -sdk "$sdk" clang++ -std=c++17 -fobjc-arc -fmodules -fcxx-modules -target "$target" $warnings $includes \
-        -c "$here/nolf2_adoption_example.mm" -o "$scratch/nolf2_adoption_example.$sdk.o"
+        -c "$here/adoption_example.mm" -o "$scratch/adoption_example.$sdk.o"
     printf '#include "CUDiagnostics.h"\n#include "CUDiagnosticsSession.h"\nint main(void) { return CUDiagIsRunning(); }\n' > "$scratch/headers.c"
     cp "$scratch/headers.c" "$scratch/headers.cpp"
     cp "$scratch/headers.c" "$scratch/headers.m"
@@ -32,7 +32,7 @@ for sdk in iphoneos iphonesimulator; do
     xcrun -sdk "$sdk" clang++ -std=c++17 -target "$target" $warnings $includes -c "$scratch/headers.cpp" -o "$scratch/h.cpp.o"
     xcrun -sdk "$sdk" clang -fobjc-arc -fmodules -target "$target" $warnings $includes -c "$scratch/headers.m" -o "$scratch/h.m.o"
     xcrun -sdk "$sdk" clang++ -fobjc-arc -fmodules -fcxx-modules -target "$target" $warnings $includes -c "$scratch/headers.mm" -o "$scratch/h.mm.o"
-    echo "$sdk: sources, headers and the NOLF2 shim compile"
+    echo "$sdk: sources, headers and the adoption shim compile"
 done
 
 sanitize="-fsanitize=address,undefined -fno-sanitize-recover=undefined -g"
@@ -45,7 +45,7 @@ rm -rf "$scratch/session-run" && mkdir "$scratch/session-run" && "$scratch/sessi
 xcrun clang $warnings $sanitize $includes -c "$core/Diagnostics/src/CUDiagnostics.c" -o "$scratch/core.host.o"
 xcrun clang -fobjc-arc -fmodules $warnings $sanitize $includes -c "$module/src/CUDiagnosticsSession.m" -o "$scratch/session.host.o"
 xcrun clang++ -std=c++17 -fobjc-arc -fmodules -fcxx-modules -DCU_DIAGNOSTICS_SHIM_MAIN $warnings $sanitize $includes \
-    -c "$here/nolf2_adoption_example.mm" -o "$scratch/shim.host.o"
+    -c "$here/adoption_example.mm" -o "$scratch/shim.host.o"
 xcrun clang++ $sanitize "$scratch/core.host.o" "$scratch/session.host.o" "$scratch/shim.host.o" -framework Foundation -o "$scratch/shim"
 "$scratch/shim" "$CFFIXED_USER_HOME"
 echo "diagnostics: all checks passed ($scratch)"

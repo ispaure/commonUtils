@@ -28,11 +28,11 @@ final class NetworkTransportTests: XCTestCase
         XCTAssertEqual(guest.status, .joined)
 
         let picture = Data((0..<1_500_000).map { UInt8(truncatingIfNeeded: $0) })
-        host.broadcast(RoomMessage(tag: "jigsaw.image", body: picture))
+        host.broadcast(RoomMessage(tag: "puzzle.image", body: picture))
         guest.send(RoomMessage(tag: "ping", body: Data([1])))
         let end = Date().addingTimeInterval(10)
         func received() -> Data? {
-            for event in guestEvents.events { if case .message(let m) = event, m.tag == "jigsaw.image" { return m.body } }
+            for event in guestEvents.events { if case .message(let m) = event, m.tag == "puzzle.image" { return m.body } }
             return nil
         }
         while received() == nil && Date() < end { Thread.sleep(forTimeInterval: 0.02) }

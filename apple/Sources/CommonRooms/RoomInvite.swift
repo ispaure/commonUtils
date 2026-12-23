@@ -4,7 +4,7 @@
 //
 //  The invitation a host shows as a QR code or shares as a link:
 //      <scheme>://join/<IPv4>:<port>?v=1&n=<host name>&k=<room key>[&<app fields>]
-//  The scheme is the app's own (sarahmon, bobmorane…), so the camera opens the right app.
+//  The scheme is the app's own (e.g. myapp), so the camera opens the right app.
 //  v is the invite format (missing means 1); n and k are optional; any other query item
 //  is the app's.
 //
@@ -27,7 +27,7 @@ public struct RoomInvite: Equatable
     public var key: String
     /// The invite format the link was written in.
     public var version: Int
-    /// The app's own fields (for example Sarahmon's "s": "gba").
+    /// The app's own fields (for example "s": "gba").
     public var fields: [String: String]
     public private(set) var relayTicket: RoomRelayTicket?
 

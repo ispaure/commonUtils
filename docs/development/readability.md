@@ -31,7 +31,7 @@ these requirements before this pass is complete:
    owners. Reduce mixin dependencies while preserving widget/public entry points.
 4. Exercise cancellation/resume, invalidation, snapshot publication, Markdown
    source/rich transitions, save conflicts, asynchronous saves, navigation and
-   close handling. Validate consumers and exact Blue Hole vendor synchronization.
+   close handling. Validate consumers and exact vendor-copy synchronization.
 5. Reassess the implemented source against each criterion. Address remaining
    structural gaps before assigning the final scores.
 
@@ -77,10 +77,10 @@ files; Notes passed six tests. Lint and architecture checks passed.
 Two macOS filesystem-watcher checks fail under restricted event delivery and
 pass outside the sandbox; the complete shared run uses native event delivery.
 Tests use fixture directories/caches. These results do not establish Windows,
-Linux, iOS/Android device behavior or a live Blue Hole Blender session.
+Linux, iOS/Android device behavior or a live Blender session of the vendoring add-on.
 
 The complete desktop consumer sweep passed 179 isolated files / 1,685 tests.
-Blue Hole passed all 33 consumer tests after exporting committed shared source;
+The vendoring add-on passed all 33 consumer tests after exporting committed shared source;
 its exact committed-file vendor verification passed. The final documentation-only
 completion commit is included in the recorded vendor revision before delivery.
 
@@ -142,7 +142,7 @@ relative documentation links to moved tests; correcting them and rerunning the
 full suite yields the matching successful result. A wrong initial runner working
 directory was corrected before executing that first grouped suite.
 
-Blue Hole's same 26 portable selectors retain their class/method suffixes under
+The vendoring add-on's same 26 portable selectors retain their class/method suffixes under
 the new owner paths. Their host Python 3.11 run completes 156 cases with one
 filesystem skip; it is not Blender registration or native UI validation. No
 production module, public library import or Perforce build path changes in this

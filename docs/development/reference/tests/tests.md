@@ -98,7 +98,7 @@ The isolated-module runner discovers matching filenames recursively, so existing
 side effects; they support ordinary unittest discovery. Cross-folder test fixtures
 use explicit package imports. The reusable `tests/qt_test_case.py` and standalone
 `tests/mobile_smoke.py` remain at their established root paths for consumers and
-native testbed staging. Blue Hole's selected portable suite uses the same classes
+native testbed staging. A vendoring add-on's selected portable suite uses the same classes
 and methods through their new owner paths; it does not duplicate assertions.
 
 ## Development and validation

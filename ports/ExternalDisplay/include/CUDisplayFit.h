@@ -18,7 +18,7 @@ extern "C" {
 
 // Rows to crop from the top and the bottom of a width × height picture so it
 // shows at aspectWidth:aspectHeight around its optical center (0 when it is
-// already as wide). NOLF2 crops its 4:3 scripted camera to 16:9.
+// already as wide), e.g. a 4:3 scripted camera cropped to 16:9.
 static inline unsigned CUExternalCropInset(unsigned width, unsigned height, unsigned aspectWidth,
                                            unsigned aspectHeight) {
     if (!aspectWidth || !aspectHeight) return 0;

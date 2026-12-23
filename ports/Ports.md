@@ -1,7 +1,6 @@
 # Port modules
 
-Shared infrastructure for the game ports (NOLF2, NOLF, Portal 2, FlatOut 2 and new
-ones), in three layers:
+Shared infrastructure for the game ports, in three layers:
 
 | Layer | Folder | Language | Builds for |
 | --- | --- | --- | --- |

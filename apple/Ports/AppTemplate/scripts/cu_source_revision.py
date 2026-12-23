@@ -112,7 +112,7 @@ def main(argv=None):
     parser.add_argument("--full", action="store_true", help="Whole SHA instead of the short one")
     parser.add_argument("--dirty-suffix", default="-dirty", help="Appended when tracked files changed ('' disables)")
     parser.add_argument("--untracked", action="store_true", help="Untracked files also count as changes")
-    parser.add_argument("--env", help="Environment variable that overrides git (e.g. NOLF2_SOURCE_COMMIT)")
+    parser.add_argument("--env", help="Environment variable that overrides git (e.g. MYGAME_SOURCE_COMMIT)")
     parser.add_argument("--print", dest="print_", action="store_true", help="Print the revision")
     parser.add_argument("--plist", type=Path, action="append", default=[], help="Info.plist to stamp (repeatable)")
     parser.add_argument("--key", default=DEFAULT_KEY, help=f"Info.plist key (default {DEFAULT_KEY})")

@@ -1,5 +1,5 @@
-// Generalized from NOLF2 (nolf2-ios runtime/kernel/src/sys/ios/ios_viewport.h,
-// ios_window.mm IOSIsDuo, ios_launcher.mm usesSettingsConsoleForPanes:).
+// Launcher layout: viewport sizing, Duo detection and the settings-console
+// pane rule.
 #include "CULaunchLayout.h"
 
 #include <math.h>

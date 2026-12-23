@@ -1,6 +1,5 @@
 // Core Motion gyro look source. See include/CUGyroLook.h.
-// Generalizes NOLF2's NOLFControls -sampleGyro/-stopGyro, NOLF's
-// NOLFGyroInput and Portal 2's gyro_ios.m queue integration.
+// Polled sampling, raw gyro calibration and queue integration.
 #import "CUGyroLook.h"
 
 #import <CoreMotion/CoreMotion.h>
@@ -144,8 +143,8 @@
 
 - (void)resetForChange {
     os_unfair_lock_lock(&_lock);
-    // Raw gyro calibration restarts on a handoff (NOLF); fused motion only
-    // drops the clock (NOLF2).
+    // Raw gyro calibration restarts on a handoff; fused motion only
+    // drops the clock.
     if (_config.calibrate_bias) cu_gyro_reset(&_state, CACurrentMediaTime());
     else cu_gyro_reset_timing(&_state);
     os_unfair_lock_unlock(&_lock);

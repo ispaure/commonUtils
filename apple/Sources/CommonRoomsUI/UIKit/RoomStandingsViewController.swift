@@ -2,7 +2,7 @@
 //  RoomStandingsViewController.swift
 //  CommonRoomsUI
 //
-//  The end of a competitive game, as in Catcade: "Winner" (or "Tie"), the winner in the
+//  The end of a competitive game: "Winner" (or "Tie"), the winner in the
 //  spotlight, then the final standings, best first, with each player's points.
 //
 //  Legacy-safe: UIKit from iOS 12.

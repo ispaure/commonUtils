@@ -183,8 +183,8 @@ class DiscoveryTests(unittest.IsolatedAsyncioTestCase):
         discovery.stop()
 
     def test_service_types(self):
-        self.assertEqual(service_type("_catcade._tcp"), "_catcade._tcp")
-        for invalid in ("catcade", "_Catcade._tcp", "_a-._tcp", "_toolongservicename._tcp"):
+        self.assertEqual(service_type("_example._tcp"), "_example._tcp")
+        for invalid in ("example", "_Example._tcp", "_a-._tcp", "_toolongservicename._tcp"):
             with self.subTest(invalid=invalid), self.assertRaises(ValueError):
                 service_type(invalid)
 

@@ -14,13 +14,13 @@ import Foundation
 /// `urlScheme` and `appID`; the rest can differ per room.
 public struct RoomConfiguration
 {
-    /// The Bonjour service type, e.g. "_bobmorane._tcp". The app's Info.plist must list it
+    /// The Bonjour service type, e.g. "_myapp._tcp". The app's Info.plist must list it
     /// under NSBonjourServices.
     public var serviceType: String
-    /// The invite links' URL scheme, e.g. "bobmorane". The app registers it in
+    /// The invite links' URL scheme, e.g. "myapp". The app registers it in
     /// CFBundleURLTypes to open invites from the camera.
     public var urlScheme: String
-    /// Names the game, so a room only admits the same game (e.g. "bobmorane.trivia").
+    /// Names the game, so a room only admits the same game (e.g. "myapp.trivia").
     public var appID: String
     /// The version of the app's own messages; each side sees the other's and decides.
     public var appProtocol: Int
@@ -311,7 +311,7 @@ struct RoomWelcome: Codable
     var `protocol`: Int
     var seat: Int
     var resume: String
-    /// The host's IPv4 address, for apps that open a second connection (Sarahmon's GBA cable).
+    /// The host's IPv4 address, for apps that open a second connection (e.g. an emulated link cable).
     var address: String?
     var capabilities: [String]
     var roster: RoomRoster

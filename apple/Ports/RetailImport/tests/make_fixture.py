@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
-"""Write a NOLF2-shaped retail fixture and its manifest for test_retail_import.m.
+"""Write a grouped retail fixture and its manifest for test_retail_import.m.
 
-usage: make_fixture.py OUTPUT [--nolf2 NOLF2_CHECKOUT]
+usage: make_fixture.py OUTPUT [--checker CHECKER_DIR]
 
 OUTPUT/source holds the "installation", OUTPUT/manifest.json its manifest. With
---nolf2, NOLF2's own iosbuild/retail.py verifies the fixture against the
-manifest first (read-only: no bytecode is written), so the import test proves
-that CURetailImport accepts exactly what NOLF2's build-time checker accepts.
+--checker, a port's own build-time checker (CHECKER_DIR/retail.py, which has
+inventory(source, manifest)) verifies the fixture against the manifest first
+(read-only: no bytecode is written), so the import test proves that
+CURetailImport accepts exactly what that checker accepts.
 """
 import argparse
 import hashlib
@@ -40,7 +41,7 @@ def sha(data):
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("output", type=Path)
-    parser.add_argument("--nolf2", type=Path)
+    parser.add_argument("--checker", type=Path)
     args = parser.parse_args()
     source = args.output / "source"
     for name, data in FILES.items():
@@ -59,17 +60,17 @@ def main():
             digest.update((dest + "\0" + checksum + "\n").encode())
         manifest["loose"][group] = {"extensions": extensions, "count": len(lines), "sha256": digest.hexdigest()}
     (args.output / "manifest.json").write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n")
-    if args.nolf2:
+    if args.checker:
         sys.dont_write_bytecode = True
-        sys.path.insert(0, str(args.nolf2 / "iosbuild"))
-        import retail  # noqa: E402  NOLF2's checker
+        sys.path.insert(0, str(args.checker))
+        import retail  # noqa: E402  the port's checker
         checked = retail.inventory(source.resolve(), manifest)
         expected = {destination(name) for name in FILES}
         expected |= {destination(f"Game/{group}/{rel}") for group, (ext, members) in GROUPS.items()
                      for rel in members if Path(rel).suffix.lower() in ext}
         if set(checked) != expected:
-            sys.exit(f"NOLF2 retail.py staged {sorted(checked)}, expected {sorted(expected)}")
-        print("make_fixture: NOLF2 iosbuild/retail.py accepts the fixture")
+            sys.exit(f"retail.py staged {sorted(checked)}, expected {sorted(expected)}")
+        print("make_fixture: the checker's retail.py accepts the fixture")
     return 0
 
 

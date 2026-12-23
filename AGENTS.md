@@ -21,6 +21,22 @@ Read [architecture](docs/development/architecture.md),
 - Validate with isolated fixtures/caches and relevant shared/consumer tests. Report
   unavailable platform/consumer checks explicitly. See [testing](docs/development/reference/tests/tests.md).
 
+## Keep the library generic
+
+commonUtils is vendored by many apps and game ports, and it names none of them.
+
+- Code, comments, tests, fixtures, docs, commit messages and branch names describe
+  behaviour, not who uses it: write "default" or "for games that list saves by file
+  date", not a project's name. Use neutral fixture names (`Sample`, `example`, `puzzle`).
+- Adoption notes, migration steps tied to one project, and consumer-specific checks
+  belong in that consumer's repository.
+- Wire and stored values that already exist keep their spelling for compatibility,
+  even when it reads as a name (the relay's routing and handshake identifiers). Don't
+  add new ones.
+- Before you commit, read the diff and the message for the names of the projects that
+  vendor commonUtils, including the one you are working from.
+- Don't rewrite published history: every consumer's pin points at it.
+
 ## Branch workflow
 
 Work on the current development branch by default. Create a separate branch only

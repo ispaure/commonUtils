@@ -146,8 +146,8 @@ typedef NSDictionary<NSString *, NSDate *> CUSaveDates;
 - (BOOL)writeFiles:(CUSaveFiles *)files toURL:(NSURL *)url limit:(NSUInteger)limit error:(NSError **)error;
 - (nullable CUSaveFiles *)readURL:(NSURL *)url limit:(NSUInteger)limit error:(NSError **)error;
 @optional
-// Formats that record each file's modification date (games that list saves
-// by file date, such as Portal 2). CUCloudSaves then archives the dates of
+// Formats that record each file's modification date (for games that list
+// saves by file date). CUCloudSaves then archives the dates of
 // the captured versions (CUSaveVersionDates) and gives downloaded files their
 // recorded dates (CUSaveInstallFilesWithDates). Dates do not enter the digest.
 - (BOOL)writeFiles:(CUSaveFiles *)files dates:(nullable CUSaveDates *)dates toURL:(NSURL *)url
@@ -156,7 +156,7 @@ typedef NSDictionary<NSString *, NSDate *> CUSaveDates;
                             error:(NSError **)error;
 @end
 
-// The format NOLF2 and FlatOut 2 publish: a binary property list mapping
+// The default archive format: a binary property list mapping
 // relative paths to data; SHA-256 over the sorted paths, each path and
 // payload preceded by its big-endian 64-bit length.
 @interface CUPlistSaveArchive : NSObject <CUSaveArchiveCodec>

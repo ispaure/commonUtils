@@ -17,8 +17,8 @@ class DiagnosticsReportTest {
     private val now = Instant.parse("2026-12-21T10:15:30Z")
 
     private fun report(logs: File, launches: Int = 3, tailBytes: Long = 1024) = DiagnosticsReport(
-        logsDirectory = logs, exportDirectory = File(temporary.root, "export"), title = "FlatOut 2 diagnostics",
-        filePrefix = "FlatOut2-diagnostics-", launches = launches, tailBytes = tailBytes,
+        logsDirectory = logs, exportDirectory = File(temporary.root, "export"), title = "Sample diagnostics",
+        filePrefix = "Sample-diagnostics-", launches = launches, tailBytes = tailBytes,
         clock = { now }, zone = ZoneOffset.UTC)
 
     private fun launch(logs: File, name: String, text: String) {
@@ -46,7 +46,7 @@ class DiagnosticsReportTest {
         val text = report(logs, launches = 2).text(listOf("Build 1.0 (7)", "Renderer Vulkan"),
             "  It crashed, mail me at me@example.com  ")
         assertEquals("""
-            FlatOut 2 diagnostics, 2026-12-21T10:15:30Z
+            Sample diagnostics, 2026-12-21T10:15:30Z
             Build 1.0 (7)
             Renderer Vulkan
             Player description: It crashed, mail me at <email>
@@ -76,7 +76,7 @@ class DiagnosticsReportTest {
         val logs = temporary.newFolder("written")
         launch(logs, "100-1", "hello\n")
         val first = report(logs).write(emptyList(), "")!!
-        assertEquals("FlatOut2-diagnostics-20261221-1015.txt", first.name)
+        assertEquals("Sample-diagnostics-20261221-1015.txt", first.name)
         assertTrue(first.readText().contains("===== Launch 100-1"))
         val other = File(first.parentFile, "keep.txt").apply { writeText("not a report") }
         val second = report(logs).write(emptyList(), "again")!!

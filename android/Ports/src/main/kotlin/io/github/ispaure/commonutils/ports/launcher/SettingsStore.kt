@@ -29,7 +29,7 @@ class SharedPreferencesStorage(private val preferences: SharedPreferences) : Pre
 
 /**
  * The option values the launcher edits (mirrors `CUSettingsStore`). Keys are full keys
- * (the port's prefix included, e.g. "FO2FrameRate"); [defaults] holds every option with
+ * (the port's prefix included, e.g. "GameFrameRate"); [defaults] holds every option with
  * its default value: Boolean, String, Int, Long, Float or Double (stored as text, since
  * SharedPreferences has no doubles). A stored value of another type, or one [validator]
  * rejects, reads as its default.

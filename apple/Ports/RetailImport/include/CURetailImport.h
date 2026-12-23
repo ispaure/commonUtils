@@ -64,7 +64,7 @@ typedef NS_ERROR_ENUM(CURetailImportErrorDomain, CURetailImportError) {
 @interface CURetailImportManifest : NSObject
 // JSON: {"files": {"<path>": "<sha256>" | {"sha256": "...", "size": N}, ...},
 //        "loose": {"<group>": {"extensions": [...], "count": N, "sha256": "..."}, ...}}
-// Group folders are "<groupRoot>/<group>" ("Game" for NOLF2; "" for none).
+// Group folders are "<groupRoot>/<group>" (e.g. "Game"; "" for none).
 // The exact bytes become the receipt (`contract`) of a verified import.
 + (nullable instancetype)manifestWithData:(NSData *)data
                                 groupRoot:(NSString *)groupRoot
@@ -81,10 +81,10 @@ typedef NS_ERROR_ENUM(CURetailImportErrorDomain, CURetailImportError) {
 @property(nonatomic, readonly) int64_t knownByteCount;  // sum of file sizes; -1 unless every size is known and there are no groups
 @end
 
-// Per-port behaviour. Defaults reproduce NOLF2's import.
+// Per-port behaviour. Defaults suit a grouped game tree.
 @interface CURetailImportOptions : NSObject <NSCopying>
 // On-disk name for a source path (relative, "/"-separated). nil: unchanged.
-// NOLF2 lower-cases everything under "Game/" and moves two seeds to "Defaults/".
+// For example, lower-case everything under "Game/" and move two seeds to "Defaults/".
 @property(nonatomic, copy, nullable) NSString *_Nonnull (^destinationForSource)(NSString *sourcePath);
 // Match source path components ignoring case (two matches are an error). NO.
 @property(nonatomic) BOOL caseInsensitiveSourceNames;

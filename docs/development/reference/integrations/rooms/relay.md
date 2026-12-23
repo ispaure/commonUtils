@@ -16,7 +16,7 @@ certificate against the invite pin before it sends the invite secret.
   is awaited when the relay drops the host. `close()` ends the room.
 - `limit` sets the stream reader's line limit; raise it for protocols with
   larger frames. `noun` (and `app` for `connect_online`) word the errors, for
-  example "lobby" and "Catcade".
+  example "lobby" and "My App".
 
 `identity.create_identity(name="Room")` returns a `RoomIdentity(context,
 certificate)` with a fresh P-256 key. It uses the platform key provider

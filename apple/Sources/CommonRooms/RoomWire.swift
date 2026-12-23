@@ -32,7 +32,7 @@ public enum RoomProtocol
 }
 
 /// A message an app sends through a room. The tag names its type ("trivia.round",
-/// "jigsaw.move"); the body is the app's own bytes, usually JSON from `init(tag:value:)`.
+/// "puzzle.move"); the body is the app's own bytes, usually JSON from `init(tag:value:)`.
 public struct RoomMessage: Equatable
 {
     /// The app's name for this kind of message. Tags starting with "room." are reserved.

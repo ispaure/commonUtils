@@ -4,7 +4,7 @@ import java.io.File
 import java.security.MessageDigest
 
 /**
- * The NOLF2-shaped installation of apple/Ports/RetailImport/tests/make_fixture.py and its
+ * The grouped installation of apple/Ports/RetailImport/tests/make_fixture.py and its
  * manifest JSON, written to a folder: four files (two seeds moved to Defaults/) and two
  * loose groups, with mixed-case names the destination function lower-cases.
  */
@@ -24,7 +24,7 @@ object RetailFixture {
             "one.WAV" to ByteArray(300000) { '1'.code.toByte() }, "deep/er/two.wav" to "2".toByteArray())),
     )
 
-    /** NOLF2's `Canonical()`: Game/ lower-cased, two seeds moved to Defaults/. */
+    /** The canonical destination: Game/ lower-cased, two seeds moved to Defaults/. */
     val destination: (String) -> String = { source ->
         when {
             source.startsWith("Game/") -> "Game/" + source.substring(5).lowercase()

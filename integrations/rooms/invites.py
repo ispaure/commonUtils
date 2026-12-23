@@ -6,7 +6,7 @@ unwrapping web pages and ``scheme://invite/#<token>`` activations. Tokens are
 ``o<relay token>`` for an online room, ``l<base64url link>`` for any other link, or
 an untagged base64url link, which some apps issued before tags existed.
 
-``RoomInvites`` adds the standard link grammar used by Catcade and new apps:
+``RoomInvites`` adds the standard link grammar shared by apps:
 ``scheme://join/<ip>:<port>[#key]``, ``scheme://nearby/<id>[#key]`` and
 ``scheme://online/v3/<token>`` (with the earlier ``v2`` and full-certificate
 forms still accepted). Apps with their own grammar use ``InviteLinks`` directly.

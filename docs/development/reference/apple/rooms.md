@@ -12,9 +12,9 @@ Every device of an app uses the same configuration:
 
 ```swift
 let configuration = RoomConfiguration(
-    serviceType: "_bobmorane._tcp",   // NSBonjourServices
-    urlScheme: "bobmorane",           // CFBundleURLTypes
-    appID: "bobmorane.trivia",        // only this game is admitted
+    serviceType: "_example._tcp",     // NSBonjourServices
+    urlScheme: "myapp",               // CFBundleURLTypes
+    appID: "myapp.trivia",            // only this game is admitted
     appProtocol: 1,                   // the app's own message version
     maxPlayers: 8)                    // the host included
 ```
@@ -138,8 +138,8 @@ intended display size.
   answer with `send`, and the host scores (for example, answer time from its own clock),
   then broadcasts the reveal and the scores. At the end it broadcasts the final
   `[RoomScore]`; every device shows `RoomStandings` from the same list.
-- **Shared state (co-op jigsaw).** The host sends the picture once (a JPEG fits the
-  16 MiB limit) and the board state. A guest asks for a piece (`"jigsaw.grab"`); the host
+- **Shared state (co-op puzzle).** The host sends the picture once (a JPEG fits the
+  16 MiB limit) and the board state. A guest asks for a piece (`"puzzle.grab"`); the host
   grants the lock to one seat, relays moves to the others with the mover's `seat`
   (`RoomMessage(tag:body:seat:)`), and frees the lock on drop, on leave or on
   `.playerInterrupted`.

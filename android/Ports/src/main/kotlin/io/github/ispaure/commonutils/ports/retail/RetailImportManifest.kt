@@ -50,7 +50,7 @@ class RetailImportManifest(
         /**
          * Parses `{"files": {"<path>": "<sha256>" | {"sha256": "...", "size": N}},
          * "loose": {"<group>": {"extensions": [...], "count": N, "sha256": "..."}}}`.
-         * Group folders are `<groupRoot>/<group>` (NOLF2: "Game"; "" for none). The exact
+         * Group folders are `<groupRoot>/<group>` (e.g. "Game"; "" for none). The exact
          * bytes become [contract]. Throws [RetailImportException] (ManifestUnavailable).
          */
         fun parse(data: ByteArray, groupRoot: String = ""): RetailImportManifest {

@@ -20,12 +20,8 @@ and runs Simulator tests through the shared Build Manager lease harness.
 
 Scripts need Python 3.9 or later and only the standard library. Each has
 `--help`, importable functions and a CLI; exit status 0 on success, 1 for a
-failed check or build input, 2 for usage errors. They come from NOLF2
-(`iosbuild/build.py`, `iosbuild/App.cmake`, `tests/ios/with_simulator.py`),
-Portal 2 (`ios/signing/sign.py`, `tools/build_ios.py`), FlatOut 2
-(`scripts/manager-ios-development.py`, `scripts/build_ios_app_icon.py`,
-`ios/CMakeLists.txt`) and Sarahmon (`tests/ios/with_simulator.py`, identical
-to NOLF2's).
+failed check or build input, 2 for usage errors. They replace the build,
+signing, icon and harness helpers ports kept in their own build scripts.
 
 ## Info.plist base
 
@@ -46,7 +42,7 @@ to NOLF2's).
 | `UISupportedInterfaceOrientations~ipad` | all four | |
 | `UIRequiresFullScreen~ipad` | true | Opts the iPad out of multitasking resizing where iPadOS still honors it. Prefer a layout that follows the window size and remove the key once the port handles arbitrary sizes. |
 | `NSMotionUsageDescription` | gyro aiming text | Motion-activity APIs require it; raw `CMMotionManager` reads don't prompt. Keep it for ports with gyro aiming. |
-| `NSLocalNetworkUsageDescription`, `NSBonjourServices` | LAN text, `@BONJOUR_SERVICE@` (e.g. `_nolf2._udp`) | Remove both without LAN play. |
+| `NSLocalNetworkUsageDescription`, `NSBonjourServices` | LAN text, `@BONJOUR_SERVICE@` (e.g. `_mygame._udp`) | Remove both without LAN play. |
 | `UIFileSharingEnabled`, `LSSupportsOpeningDocumentsInPlace` | true, true | Documents in Files. |
 | `UIApplicationSceneManifest` | multiple scenes true; application role `Default` → `@SCENE_DELEGATE@`; `UIWindowSceneSessionRoleExternalDisplayNonInteractive` → `CUExternalDisplaySceneDelegate` (ExternalDisplay module) | iOS gives the external-display scene only when multiple scenes are supported. |
 | `CUSourceRevision` | `@SOURCE_REVISION@` | Read by Diagnostics (`sourceRevisionInfoKey`). Stamp it after the build with `cu_source_revision.py`. |
@@ -54,8 +50,9 @@ to NOLF2's).
 
 `MinimumOSVersion` and `CFBundleSupportedPlatforms` stay with the build
 (Xcode writes them; direct builds add them as port keys). Port-specific keys
-(`NOLF2RetailMode`, `P2Game`, `FO2RetailDataMode`, `CFBundleLocalizations`,
-`GCSupportedGameControllers`, icons) go in the port's overlay.
+(a retail-mode key such as `AppRetailMode`, a game selector,
+`CFBundleLocalizations`, `GCSupportedGameControllers`, icons) go in the port's
+overlay.
 
 ### Merge the base
 
@@ -65,10 +62,10 @@ From the port's checkout, with commonUtils at `vendor/commonUtils`:
 python3 vendor/commonUtils/apple/Ports/AppTemplate/scripts/cu_info_plist.py \
     --base vendor/commonUtils/apple/Ports/AppTemplate/Info.base.plist \
     --overlay iosbuild/Info.port.plist \
-    --define APP_NAME=NOLF2 --define 'EXECUTABLE=$(EXECUTABLE_NAME)' \
-    --define 'BUNDLE_ID=$(PRODUCT_BUNDLE_IDENTIFIER)' --define VERSION=0.4.7 --define BUILD=34 \
-    --define BONJOUR_SERVICE=_nolf2._udp --define SCENE_DELEGATE=GameScene \
-    --define SOURCE_REVISION=unknown --define CLOUD_CONTAINER=iCloud.io.github.ispaure.nolf2-ios \
+    --define APP_NAME=MyGame --define 'EXECUTABLE=$(EXECUTABLE_NAME)' \
+    --define 'BUNDLE_ID=$(PRODUCT_BUNDLE_IDENTIFIER)' --define VERSION=1.0 --define BUILD=1 \
+    --define BONJOUR_SERVICE=_mygame._udp --define SCENE_DELEGATE=GameSceneDelegate \
+    --define SOURCE_REVISION=unknown --define CLOUD_CONTAINER=iCloud.io.example.mygame \
     -o build/Info.plist
 ```
 
@@ -84,14 +81,19 @@ generate it once and commit it; re-run the merge when the base changes.
 
 ### Per-port differences
 
-Compared with the base as of 2026-12-18:
+Ports that kept their own Info.plist differed from the base in these ways
+(compared 2026-12-18):
 
-| Port | File | Differences |
+| Area | Differences seen | What to do |
 | --- | --- | --- |
-| NOLF2 | `iosbuild/Info.plist` (Xcode generator) | No `CFBundleDisplayName`, `CFBundleDevelopmentRegion`, `UIDeviceFamily`, `UIViewControllerBasedStatusBarAppearance`, file-sharing keys, source-revision or cloud keys. All four orientations in `UISupportedInterfaceOrientations`, no `~ipad` variant. Own texts: local network “Find, host and join multiplayer games on your Wi-Fi network.”, motion “Use phone motion to fine-tune aim while playing.” Bonjour `_nolf2._udp`. Scenes `Game`/`GameScene`, `External Game`/`CUExternalDisplaySceneDelegate`. Extra `NOLF2RetailMode`. Revision lives in `NOLF2Build.json` (`source_commit`, full SHA, `NOLF2_SOURCE_COMMIT` override); container is a constant in `ios_cloud_saves.mm`. |
-| Portal 2 | `ios/Info.plist.in` (`@KEY@` filled by `tools/build_ios.py`) | `UIRequiresFullScreen` on all devices; `UIApplicationSupportsIndirectInputEvents` true only for Portal 2 (false for the other games); orientations LandscapeLeft, LandscapeRight, Portrait, no `~ipad`; no `NSMotionUsageDescription`, no `NSBonjourServices`, no status-bar appearance key. Own local-network text. Scenes `Default`/`P2SceneDelegate`, `External Display`/`CUExternalDisplaySceneDelegate` (ExternalDisplay module). Loose `CFBundleIcons` files, `MinimumOSVersion` 17.0, `CFBundleSupportedPlatforms`, `P2Game`. Revision key `P2SourceRevision` (short SHA + `-dirty`); container constant in `cloud_saves.m`. |
-| FlatOut 2 | `ios/Info.plist` (CMake) | Uses `CADisableMinimumFrameDuration`, not `CADisableMinimumFrameDurationOnPhone` (check: as written it likely doesn't lift the 60 Hz cap). `UIApplicationSupportsMultipleScenes` false although an external-display role is declared (check: Portal 2 notes iOS then gives no external scene). No `UIApplicationSupportsIndirectInputEvents`, `UIStatusBarHidden`, `NSMotionUsageDescription`. `UIRequiresFullScreen` on all devices; orientations Portrait, LandscapeLeft, LandscapeRight. `CFBundleLocalizations`, `UIPrefersShowingLanguageSettings`, `FO2RetailDataMode`, Bonjour `_fo2lan._udp`. Scenes `FlatOut2`/`FO2SceneDelegate`, `ExternalDisplay`/`FO2ExternalSceneDelegate`. Revision as the compile definition `FO2_SOURCE_REVISION` (short SHA + `+local`); `FO2CloudSavesContainer` written into the signed copy's Info.plist by `manager-ios-development.py`. |
-| NOLF | `apple/Info.plist.in` (CMake) | Literal `CFBundleIdentifier` `com.ispaure.nolf`; `UIApplicationSupportsMultipleScenes` false with no scene configurations (no external display); no `CADisableMinimumFrameDurationOnPhone`, status-bar, local-network, file-sharing keys or `UIRequiresFullScreen`. All four orientations on both families; `GCSupportedGameControllers` ExtendedGamepad; own motion text; `NOLFAudioLicenses`, `MinimumOSVersion`, `CFBundleSupportedPlatforms`. Diagnostics read `NOLFSourceRevision` (must be a 40-character SHA) and `NOLFRetailManifestSHA256`, but the template doesn't stamp them. |
+| Revision and container | No `CUSourceRevision`: the revision lives in a build identity JSON (full SHA, environment override), in a port-named Info.plist key (short SHA + `-dirty`, or a 40-character SHA that the port's Diagnostics requires) or in a compile definition (short SHA + `+local`). The container is a constant in source, or the signing script writes a port-named container key into the signed copy's Info.plist. | Stamp `CUSourceRevision` and fill `CUCloudSavesContainer`, or keep the port's form with `cu_source_revision.py` (below). The template stamps only the base keys. |
+| Frame rate | `CADisableMinimumFrameDuration` instead of `CADisableMinimumFrameDurationOnPhone`, or no key. | Use the base key: as written the other one likely doesn't lift the 60 Hz cap. |
+| Scenes | `UIApplicationSupportsMultipleScenes` false while an external-display role is declared, or false with no scene configurations; scene names and an external-display delegate of the port's own. | Keep multiple scenes true, or iOS gives no external scene. Scene names are free; with the ExternalDisplay module use `CUExternalDisplaySceneDelegate`. |
+| Full screen and orientations | `UIRequiresFullScreen` on all devices, or absent; all four orientations on both families with no `~ipad` variant; other orders. | Order doesn't matter. Keep the `~ipad` full-screen key only until the layout follows the window size. |
+| Input | `UIApplicationSupportsIndirectInputEvents` false or missing; `GCSupportedGameControllers` `ExtendedGamepad`. | Keep indirect input events on for pointer and keyboard input through UIKit. |
+| Usage texts | The port's own local-network and motion texts; no `NSMotionUsageDescription` or `NSBonjourServices` without gyro aim or LAN play; a Bonjour service named after the game. | Put the port's texts in its overlay; remove the keys it doesn't use. |
+| Build-supplied keys | No `CFBundleDisplayName`, `CFBundleDevelopmentRegion`, `UIDeviceFamily`, `UIStatusBarHidden`, status-bar appearance or file-sharing keys; a literal `CFBundleIdentifier`; `MinimumOSVersion`, `CFBundleSupportedPlatforms` and loose `CFBundleIcons` files in a direct build's plist. | The base keys are safe to add; build-supplied keys stay with the build. |
+| Port keys | Retail-mode or game-selector keys, audio license lists, a retail manifest digest key, `CFBundleLocalizations`, `UIPrefersShowingLanguageSettings`. | Overlay. |
 
 ## iCloud entitlements
 
@@ -107,12 +109,12 @@ picks the right one from the profile. Sign with it only when the profile
 carries the container (`cu_provisioning.py check --container …`); a team
 wildcard profile never does.
 
-| Port | Entitlements today |
+| Approach in ports | Entitlements |
 | --- | --- |
-| NOLF2 | `iosbuild/iCloud.entitlements`: same three keys, `Development`, container `iCloud.io.github.ispaure.nolf2-ios`; applied by `App.cmake` only when `build.py` finds the container in the profile. |
-| Portal 2 | No file: `ios/signing/sign.py` derives concrete entitlements from the profile (iCloud, `increased-memory-limit`) — what `signing_entitlements` now does. |
-| FlatOut 2 | `FlatOut2.entitlements` (extended virtual addressing, increased memory limit) or an empty standard file; iCloud added at signing when the profile is explicit for the App ID. |
-| NOLF | None. |
+| Checked-in iCloud file | Same three keys, `Development`, container `iCloud.<bundle id>`; the build applies it only when its build script finds the container in the profile. |
+| Derived at signing | No file: the signing script derives concrete entitlements from the profile (iCloud, `increased-memory-limit`) — what `signing_entitlements` now does. |
+| Port file without iCloud | Extended virtual addressing and increased memory limit, or an empty standard file; iCloud added at signing when the profile is explicit for the App ID. |
+| None | Ports without iCloud saves. |
 
 ## Scripts
 
@@ -126,8 +128,8 @@ wildcard profile never does.
 | `cloud_enabled(entitlements, container, provisioning=False)` | Container plus CloudKit (profiles may grant services `*`). |
 | `check_profile(profile, bundle_id, team, containers, devices, development, platform="iOS", now)` | List of problems: expiry, platform, team, bundle, development/distribution, each container, each device (UDIDs compared without dashes, case-insensitively; `ProvisionsAllDevices` covers all). |
 | `find_profile(bundle_id, …, development=True)` | Best installed fitting profile: exact App ID first, then newest creation date. |
-| `automatic_signing_problem(bundle_id, team, configured_uuid)` | NOLF2's pre-build check: Xcode's automatic signing prefers the exact-App-ID profile over a configured wildcard. |
-| `signing_entitlements(profile, bundle_id, containers=None, capabilities=MEMORY_ENTITLEMENTS)` | Concrete entitlements as Xcode signs them (Portal 2/FlatOut 2). |
+| `automatic_signing_problem(bundle_id, team, configured_uuid)` | Pre-build check: Xcode's automatic signing prefers the exact-App-ID profile over a configured wildcard. |
+| `signing_entitlements(profile, bundle_id, containers=None, capabilities=MEMORY_ENTITLEMENTS)` | Concrete entitlements as Xcode signs them, for ports that sign with their own script. |
 | `pick_identity(find_identity_output, certificates)`, `keychain_identity(profile)` | SHA-1 of the keychain identity whose certificate the profile lists. |
 | `signed_entitlements(app)`, `check_app(app, containers, devices)` | Signed entitlements (`codesign --display --xml`) and problems against the embedded profile. |
 | `build_manager_settings(environ)`, `build_manager_devices(environ)` | `apple.*` values of `BUILD_MANAGER_SETTINGS` and the `BUILD_MANAGER_IOS_DEVICES` list. |
@@ -141,15 +143,16 @@ CLI: `check (--profile FILE | --uuid UUID) --bundle-id ID [--team T]
 
 `make_catalog(source, catalog, name="AppIcon", image_name="AppIcon.png",
 size=1024)` writes `<catalog>/Contents.json` and `<name>.appiconset` with one
-universal iOS image (NOLF2's App.cmake step; set
-`ASSETCATALOG_COMPILER_APPICON_NAME` to `name`). `make_loose_icons(source,
-app)` writes Portal 2's `AppIcon60x60@2x/@3x`, `AppIcon76x76@2x~ipad` and
-`AppIcon83.5x83.5@2x~ipad` PNGs into an `.app`. A `.icns` source is unpacked
-with `iconutil` and its largest image used. CLI: `catalog SOURCE CATALOG
-[--name] [--image-name] [--size]`, `loose SOURCE APP`. Needs macOS (`sips`).
-Use an opaque source: the App Store rejects icons with transparency.
-FlatOut 2's extraction of the icon from the Windows executable stays in the
-port; it can hand its PNG to `make_catalog`.
+universal iOS image (set `ASSETCATALOG_COMPILER_APPICON_NAME` to `name`).
+`make_loose_icons(source, app)` writes the `AppIcon60x60@2x/@3x`,
+`AppIcon76x76@2x~ipad` and `AppIcon83.5x83.5@2x~ipad` PNGs into an `.app`,
+for a port that lists loose `CFBundleIconFiles` instead of using an asset
+catalog. A `.icns` source is unpacked with `iconutil` and its largest image
+used. CLI: `catalog SOURCE CATALOG [--name] [--image-name] [--size]`,
+`loose SOURCE APP`. Needs macOS (`sips`). Use an opaque source: the App
+Store rejects icons with transparency. A port that extracts its icon from
+elsewhere (for example a Windows executable) keeps that step and hands the
+PNG to `make_catalog`.
 
 ### cu_source_revision.py
 
@@ -164,18 +167,20 @@ extra fields. Outputs are rewritten only when they change. CLI: `--root`,
 `--full`, `--dirty-suffix`, `--untracked`, `--env`, `--print`, `--plist`
 (repeatable), `--key`, `--header`, `--macro`, `--json`, `--field NAME=VALUE`.
 
-Per port: Portal 2 `--plist App.app/Info.plist --key P2SourceRevision` (or
-the base key); FlatOut 2 `--header … --macro FO2_SOURCE_REVISION
---dirty-suffix +local`; NOLF `--full --dirty-suffix '' --key
-NOLFSourceRevision`; NOLF2 keeps `NOLF2Build.json` (it also records a random
-configuration ID, the capture ID and the retail manifest digest) and can add
-`--plist … --env NOLF2_SOURCE_COMMIT` for `CUSourceRevision`. Stamp before
-code signing: changing Info.plist after signing breaks the signature.
+By revision form: an Info.plist key of the port's own, `--plist
+App.app/Info.plist --key AppSourceRevision` (or the base key); a C header,
+`--header … --macro APP_SOURCE_REVISION --dirty-suffix +local`; a full SHA
+with no suffix, `--full --dirty-suffix '' --key AppSourceRevision`. A port
+with its own build identity JSON that records more (for example a random
+configuration ID, a capture ID or a retail manifest digest) can keep it, or
+write it with `--json` and `--field`, and add `--plist … --env
+MYGAME_SOURCE_COMMIT` for `CUSourceRevision`. Stamp before code signing:
+changing Info.plist after signing breaks the signature.
 
 ## Simulator harness
 
-`scripts/with_simulator.py` keeps the CLI contract of NOLF2's and Sarahmon's
-`tests/ios/with_simulator.py`:
+`scripts/with_simulator.py` keeps the CLI contract of the
+`tests/ios/with_simulator.py` copies ports kept:
 
 ```text
 with_simulator.py [--lease [N]] [--family iphone|ipad|duo] [--fresh] | [--set PATH] UUID [UUID ...] -- command [args ...]
@@ -215,15 +220,14 @@ if __name__ == "__main__":
 ```
 
 With `purpose="tests/ios/with_simulator.py"` the Manager's ledger shows
-the same purpose as before; NOLF2's unmodified
-`tests/unit/test_with_simulator.py` passes against the wrapper (checked
-2026-12-18 in a scratch port layout), as does Sarahmon's unmodified
-`tests/test_with_simulator.py` against its wrapper (2026-12-18). Adjust the `vendor/commonUtils` path if the port mounts commonUtils
-elsewhere.
+the same purpose as before. Two ports' unmodified harness tests
+(`tests/unit/test_with_simulator.py`, `tests/test_with_simulator.py`) pass
+against the wrapper (checked 2026-12-18 in a scratch port layout). Adjust the
+`vendor/commonUtils` path if the port mounts commonUtils elsewhere.
 
 ## Adopt the template
 
-1. Mount commonUtils (Sarahmon uses the submodule `vendor/commonUtils`).
+1. Mount commonUtils, for example as the submodule `vendor/commonUtils`.
 2. Move port-only keys into an overlay plist and generate `Info.plist` with
    `cu_info_plist.py`, or copy the base keys by hand into a checked-in plist.
 3. Point `CODE_SIGN_ENTITLEMENTS` (Xcode generator) or the signing script at
@@ -254,24 +258,26 @@ Real signing, device installs and Build Manager leases need a manual run.
 
 ## Port notes
 
-- **NOLF2**: `build.py`'s `cloud_enabled`, `installed_profiles`,
-  `read_profile`, `profile_enables_cloud`, `check_profile_choice` and the
-  profile part of `verify` map to `cloud_enabled(…, ICLOUD_CONTAINER, …)`,
+How the helpers ports kept map to the scripts:
+
+- **A build script with profile and cloud checks**: `cloud_enabled`,
+  installed-profile listing, profile reading, profile-choice checks and the
+  profile part of a post-build verify map to `cloud_enabled(…, ICLOUD_CONTAINER, …)`,
   `installed_profiles`, `decode_profile`, `find_profile`/`check_profile`,
-  `automatic_signing_problem` and `check_profile`/`check_app`. Keep
-  `PRODUCT`, the retail, Watch and install logic in the port.
-  `App.cmake`'s icon step becomes `cu_app_icon.py catalog`.
-- **Portal 2**: `ios/signing/sign.py`'s `decode`, `find_profile`,
-  `app_entitlements` and `pick_identity` map to `decode_profile`,
+  `automatic_signing_problem` and `check_profile`/`check_app`. Keep the
+  product, retail, Watch and install logic in the port. A CMake icon step
+  becomes `cu_app_icon.py catalog`.
+- **A signing script**: profile decoding, profile search, app entitlements and
+  identity choice map to `decode_profile`,
   `find_profile(…, devices=build_manager_devices())`,
-  `signing_entitlements` and `keychain_identity`; `tools/build_ios.py`'s
-  `source_revision` and `app_icon` map to `source_revision` and
-  `make_loose_icons`.
-- **FlatOut 2**: `manager-ios-development.py`'s profile checks map to
-  `check_profile` (it also rejects `ProvisionsAllDevices` profiles, which
-  stays a port rule), `signing_entitlements(…, containers=[ICLOUD_CONTAINER])`,
-  `pick_identity` and `build_manager_settings`; the CMake revision step maps
+  `signing_entitlements` and `keychain_identity`; the build script's revision
+  and loose-icon helpers map to `source_revision` and `make_loose_icons`.
+- **A Build Manager development script**: its profile checks map to
+  `check_profile` (a stricter rule, such as rejecting `ProvisionsAllDevices`
+  profiles, stays in the port), `signing_entitlements(…, containers=[ICLOUD_CONTAINER])`,
+  `pick_identity` and `build_manager_settings`; a CMake revision step maps
   to `cu_source_revision.py --header`.
-- **NOLF**: adopt the base keys for the external display and ProMotion; stamp
-  `NOLFSourceRevision` with `--full --dirty-suffix ''`.
-- **Sarahmon**: `tests/ios/with_simulator.py` is the wrapper (2026-12-18).
+- **A port without external-display or ProMotion keys**: adopt the base keys
+  for both; stamp a full-SHA revision key with `--full --dirty-suffix ''`.
+- **A port that only needs the harness**: make `tests/ios/with_simulator.py`
+  the wrapper.

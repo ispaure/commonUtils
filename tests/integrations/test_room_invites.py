@@ -46,7 +46,7 @@ class RelayTokenTests(unittest.TestCase):
         self.assertNotIn(invite.secret.hex(), repr(invite))
 
     def test_earlier_full_size_tokens_still_parse(self):
-        # Yasashii hosts and earlier Catcade hosts issued 256-bit secrets with full SHA-256 pins.
+        # Earlier hosts issued 256-bit secrets with full SHA-256 pins.
         legacy = RelayInvite(secrets.token_hex(16).encode(), b"", secrets.token_bytes(32), secrets.token_bytes(32))
         self.assertEqual(len(legacy.token), 107)
         self.assertEqual(RelayInvite.from_token(legacy.token), legacy)

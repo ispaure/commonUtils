@@ -1,6 +1,6 @@
 // Touch-screen haptics: prepared UIKit feedback generators behind a C API.
-// NOLF2 uses a light impact for its HUD buttons (intensity .45) and the
-// equipment wheel (full). On iOS 17.5+ generators can be attached to a view
+// For example, a light impact for HUD buttons (intensity .45) and a full one
+// for a selection wheel. On iOS 17.5+ generators can be attached to a view
 // (the modern path, so feedback follows the view's window and scene); set
 // prefersViewAttachedGenerators = NO to force the older generators.
 // Devices without a Taptic Engine (iPads) silently do nothing.

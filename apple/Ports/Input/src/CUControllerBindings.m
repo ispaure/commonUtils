@@ -72,7 +72,7 @@ static GCExtendedGamepad *currentGamepad(void) {
     if (![mapping isKindOfClass:NSArray.class] || [mapping count] != slots ||
         [NSSet setWithArray:mapping].count != slots)
         return NO;
-    // Same membership test as NOLF2 (-containsObject:, i.e. -isEqual:).
+    // Membership by -containsObject:, i.e. -isEqual:.
     NSMutableArray<NSNumber *> *choices = [NSMutableArray arrayWithCapacity:self.actionCount];
     for (NSUInteger action = 0; action < self.actionCount; ++action) [choices addObject:@(action)];
     for (id entry in mapping)
@@ -120,8 +120,8 @@ static GCExtendedGamepad *currentGamepad(void) {
 + (double)doubleOption:(NSString *)key options:(NSDictionary *)options fallback:(double)fallback
                minimum:(double)minimum maximum:(double)maximum {
     id value = [options isKindOfClass:NSDictionary.class] ? options[key] : nil;
-    // NOLF2 reads [device[key] ?: global floatValue]; any non-number override
-    // falls back to the global value here instead of raising.
+    // A per-device value overrides the global one; any non-number override
+    // falls back to the global value instead of raising.
     double number = [value isKindOfClass:NSNumber.class] ? [value doubleValue] : fallback;
     if (!isfinite(number)) number = fallback;
     return MIN(maximum, MAX(minimum, number));

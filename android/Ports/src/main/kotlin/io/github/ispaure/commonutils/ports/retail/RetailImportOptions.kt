@@ -3,7 +3,7 @@ package io.github.ispaure.commonutils.ports.retail
 import java.io.IOException
 
 /**
- * Per-port import behaviour; the defaults reproduce NOLF2's import. Mirrors
+ * Per-port import behaviour; the defaults suit a grouped game tree. Mirrors
  * `CURetailImportOptions` (RetailImport.md lists each option).
  *
  * @property destinationForSource On-disk relative name for a source path ("/"-separated);

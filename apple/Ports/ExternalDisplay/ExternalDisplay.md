@@ -5,9 +5,6 @@ picture on a USB-C or AirPlay display, full screen and paced by that display, wh
 touch, controller and keyboard input stay on the device; mirror a launcher there
 with the pointer drawn on it; and cover the device's game area meanwhile.
 
-Generalized from NOLF2 (`ios_window.mm`: `GameExternalView`, `GameExternalScene`;
-`sdk/inc/iosexternaldisplay.h`) with FlatOut 2's background handling and cover.
-
 ## Adoption
 
 1. Compile `src/CUExternalDisplay.m` (ARC); add `ports/Common/include`,
@@ -45,7 +42,7 @@ Generalized from NOLF2 (`ios_window.mm`: `GameExternalView`, `GameExternalScene`
 
 | Item | Purpose |
 | --- | --- |
-| `CUExternalPictureFrame(w, h, outW, outH, slotAspect, cropW, cropH)` | Centered picture: in a `slotAspect` slot (≤ 0: the source's own aspect), or cropped to `cropW:cropH` around the center (NOLF2 cinematics: 4:3 slot, 16:9 crop) |
+| `CUExternalPictureFrame(w, h, outW, outH, slotAspect, cropW, cropH)` | Centered picture: in a `slotAspect` slot (≤ 0: the source's own aspect), or cropped to `cropW:cropH` around the center (for example letterboxed cinematics: 4:3 slot, 16:9 crop) |
 | `CUExternalCropInset`, `CUAspectFitRect`, `CUExternalPointerPoint`, `CUMirrorPointerPoint`, `CUCursorPixel` | Geometry. `CUExternalDisplayGeometry.h` is self-contained, so engine code (macOS builds too) can include it by relative path |
 | `CUExternalDisplayAttached`, `CUExternalDisplayMetalLayer(takeFrame)` | Attachment (connected and in the foreground) and the layer with frame pacing |
 | `CUExternalDisplaySetPresenting`, `CUExternalDisplaySetPicture`, `CUExternalDisplaySetPointer` | Engine state |
@@ -59,20 +56,21 @@ detaches until it returns.
 
 ## Ports
 
-- NOLF2 renders into the surface from `mtl_device.mm` and keeps its cinematic crop
-  and controller guide overlay (added in `surfaceConnected`).
-- FlatOut 2: `useExternalView` becomes `attachmentChanged` plus
-  `CUExternalDisplayMetalLayer`; its pacer becomes `frameRequested`.
-- Portal 2 moves SDL's Metal view instead of drawing into a layer: add the view to
+- A Metal renderer draws into the surface's layer and adds its own overlays (a
+  cinematic crop, a controller guide) in `surfaceConnected`.
+- A port with its own external-view switch and frame pacer replaces the switch with
+  `attachmentChanged` plus `CUExternalDisplayMetalLayer`, and the pacer with
+  `frameRequested`.
+- An SDL port moves SDL's Metal view instead of drawing into a layer: add the view to
   `surface` in `surfaceConnected` and frame it with `CUAspectFitRect`, or switch its
-  Metal path to the layer API. Its OpenGL fallback cannot do either, so it sets
+  Metal path to the layer API. An OpenGL path cannot do either, so it sets
   `keepsSystemMirroring`: the external window then shows only while `presenting`
   or mirroring, and iOS mirrors the device otherwise.
 
 ## Verification
 
 `tests/run_tests.sh <out>`: device and Simulator compiles, C and C++ header checks,
-and the geometry host test with NOLF2's expectations. Scene connection, AirPlay and
+and the geometry host test. Scene connection, AirPlay and
 mirroring need a manual check with a display.
 
 For that check, the `log` block reports what the system decides, not just what the

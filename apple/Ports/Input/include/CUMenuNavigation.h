@@ -3,7 +3,7 @@
 // - cu_menu_nav_*: the pure C edge-detection core, ports/Input/include/CUMenuNav.h.
 // - CUMenuNavigation (Objective-C): samples the current extended gamepad,
 //   optionally from its own display link, and dispatches one event per frame
-//   in NOLF2's priority order.
+//   in priority order.
 // - CUMenuKeyboard (Objective-C): arrow / Return / keypad Enter / Escape
 //   mapping for -pressesBegan:, with held-key repeat suppression.
 #ifndef CU_MENU_NAVIGATION_H
@@ -27,12 +27,12 @@ typedef uint32_t CUMenuEvent;
 // Called with the highest-priority pressed event of a frame (cu_menu_nav_first).
 @property(nonatomic, copy, nullable) void (^handler)(CUMenuEvent event);
 // Called on the frame the sampled device changes (including to nil), before
-// any event; NOLF2 refreshes the per-controller settings page here.
+// any event, e.g. to refresh a per-controller settings page.
 @property(nonatomic, copy, nullable) void (^deviceChanged)(GCExtendedGamepad *_Nullable gamepad);
 // Called every display-link frame before sampling (status lines, previews).
 @property(nonatomic, copy, nullable) void (^tick)(CUMenuNavigation *navigation);
 // When set and returning NO, the frame samples (state stays current) but
-// dispatches nothing (NOLF2: while a view controller is presented).
+// dispatches nothing (e.g. while a view controller is presented).
 @property(nonatomic, copy, nullable) BOOL (^shouldDispatch)(void);
 @property(nonatomic, readonly, nullable) GCExtendedGamepad *gamepad; // Device of the last sample.
 @property(nonatomic, readonly) uint32_t held;
@@ -46,7 +46,7 @@ typedef uint32_t CUMenuEvent;
 // the app drives its own frame clock.
 - (uint32_t)sampleGamepad:(nullable GCExtendedGamepad *)gamepad;
 - (uint32_t)sampleCurrentGamepad;
-// Own display link on the main run loop in common modes (NOLF2: 30 fps).
+// Own display link on the main run loop in common modes (e.g. 30 fps).
 - (void)startWithPreferredFramesPerSecond:(NSInteger)framesPerSecond;
 - (void)stop; // Stops the display link and resets state.
 - (void)reset;

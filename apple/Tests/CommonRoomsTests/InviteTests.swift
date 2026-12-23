@@ -6,19 +6,19 @@ final class InviteTests: XCTestCase
 {
     func testRoundTripWithAppFields()
     {
-        let invite = RoomInvite(scheme: "sarahmon", host: "172.20.10.1", port: 52144, name: "Sarah & Léa", key: "0a1b2c3d4e5f6a7b",
+        let invite = RoomInvite(scheme: "myapp", host: "172.20.10.1", port: 52144, name: "Sarah & Léa", key: "0a1b2c3d4e5f6a7b",
                                 fields: ["s": "gba"])
         let url = invite.url
-        XCTAssertTrue(url.absoluteString.hasPrefix("sarahmon://join/172.20.10.1:52144?v=1&n="), url.absoluteString)
-        XCTAssertEqual(RoomInvite(url: url, scheme: "sarahmon"), invite)
-        XCTAssertEqual(RoomInvite(url: url, scheme: "SARAHMON"), invite)
-        XCTAssertNil(RoomInvite(url: url, scheme: "bobmorane"))
+        XCTAssertTrue(url.absoluteString.hasPrefix("myapp://join/172.20.10.1:52144?v=1&n="), url.absoluteString)
+        XCTAssertEqual(RoomInvite(url: url, scheme: "myapp"), invite)
+        XCTAssertEqual(RoomInvite(url: url, scheme: "MYAPP"), invite)
+        XCTAssertNil(RoomInvite(url: url, scheme: "otherapp"))
     }
 
     func testOlderInvitesWithoutVersionStillRead()
     {
-        let url = URL(string: "sarahmon://join/192.168.1.4:4242?s=ds&n=Sarah&k=abc")!
-        let invite = RoomInvite(url: url, scheme: "sarahmon")
+        let url = URL(string: "myapp://join/192.168.1.4:4242?s=ds&n=Sarah&k=abc")!
+        let invite = RoomInvite(url: url, scheme: "myapp")
         XCTAssertEqual(invite?.version, 1)
         XCTAssertEqual(invite?.name, "Sarah")
         XCTAssertEqual(invite?.key, "abc")
@@ -27,14 +27,14 @@ final class InviteTests: XCTestCase
 
     func testTextFindsTheLinkInAMessageOrABareAddress()
     {
-        let message = "Join me! <bobmorane://join/10.0.0.7:5000?v=1&n=Marc&k=ff> see you"
-        XCTAssertEqual(RoomInvite(text: message, scheme: "bobmorane")?.host, "10.0.0.7")
-        let typed = RoomInvite(text: "  192.168.1.4:4242 ", scheme: "bobmorane")
+        let message = "Join me! <otherapp://join/10.0.0.7:5000?v=1&n=Marc&k=ff> see you"
+        XCTAssertEqual(RoomInvite(text: message, scheme: "otherapp")?.host, "10.0.0.7")
+        let typed = RoomInvite(text: "  192.168.1.4:4242 ", scheme: "otherapp")
         XCTAssertEqual(typed?.port, 4242)
         XCTAssertEqual(typed?.key, "")
         XCTAssertEqual(typed?.label, "192.168.1.4:4242")
-        XCTAssertNil(RoomInvite(text: "192.168.1.4:4242 and 192.168.1.5:4242", scheme: "bobmorane"))
-        XCTAssertNil(RoomInvite(text: "nothing here", scheme: "bobmorane"))
+        XCTAssertNil(RoomInvite(text: "192.168.1.4:4242 and 192.168.1.5:4242", scheme: "otherapp"))
+        XCTAssertNil(RoomInvite(text: "nothing here", scheme: "otherapp"))
     }
 
     func testOnlyDottedIPv4AndRealPorts()
@@ -79,7 +79,7 @@ final class InviteTests: XCTestCase
 
     func testQRCodeRenders()
     {
-        let invite = RoomInvite(scheme: "bobmorane", host: "10.0.0.7", port: 5000, name: "Marc", key: "0011223344556677")
+        let invite = RoomInvite(scheme: "otherapp", host: "10.0.0.7", port: 5000, name: "Marc", key: "0011223344556677")
         let image = RoomQRCode.cgImage(for: invite.url.absoluteString, scale: 4)
         XCTAssertNotNil(image)
         XCTAssertEqual(image.map { $0.width % 4 }, 0)
@@ -87,7 +87,7 @@ final class InviteTests: XCTestCase
 
     func testStyledQRPreservesTheInvite() throws
     {
-        let invite = RoomInvite(scheme: "sarahmon", host: "172.20.10.1", port: 52144,
+        let invite = RoomInvite(scheme: "myapp", host: "172.20.10.1", port: 52144,
                                 name: "Sarah & Léa", key: "0a1b2c3d4e5f6a7b", fields: ["s": "gba"])
         let text = invite.scanURL.absoluteString
         XCTAssertLessThan(text.utf8.count, invite.url.absoluteString.utf8.count)

@@ -1,11 +1,11 @@
 // Game controller haptics on GCController.haptics with Core Haptics.
 //
-// - Event pulses (NOLF2): an app registers numbered pulses (a transient hit
+// - Event pulses: an app registers numbered pulses (a transient hit
 //   plus an optional low continuous tail) and plays them by number. Players
 //   are cached per event. A pulse requested while the engine is still
 //   starting replays only if the engine comes up within a short window, so a
 //   delayed motor start never replays a burst of old shots.
-// - Continuous rumble (FlatOut 2): set a level 0..1 every frame; one looping
+// - Continuous rumble: set a level 0..1 every frame; one looping
 //   continuous vibration follows it through the intensity control. A dual
 //   low/high level drives the left/right handle motors where the controller
 //   exposes them, else the strongest level on the default motor.
@@ -26,8 +26,8 @@ typedef struct CUHapticPulse {
     float intensity;            // Transient strength 0..1.
     float sharpness;            // Transient sharpness 0..1.
     double tail;                // Seconds of continuous tail; 0 = transient only.
-    float tail_intensity_scale; // Tail intensity = intensity * scale. NOLF2: .42.
-    float tail_sharpness;       // NOLF2: .12.
+    float tail_intensity_scale; // Tail intensity = intensity * scale, e.g. .42.
+    float tail_sharpness;       // e.g. .12.
 } CUHapticPulse;
 
 #define CU_HAPTIC_TAIL_INTENSITY_SCALE 0.42f
@@ -45,7 +45,7 @@ CU_EXPORT bool CUControllerHapticsEnabled(void);
 // or non-number value means `default_value`.
 CU_EXPORT void CUControllerHapticsBindDefaultsKey(const char *CU_INPUT_NULLABLE key, bool default_value);
 // Re-target to GCController.current (else the first controller) on every
-// request (FlatOut 2). Default false: the app calls Use*Controller.
+// request. Default false: the app calls Use*Controller.
 CU_EXPORT void CUControllerHapticsSetFollowsCurrentController(bool follows);
 CU_EXPORT void CUControllerHapticsUseCurrentController(void);
 CU_EXPORT void CUControllerHapticsUseNoController(void);
@@ -79,7 +79,7 @@ NS_ASSUME_NONNULL_BEGIN
 @property(nonatomic) BOOL enabledDefaultValue; // YES.
 @property(nonatomic, strong) NSUserDefaults *defaults; // standardUserDefaults.
 @property(nonatomic) BOOL followsCurrentController; // NO.
-// Start the engine as soon as a controller is used (NOLF2). YES.
+// Start the engine as soon as a controller is used. YES.
 @property(nonatomic) BOOL startsEngineEagerly;
 @property(nonatomic) NSTimeInterval pendingReplayWindow; // .12 s.
 @property(nonatomic) NSTimeInterval retryDelay;          // 1 s.

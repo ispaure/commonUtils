@@ -1,9 +1,8 @@
 # Android ports
 
-For developers of the Android game ports (FlatOut 2 first, then NOLF2, NOLF and
-Portal 2). After reading this you can give a port the launcher, settings, input,
-retail import, diagnostics and external display behaviour players know from the iOS
-builds. The module is the Android counterpart of the [Apple frontends](../../apple/Ports/Ports.md):
+For developers of the Android game ports. After reading this you can give a port
+the launcher, settings, input, retail import, diagnostics and external display
+behaviour players know from the iOS builds. The module is the Android counterpart of the [Apple frontends](../../apple/Ports/Ports.md):
 Kotlin on plain Android Views, with the platform-neutral rules (menu navigation,
 redaction, the session journal, display fit) in the shared [port core](../../ports/Ports.md),
 reached through a small JNI library.
@@ -108,10 +107,10 @@ class LauncherActivity : Activity(), LauncherDelegate {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        launcher = Launcher(this, SettingsStore(this, "FO2", FlatOutOptions.defaults))
+        launcher = Launcher(this, SettingsStore(this, "Game", GameOptions.defaults))
         launcher.delegate = this
         launcher.host = picker
-        launcher.gameTitle = "FlatOut 2"
+        launcher.gameTitle = "My Game"
         launcher.play = { startActivity(Intent(this, GameActivity::class.java)); finish() }
         launcher.importFolder = { tree, progress, done ->
             store.importInBackground(DocumentTreeSource(contentResolver, tree), manifest,
@@ -130,7 +129,7 @@ class LauncherActivity : Activity(), LauncherDelegate {
     }
 
     override fun buildCategory(launcher: Launcher, category: SettingsCategory, builder: LauncherBuilder) {
-        if (category == SettingsCategory.Display) builder.choice("Frame rate", "FO2FrameRate", listOf(30, 60), listOf("30", "60"))
+        if (category == SettingsCategory.Display) builder.choice("Frame rate", "GameFrameRate", listOf(30, 60), listOf("30", "60"))
     }
 
     override fun onResume() { super.onResume(); launcher.setNavigationActive(true) }

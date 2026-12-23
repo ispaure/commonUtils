@@ -57,7 +57,7 @@ The app's Info.plist must declare what the room uses:
 
 | Key | Value |
 | --- | --- |
-| `NSBonjourServices` | The room's service type, e.g. `_bobmorane._tcp` |
+| `NSBonjourServices` | The room's service type, e.g. `_myapp._tcp` |
 | `NSLocalNetworkUsageDescription` | Why the app looks for devices on the network |
 | `NSCameraUsageDescription` | Why the app uses the camera (scanning invites) |
 | `CFBundleURLTypes` | The invite URL scheme, so the Camera app opens invites |

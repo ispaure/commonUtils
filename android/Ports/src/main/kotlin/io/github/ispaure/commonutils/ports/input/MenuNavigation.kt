@@ -7,7 +7,7 @@ import android.view.MotionEvent
 import io.github.ispaure.commonutils.ports.CorePorts
 
 /**
- * Menu navigation configuration (`cu_menu_nav_config`). The defaults are NOLF2's: the
+ * Menu navigation configuration (`cu_menu_nav_config`). By default the
  * left stick counts past .65, no auto-repeat, the six basic events.
  */
 data class MenuNavigationConfig(
@@ -25,7 +25,7 @@ data class MenuNavigationConfig(
  * and `CUMenuKeyboard`). Controller input goes through the C core (`cu_menu_nav_*`):
  * edges from a held mask, the first frame on a new controller never fires, optional
  * repeat. Keyboard keys fire once per press. [handler] receives one event at a time in
- * NOLF2's priority (back, activate, up, down, left, right).
+ * priority order (back, activate, up, down, left, right).
  *
  * Feed it the Activity's or a view's key and generic motion events and call [tick] every
  * frame for repeats. Main thread only; [close] frees the native state.

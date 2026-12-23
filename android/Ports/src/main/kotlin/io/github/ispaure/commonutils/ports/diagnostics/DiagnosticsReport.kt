@@ -12,8 +12,7 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
 /**
- * A shareable text report of the last launches (generalized from FlatOut 2's
- * `FO2ExportDiagnostics`): a title and time, the port's detail lines, the player's note,
+ * A shareable text report of the last launches: a title and time, the port's detail lines, the player's note,
  * then the tail of each of the newest [launches] per-launch logs
  * (`<logsDirectory>/<unix seconds>-<pid>/<logName>`), all redacted. Reports go to
  * [exportDirectory] as `<filePrefix><yyyyMMdd-HHmm>.txt`; writing one removes reports
@@ -125,7 +124,7 @@ class DiagnosticsReport(
             return Tail(decode(bytes.copyOfRange(from, bytes.size)), cut)
         }
 
-        // UTF-8, else Latin-1 (FlatOut 2's fallback): never drops a log for one bad byte.
+        // UTF-8, else Latin-1: never drops a log for one bad byte.
         private fun decode(bytes: ByteArray): String = try {
             Charsets.UTF_8.newDecoder().onMalformedInput(CodingErrorAction.REPORT)
                 .onUnmappableCharacter(CodingErrorAction.REPORT).decode(ByteBuffer.wrap(bytes)).toString()

@@ -8,7 +8,7 @@ and every token must be filled. ``--remove`` deletes a key path
 ``UIApplicationSceneManifest/UISceneConfigurations/UIWindowSceneSessionRoleExternalDisplayNonInteractive``).
 
     cu_info_plist.py --base ../AppTemplate/Info.base.plist --overlay ios/Info.port.plist \\
-        --define APP_NAME=NOLF2 --define BUNDLE_ID='$(PRODUCT_BUNDLE_IDENTIFIER)' ... \\
+        --define APP_NAME=MyGame --define BUNDLE_ID='$(PRODUCT_BUNDLE_IDENTIFIER)' ... \\
         --remove UIFileSharingEnabled -o build/Info.plist
 
 ``--check Info.plist`` (alone) reports the keys a game port must declare

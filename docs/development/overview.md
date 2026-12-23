@@ -7,7 +7,7 @@ shared Qt browsers, readers and editors, and optional native mobile components.
 Portable resource and speech mechanisms remain independent of toolkit presentation.
 Applications supply their own workflows, domain file types, dependency policy and settings.
 
-Logistics and Blue Hole are existing consumers. Application features built on
+Logistics and a vendoring Blender add-on are existing consumers. Application features built on
 these components remain owned by their consuming projects.
 
 ## Get started

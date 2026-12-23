@@ -120,7 +120,7 @@ final class RoomSessionTests: XCTestCase
         self.waitUntil { hostEvents.events.contains { if case .message(let m) = $0 { return m.tag == "trivia.answer" && m.seat == 1 } else { return false } } }
 
         let big = Data(repeating: 0x5A, count: 200_000)
-        host.broadcast(RoomMessage(tag: "jigsaw.image", body: big))
+        host.broadcast(RoomMessage(tag: "puzzle.image", body: big))
         host.send(RoomMessage(tag: "relay", body: Data([1]), seat: 1), to: 1)
         self.waitUntil { self.messages(guestEvents).count == 2 }
         XCTAssertEqual(self.messages(guestEvents)[0].body, big)
@@ -184,7 +184,7 @@ final class RoomSessionTests: XCTestCase
         host.admission = { request in request.attributes["avatar"] == "bad" ? RoomRejection(.custom, message: "No.") : nil }
         let invite = self.openedInvite(host, hostEvents)
 
-        let (other, otherEvents) = self.makeGuest(self.configuration(app: "test.jigsaw"), name: "Jig")
+        let (other, otherEvents) = self.makeGuest(self.configuration(app: "test.puzzle"), name: "Jig")
         other.join(invite)
         self.waitUntil { self.ended(otherEvents) != nil }
         XCTAssertEqual(self.ended(otherEvents), .rejected(RoomRejection(.otherGame)))

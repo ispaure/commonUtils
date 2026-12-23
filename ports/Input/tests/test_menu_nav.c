@@ -1,9 +1,9 @@
 // Host tests for the menu navigation core (src/cu_menu_nav.c) against
-// NOLF2's launcher -sampleNavigation semantics.
+// reference launcher sampling semantics.
 #include "CUMenuNav.h"
 #include "cu_test.h"
 
-// Reference: NOLF2's held mask and edge rule, per frame.
+// Reference: a launcher's held mask and edge rule, per frame.
 typedef struct { uintptr_t pad; unsigned held; } ref_nav;
 static unsigned ref_held(unsigned a, unsigned b, unsigned up, unsigned down, unsigned left, unsigned right,
                          float sx, float sy) {
@@ -27,7 +27,7 @@ static unsigned ref_first(unsigned pressed) {
     return 0;
 }
 
-static void test_matches_nolf2(void) {
+static void test_matches_reference(void) {
     cu_menu_nav_config config;
     cu_menu_nav_config_default(&config);
     CU_CHECK(config.stick_threshold == .65f && config.repeat_delay == 0 && config.event_mask == CU_MENU_BASIC);
@@ -110,7 +110,7 @@ static void test_edges_and_repeat(void) {
 }
 
 int main(void) {
-    test_matches_nolf2();
+    test_matches_reference();
     test_edges_and_repeat();
     return CU_TEST_RESULT("test_menu_nav");
 }

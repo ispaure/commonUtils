@@ -74,13 +74,13 @@ static void test_redaction_defaults(void) {
                 "/Users/<user>/Library/Developer/CoreSimulator/Devices/<device>/data");
     redact_with(NULL, "/Users/Shared/file and /Users/<user>/x", "/Users/Shared/file and /Users/<user>/x");
     redact_with(NULL, "mail me at first.last+tag@example.co.uk.", "mail me at <email>.");
-    redact_with(NULL, "loaded Icon@2x.png and Portal2@2x", "loaded Icon@2x.png and Portal2@2x");
+    redact_with(NULL, "loaded Icon@2x.png and Title2@2x", "loaded Icon@2x.png and Title2@2x");
     redact_with(NULL, "not a uuid /Application/1234-5678/", "not a uuid /Application/1234-5678/");
     redact_with(NULL, "steam 76561197960287930", "steam 76561197960287930"); // no digit rule by default
 }
 
-static void test_redaction_portal2_rules(void) {
-    // Portal 2's original rules: home → "~", other containers → "<app>", user names → "~", Steam IDs.
+static void test_redaction_custom_rules(void) {
+    // Custom rules: home → "~", other containers → "<app>", user names → "~", Steam IDs.
     static const CUDiagLiteralRule home[] = {{"/var/mobile/Containers/Data/Application/0A1B2C3D-4E5F-6071-8293-A4B5C6D7E8F9", "~"}};
     static const CUDiagDigitRule steam[] = {{"7656119", 17, "<steam id>"}};
     static const char *const extensions[] = {".png", ".vtf", ".bsp"};
@@ -142,7 +142,7 @@ static void test_classification(void) {
 
     config = (CUDiagConfig){0};
     config.format = CU_DIAG_FORMAT_TEXT;
-    const char *text = "+0.0 s  Portal 2 0.1 (1)\n+1.0 s  state: active\n+9.5 s  state: background\n";
+    const char *text = "+0.0 s  Sample 0.1 (1)\n+1.0 s  state: active\n+9.5 s  state: background\n";
     CHECK(CUDiagClassify(text, strlen(text), &config) == CU_DIAG_PREVIOUS_BACKGROUND);
     const char *ended = "+1.0 s  state: active\n+2.0 s  end\n";
     CHECK(CUDiagClassify(ended, strlen(ended), &config) == CU_DIAG_PREVIOUS_CLEAN);
@@ -308,8 +308,8 @@ static void test_text_format(const char *root) {
     CUDiagStop();
 }
 
-static void test_legacy_nolf2_journal(const char *root) {
-    // A journal written by NOLF2 before it adopted the module: same names, same line format.
+static void test_legacy_journal(const char *root) {
+    // A journal an app wrote before it adopted the module: same names, same line format.
     char directory[1024], current[1100], previous[1100];
     join(directory, sizeof(directory), root, "legacy");
     mkdir(directory, 0700);
@@ -364,13 +364,13 @@ int main(int argc, char **argv) {
         return 2;
     }
     test_redaction_defaults();
-    test_redaction_portal2_rules();
+    test_redaction_custom_rules();
     test_redaction_bounds();
     test_classification();
     test_journal_jsonl(argv[1]);
     test_rotation(argv[1]);
     test_text_format(argv[1]);
-    test_legacy_nolf2_journal(argv[1]);
+    test_legacy_journal(argv[1]);
     test_prune(argv[1]);
     if (failures) {
         fprintf(stderr, "%d diagnostics core check(s) failed\n", failures);

@@ -14,7 +14,7 @@ subsystems through ordinary Python packages. Importing the root loads no GUI,
 installs no custom import hooks and initializes no subsystem.
 
 Logistics pins commonUtils as a Git submodule. Ally Tools uses that same checkout
-through its Logistics host. Blue Hole vendors the library under its own namespace;
+through its Logistics host. A Blender add-on vendors the library under its own namespace;
 its modules and registries are independent of a standalone commonUtils import.
 Validate each consumer before updating its pinned or vendored revision.
 

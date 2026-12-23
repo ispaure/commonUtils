@@ -1,4 +1,4 @@
-"""Checkout outcomes and ordering used by Blue Hole; no server or UI required."""
+"""Checkout outcomes and ordering for applications; no server or UI required."""
 
 # ----------------------------------------------------------------------------------------------------------------------
 # AUTHORSHIP INFORMATION - THIS FILE BELONGS TO MARC-ANDRE VOYER HELPER FUNCTIONS CODEBASE

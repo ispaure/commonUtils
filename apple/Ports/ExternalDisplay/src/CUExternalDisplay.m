@@ -1,6 +1,5 @@
-// Generalized from NOLF2's external display (nolf2-ios runtime/kernel/src/sys/
-// ios/ios_window.mm: GameExternalView, GameExternalScene) with FlatOut 2's
-// background handling and device cover.
+// External display view and scene, with background handling and a device
+// cover.
 #import "CUExternalDisplay.h"
 
 #import <QuartzCore/QuartzCore.h>

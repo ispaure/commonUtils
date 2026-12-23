@@ -1,7 +1,6 @@
 """scripts/with_simulator.py: borrowing shared Simulators from the Build Manager, and owned Simulators.
 
-Ported from NOLF2's tests/unit/test_with_simulator.py; the same assertions also
-run through the thin port wrapper documented in AppTemplate.md.
+The same assertions also run through the thin port wrapper documented in AppTemplate.md.
 Run from apple/Ports/AppTemplate: python3 -m unittest discover -s tests
 """
 import os
@@ -120,10 +119,10 @@ class WithSimulatorLeaseTests(unittest.TestCase):
 
     def test_options_override_the_port_defaults_and_reach_every_lease(self):
         done, leases, _ = self.harness.run(self.harness.wrapper, "--lease", "2", "--family", "duo", "--fresh",
-                                           "--purpose", "smoke", "--project", "nolf2", "--manager-env",
+                                           "--purpose", "smoke", "--project", "example", "--manager-env",
                                            "PORT_MANAGER", "--", "true", manager_env="PORT_MANAGER")
         self.assertEqual(done.returncode, 0, done.stderr)
-        self.assertEqual(leases, ["simulator lease --family duo --purpose smoke --project nolf2 --fresh"] * 2)
+        self.assertEqual(leases, ["simulator lease --family duo --purpose smoke --project example --fresh"] * 2)
 
     def test_without_uuids_or_the_manager_it_says_what_to_do(self):
         done, _, _ = self.harness.run(self.harness.wrapper, "--", "true", manager=False)

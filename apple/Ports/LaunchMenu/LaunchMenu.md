@@ -1,15 +1,15 @@
 # LaunchMenu
 
 For developers of the iOS game ports. After reading this you can give a port the
-launcher and settings screens players already know from NOLF2: a home screen with
+launcher and settings screens every port shares: a home screen with
 Play, Import Game Files, Settings, a Saves & Progression shortcut, About &
 Diagnostics and the connected-input line; settings in the same six categories in the
 same order in every game; quick settings over a paused game. It adapts to iPhone,
 iPad, Stage Manager windows, the iPhone Duo's cover and open displays, and is
 operated by touch, pointer, keyboard or controller.
 
-The framework is ours (generalized from NOLF2's `ios_launcher.mm`). Each game
-supplies its option set, palette, nested pages and callbacks.
+The framework is ours. Each game supplies its option set, palette, nested pages
+and callbacks.
 
 ## Categories
 
@@ -89,7 +89,7 @@ up, the focused category is selected.
    ```
 
    A port can also subclass `CULauncher`, call `initWithStore:style:` from its own
-   `init` and be its own delegate (NOLF2's `NOLFLauncher` does).
+   `init` and be its own delegate.
 
 3. Build each category in the delegate:
 
@@ -152,7 +152,7 @@ GCMouse handlers stay attached.
 `CULauncherPalette` sets background, ink, surface, primary and selected fills,
 outline and focus colors (separately over light and dark fills, for contrast);
 `CULauncherStyle` holds the home and pause palettes, an optional title font (scaled
-with Dynamic Type) and the content width limit (780 pt). NOLF2 maps its spy
+with Dynamic Type) and the content width limit (780 pt). A port maps its own
 palette here.
 
 ## Strings
@@ -165,5 +165,5 @@ are English keys too (`CUSettingsCategoryTitle`).
 
 `tests/run_tests.sh <out>` compiles the module for iOS device and Simulator with
 warnings as errors, includes the headers from C and C++, and runs the layout host
-test. Screens need a manual or UI-test check in the adopting app (NOLF2's launcher
-UI tests cover it there).
+test. Screens need a manual or UI-test check in the adopting app, for example its
+own launcher UI tests.

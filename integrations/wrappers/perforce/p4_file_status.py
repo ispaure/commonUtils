@@ -1,5 +1,5 @@
 # ----------------------------------------------------------------------------------------------------------------------
-# AUTHORSHIP INFORMATION - SHARED PERFORCE WRAPPER, EXTRACTED FROM BLUE HOLE
+# AUTHORSHIP INFORMATION - SHARED PERFORCE WRAPPER
 
 __author__ = 'Marc-André Voyer'
 __copyright__ = 'Copyright (C) 2020-2026, Marc-André Voyer'

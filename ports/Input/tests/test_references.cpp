@@ -1,8 +1,7 @@
 // Host equivalence tests against reference copies of the code the Input
-// module replaces: NOLF2's IOSGyroLook / IOSStickDirections / IOSStickRuns /
-// IOSAnalogLook / IOSRawMouseDelta / IOSPointerButtons (nolf2-ios
-// runtime/kernel/src/sys/ios/ios_touch_input.h, ios_pointer_buttons.h) and
-// NOLF's AppleGyroCalibration (nolf-ios apple/AppleGyroInput.h).
+// module replaces: IOSGyroLook / IOSStickDirections / IOSStickRuns /
+// IOSAnalogLook / IOSRawMouseDelta / IOSPointerButtons and
+// AppleGyroCalibration.
 #include "CUGyro.h"
 #include "CUInputMath.h"
 #include "cu_test.h"
@@ -128,7 +127,7 @@ private:
 };
 } // namespace ref
 
-static void test_nolf2_gyro_look() {
+static void test_view_frame_gyro_look() {
     const ref::IOSMotionFrame frames[] = {ref::IOSMotionFrame::View, ref::IOSMotionFrame::UpsideDown,
                                           ref::IOSMotionFrame::LandscapeLeft, ref::IOSMotionFrame::LandscapeRight};
     const cu_gyro_frame cuFrames[] = {CU_GYRO_FRAME_VIEW, CU_GYRO_FRAME_UPSIDE_DOWN, CU_GYRO_FRAME_LANDSCAPE_LEFT,
@@ -152,7 +151,7 @@ static void test_nolf2_gyro_look() {
     }
 }
 
-static void test_nolf_calibration() {
+static void test_gyro_calibration() {
     const ref::AppleGyroOrientation orientations[] = {
         ref::AppleGyroOrientation::Portrait, ref::AppleGyroOrientation::PortraitUpsideDown,
         ref::AppleGyroOrientation::LandscapeLeft, ref::AppleGyroOrientation::LandscapeRight};
@@ -211,7 +210,7 @@ static void test_stick_and_pointer() {
         const ref::Point m = ref::IOSRawMouseDelta(x, y, axes[i % 3]);
         CU_CHECK(rx == m.x && ry == m.y);
     }
-    // NOLF2 sampleGamepad look: aim * speed * 700 * elapsed, -aim.y * speed * 520 * elapsed.
+    // Gamepad look reference: aim * speed * 700 * elapsed, -aim.y * speed * 520 * elapsed.
     double dx, dy;
     CU_CHECK(cu_stick_look(.8f, -.5f, .16f, 1.3f, CU_STICK_LOOK_RATE_X, CU_STICK_LOOK_RATE_Y, 1. / 60, &dx, &dy));
     const ref::Point aim = ref::IOSAnalogLook(.8f, -.5f, .16f);
@@ -250,8 +249,8 @@ static void test_stick_and_pointer() {
 }
 
 int main() {
-    test_nolf2_gyro_look();
-    test_nolf_calibration();
+    test_view_frame_gyro_look();
+    test_gyro_calibration();
     test_stick_and_pointer();
     return CU_TEST_RESULT("test_references");
 }

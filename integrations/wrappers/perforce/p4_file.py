@@ -1,5 +1,5 @@
 # ----------------------------------------------------------------------------------------------------------------------
-# AUTHORSHIP INFORMATION - SHARED PERFORCE WRAPPER, EXTRACTED FROM BLUE HOLE
+# AUTHORSHIP INFORMATION - SHARED PERFORCE WRAPPER
 
 __author__ = 'Marc-André Voyer'
 __copyright__ = 'Copyright (C) 2020-2026, Marc-André Voyer'
@@ -17,7 +17,7 @@ from pathlib import Path
 
 # Blender
 
-# Blue Hole
+# commonUtils
 from ....runtime.diagnostics import log, Severity
 from .... import ui
 from ....filesystem import files as fileUtils

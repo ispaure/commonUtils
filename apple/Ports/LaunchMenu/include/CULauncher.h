@@ -39,7 +39,7 @@ CU_EXPORT NSString *CUSettingsCategoryTitle(CUSettingsCategory category);
 CU_EXPORT NSArray<NSNumber *> *CUSettingsAllCategories(void);
 
 // Option values in NSUserDefaults. Keys are full defaults keys (the app's
-// prefix included, e.g. "NOLFFrameRate"); `defaults` holds every option the
+// prefix included, e.g. "GameFrameRate"); `defaults` holds every option the
 // launcher edits with its default value. `validator` returns whether a
 // stored value is acceptable (type checking against the default happens
 // first); an invalid value reads as its default.

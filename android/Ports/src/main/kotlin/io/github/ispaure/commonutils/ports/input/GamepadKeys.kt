@@ -19,7 +19,7 @@ object MenuEvent {
     const val MENU = 1 shl 12           // Start / Menu
     const val OPTIONS = 1 shl 13        // Select / View
     const val DIRECTIONS = UP or DOWN or LEFT or RIGHT
-    /** The six events NOLF2's launcher dispatches. */
+    /** The six basic menu events (the default event mask). */
     const val BASIC = ACTIVATE or BACK or DIRECTIONS
 }
 
