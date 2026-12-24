@@ -36,6 +36,7 @@ import re
 import sys
 import threading
 import traceback
+import warnings
 
 
 PLACEHOLDER = '[private]'
@@ -329,6 +330,13 @@ def scrub_record(record, values=private_values):
     except Exception:  # A malformed record keeps its own failure path.
         return record
     error = record.exc_info[1] if isinstance(record.exc_info, tuple) else None
+    if _foreign(record.name) and protected():
+        # A library's message can quote the content it parses (a document's titles, an
+        # archive's member names), which nobody registered: keep where and how bad, not what.
+        kind = f' ({type(error).__name__})' if error is not None else ''
+        record.msg, record.args = WITHHELD + kind, None
+        record.exc_info = record.exc_text = record.stack_info = None
+        return record
     record.msg, record.args = values.scrub(withhold(message, error)), None
     if record.exc_info and not record.exc_text:
         record.exc_text = _formatter.formatException(record.exc_info)
@@ -374,14 +382,46 @@ class ScrubbingStream:
         return getattr(self._stream, name)
 
 
-def install(values=private_values, *, streams=True, exceptions=True):
+_own_loggers = [None]  # None: every logger is the host's own.
+
+
+def _foreign(name):
+    own = _own_loggers[0]
+    if own is None:
+        return False
+    return not any(name == prefix or name.startswith(prefix + '.') for prefix in own)
+
+
+_original_showwarning = warnings.showwarning
+
+
+def _showwarning(message, category, filename, lineno, file=None, line=None):
+    if not protected():
+        return _original_showwarning(message, category, filename, lineno, file, line)
+    # A warning's text can quote content (a duplicate archive member's name, say).
+    stream = file if file is not None else sys.stderr
+    if stream is not None:
+        try:
+            stream.write(f'{filename}:{lineno}: {category.__name__}: {WITHHELD}\n')
+        except OSError:
+            pass
+
+
+def install(values=private_values, *, streams=True, exceptions=True, own_loggers=None):
     """Scrub the standard ``logging`` module and, with ``streams``, ``sys.stdout`` and ``sys.stderr``.
 
     With ``exceptions``, every traceback (``traceback``, ``logging``'s ``exc_info``, uncaught
     exceptions in any thread, unraisable ones) goes through the protected-process rule of
-    ``protect``. Idempotent. Call it once at startup, before private values can be logged; the
-    diagnostics logger scrubs without it.
+    ``protect``. In a protected process, ``warnings`` show only their category and location.
+    ``own_loggers`` names the logger prefixes of the host's own code; while protected, records
+    from every other logger keep only their logger, level and exception type. Idempotent. Call
+    it once at startup, before private values can be logged; the diagnostics logger scrubs
+    without it.
     """
+    if own_loggers is not None:
+        _own_loggers[0] = tuple(own_loggers)
+    if warnings.showwarning is not _showwarning:
+        warnings.showwarning = _showwarning
     if exceptions:
         traceback.TracebackException.format_exception_only = _format_exception_only
         sys.excepthook, threading.excepthook, sys.unraisablehook = _excepthook, _thread_excepthook, _unraisablehook
@@ -397,6 +437,9 @@ def install(values=private_values, *, streams=True, exceptions=True):
 
 def uninstall():
     """Undo ``install`` (for tests)."""
+    _own_loggers[0] = None
+    if warnings.showwarning is _showwarning:
+        warnings.showwarning = _original_showwarning
     traceback.TracebackException.format_exception_only = _original_format_exception_only
     if sys.excepthook is _excepthook:
         sys.excepthook = sys.__excepthook__

@@ -46,6 +46,20 @@ class QtMessageTests(unittest.TestCase):
         handler(qt.QtMsgType.QtWarningMsg, SimpleNamespace(category='qt.qpa'), 'Ordinary')
         previous.assert_called_once()
 
+    def test_other_qt_messages_are_scrubbed_and_withheld_while_protected(self):
+        from commonUtils.runtime.diagnostics import privacy
+        previous = Mock()
+        with patch.object(qt_messages, '_installed', None), \
+                patch.object(qt_messages._api, 'qInstallMessageHandler', return_value=previous):
+            handler = qt_messages.install_quiet_qt_messages()
+        privacy.private_values.add('Zebra Canary Ledger'); self.addCleanup(privacy.private_values.clear)
+        image = SimpleNamespace(category='qt.gui.imageio')
+        handler(qt.QtMsgType.QtWarningMsg, image, 'QImageReader: cannot read /Vault/Zebra Canary Ledger.png')
+        self.assertNotIn('Zebra', previous.call_args.args[2])
+        privacy.protect(True); self.addCleanup(privacy.protect, False)
+        handler(qt.QtMsgType.QtWarningMsg, image, 'QFile::open: /Vault/Unregistered Page.png')
+        self.assertEqual(previous.call_args.args[2], 'qt.gui.imageio: ' + privacy.WITHHELD)
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -1,4 +1,4 @@
-"""Quiet known-harmless Qt warnings; every other Qt message passes through unchanged."""
+"""Quiet known-harmless Qt warnings and web consoles; scrub every other Qt message."""
 
 # AUTHORSHIP INFORMATION
 
@@ -37,6 +37,17 @@ def install_quiet_qt_messages():
             # A web page's console (QtWebEngine's "js" category) can quote the page's own,
             # possibly private, content; pages that want their console override it themselves.
             return
+        # Qt's own handler writes to the native log, past Python's scrubbed streams. Its
+        # messages can quote a file path or a document's text, so they are scrubbed, and a
+        # protected process keeps only their category.
+        # Only a host that installed the diagnostics privacy guard has it loaded; importing it
+        # here would change what the host's own startup imports.
+        privacy = sys.modules.get('commonUtils.runtime.diagnostics.privacy')
+        if privacy is not None:
+            if privacy.protected():
+                message = f'{getattr(context, "category", None) or "qt"}: {privacy.WITHHELD}'
+            else:
+                message = privacy.private_values.scrub(message)
         if previous is not None:
             previous(kind, context, message)
         else:

@@ -82,6 +82,10 @@ Redaction removes credentials; privacy removes content a host marks private.
     records and diagnostics. So `print('failed:', error)` and an event loop's
     `exception=...` reports show no message.
   - This matters because `str(OSError)` names its file, which nobody registered.
+  - With `install(own_loggers=(...))`, records from loggers outside those prefixes (libraries
+    that parse documents or archives) keep only their logger, level and exception type. Such
+    libraries quote what they parse, such as a document's titles.
+  - `warnings` show only their category and location.
 - Scrubbing is a net, not the policy. Hosts should still not log private values at all:
   - Log a count-free fixed message, or a `Private` marker.
   - Drop the captured output of child processes that work on private content, rather than
@@ -91,5 +95,7 @@ Redaction removes credentials; privacy removes content a host marks private.
 - Web pages have consoles of their own:
   - The Qt application's message handler drops QtWebEngine's `js` messages. Pages that need
     their console override `javaScriptConsoleMessage` themselves.
+  - Qt's other messages go to its native handler, past Python's streams. Once a host has loaded
+    this module, they are scrubbed, and a protected process keeps only their category.
   - Private Android WebViews load with their console silenced
     ([native components](../../ui/native/native.md)).

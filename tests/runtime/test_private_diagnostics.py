@@ -192,6 +192,30 @@ class PrivateDiagnosticsTests(unittest.TestCase):
         except ValueError as failure:
             self.assertEqual(privacy.withhold(f'{failure}'), CANARY)
 
+    def test_protected_processes_keep_only_the_kind_of_library_messages_and_warnings(self):
+        import warnings
+        privacy.install(streams=False, exceptions=False, own_loggers=('host',))
+        self.addCleanup(privacy.uninstall)
+        privacy.protect(True); self.addCleanup(privacy.protect, False)
+        logged = io.StringIO()
+        handler = logging.StreamHandler(logged)
+        for name in ('parser.reader', 'host.reader'):
+            logger = logging.getLogger(name)
+            logger.addHandler(handler); logger.propagate = False
+            self.addCleanup(logger.removeHandler, handler)
+        # A document parser quoting a title it read, and the host's own fixed-text log.
+        logging.getLogger('parser.reader').warning('Unknown destination: %r', CANARY)
+        logging.getLogger('host.reader').warning('Outline unavailable')
+        self.assertNotIn(CANARY, logged.getvalue())
+        self.assertIn(privacy.WITHHELD, logged.getvalue())
+        self.assertIn('Outline unavailable', logged.getvalue())
+        shown = io.StringIO()
+        warnings.showwarning(f'Duplicate name: {CANARY!r}', UserWarning, 'zipfile.py', 7, shown)
+        self.assertEqual(shown.getvalue(), f'zipfile.py:7: UserWarning: {privacy.WITHHELD}\n')
+        privacy.protect(False)
+        logging.getLogger('parser.reader').warning('Unknown destination: %r', 'Chapter')
+        self.assertIn("'Chapter'", logged.getvalue())
+
     def test_uninstall_restores_the_default_hooks(self):
         import threading, traceback
         privacy.install(); privacy.uninstall()
