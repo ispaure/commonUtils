@@ -13,6 +13,7 @@ __status__ = 'Production'
 # ----------------------------------------------------------------------------------------------------------------------
 
 from .logger import DebugLogger, DebugException, Severity, LoggingOptions, LogEvent, ConsoleSink, FileSink, noninteractive_logging
+from .privacy import Private, PrivateValues, private_values, reveal, scrub
 
 
 default_logger = DebugLogger()

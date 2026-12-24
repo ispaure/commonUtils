@@ -22,6 +22,8 @@ from threading import RLock
 import os
 import sys
 
+from .privacy import private_values, withhold
+
 
 class DebugException(Exception):
     pass
@@ -117,8 +119,14 @@ class DebugLogger:
             else:
                 timestamp = ''
             self._last_timestamp = now
+        # Every sink, the debug file and a CRITICAL's exception see registered private values only as
+        # placeholders, and no handled exception's message in a protected process; a presenter shows
+        # the user their own message.
+        shown = (title, message)
+        title, message = (private_values.scrub(withhold(str(title))), private_values.scrub(withhold(str(message))))
         if options.project_prefix:
             title = f'{options.project_prefix} | {title}'
+            shown = (f'{options.project_prefix} | {shown[0]}', shown[1])
         skip = ' ' if timestamp else ''
         if '\n' not in message:
             text = f'{timestamp}{skip}[{severity.value}] {title}: {message}'
@@ -133,6 +141,6 @@ class DebugLogger:
         if options.write_to_log:
             self.file_sink(event)
         if (popup or severity == Severity.CRITICAL) and _interactive.get() and presenter is not None:
-            presenter(title, message)
+            presenter(*shown)
         if severity == Severity.CRITICAL and self.raise_critical:
             raise DebugException(text)

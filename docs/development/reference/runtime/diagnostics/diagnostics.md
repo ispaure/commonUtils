@@ -43,3 +43,48 @@ credentials and multiline PEM private keys. Keep one instance per output stream;
 it retains PEM state and never reads the environment. Callers choose inherited
 secret values and output policy. This preserves the line filter's existing output
 format; it does not replace the complete-text query stripping of `redact`.
+
+## Private values
+
+`privacy` keeps private values (names, paths, titles) out of every diagnostic sink.
+Redaction removes credentials; privacy removes content a host marks private.
+
+- `Private(value, token=None)` marks one value. It formats only as `[private]`, or as
+  `[private:token]` with a caller-chosen safe token, in `str`, `repr`, f-strings and `%`.
+  Code reads the real value with `reveal(value)`.
+- `private_values` is the process-wide registry; `scrub(text)` applies it.
+  - `add(*values, prefixes=())` registers exact values, and prefixes whose remaining text, up
+    to the line's end or a quote, is private. That suits `remote:` paths and mount points.
+  - `add_path(path, root=None)` registers a path, each component below `root`, and each
+    component's stem.
+  - Each value is also matched repr-escaped, URL-quoted and with either path separator.
+    Values shorter than three characters are ignored.
+  - Registrations are counted: `forget` undoes one `add`, and `scope(...)` registers only for
+    a block. Registered values stay private until forgotten, so a value that was private stays
+    out of later diagnostics.
+- `DebugLogger` always scrubs the title and message before any sink, the debug file and a
+  CRITICAL's `DebugException`. The presenter still receives the original text, since it is
+  shown to the user, not logged.
+- `privacy.install()` extends scrubbing to the standard `logging` module and the standard
+  streams. It is idempotent; call it once at startup.
+  - For `logging`, a record factory renders each record's message, arguments, traceback and
+    stack info, scrubbed, before any handler formats them.
+  - For the streams, it wraps `sys.stdout` and `sys.stderr` in `ScrubbingStream`, which covers
+    `print`, `traceback.print_exc` and Qt messages. On mobile, these streams feed the system log.
+- `protect(predicate)` names the host's test for a protected process, such as one holding
+  private credentials. A raising test counts as protected. While it holds:
+  - With `install(exceptions=True)`, the default, every formatted traceback keeps the exception
+    type and the code locations but shows `[message withheld in a protected process]` instead of
+    the message. That covers `traceback`, `logging`'s `exc_info`, and uncaught exceptions in any
+    thread. Unraisable exceptions name only the object's type.
+  - `withhold(text, error=None)` removes the text of the exception being handled (`str`,
+    `repr`, arguments and file names, through its causes) from the standard streams, `logging`
+    records and diagnostics. So `print('failed:', error)` and an event loop's
+    `exception=...` reports show no message.
+  - This matters because `str(OSError)` names its file, which nobody registered.
+- Scrubbing is a net, not the policy. Hosts should still not log private values at all:
+  - Log a count-free fixed message, or a `Private` marker.
+  - Drop the captured output of child processes that work on private content, rather than
+    logging it.
+  - Remember that output a child process writes to an inherited descriptor bypasses Python's
+    streams entirely.
