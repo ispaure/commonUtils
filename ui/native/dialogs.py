@@ -28,7 +28,6 @@ import shutil
 import subprocess
 
 from ...runtime.platform import OS, get_os
-from ...integrations.wrappers import cmdShellWrapper
 
 
 # ----------------------------------------------------------------------------------------------------------------------
@@ -107,9 +106,8 @@ end run
     process = subprocess.run(["osascript", "-e", applescript, title, message], capture_output=True, text=True)
 
     if process.returncode != 0:
+        # osascript's error text quotes the dialog's message; only the exit code is reported.
         print("osascript failed:", process.returncode)
-        if process.stderr:
-            print("osascript stderr:", process.stderr.strip())
 
     return True
 
@@ -140,7 +138,8 @@ def _display_msg_box_ok_linux(title: str, message: str) -> bool:
         input(f"{title}\n{message}\nPress Enter to continue...")
         return True
     except Exception:
-        print(f'Could not display native UI message:\n{title}\n{message}')
+        # A message can name private content; the console gets no copy of it.
+        print('Could not display a native UI message.')
         return False
 
 
@@ -162,17 +161,23 @@ def _display_msg_box_ok_cancel_macos(title: str, message: str) -> bool:
     """
     Display an OK/Cancel message box using AppleScript.
 
-    This preserves the existing cmdShellWrapper-based implementation.
+    The title and message travel as arguments, never through a shell or a logged command line:
+    they can name private content and cannot inject commands.
     """
-    message = message.replace('"', '').replace("'", '')
+    applescript = r'''
+on run argv
+    set theTitle to item 1 of argv
+    set theMessage to item 2 of argv
+    tell application "System Events"
+        activate
+        display dialog theMessage with title theTitle buttons {"Cancel", "OK"} default button "OK"
+    end tell
+    return button returned of result
+end run
+'''.strip()
 
-    command_str = (
-        "osascript -e 'Tell application \"System Events\" to display dialog "
-        "\"{message}\" with title \"{title}\"'"
-    ).format(message=message, title=title)
-
-    return_val = cmdShellWrapper.exec_cmd(command_str)
-    return 'OK' in return_val[0]
+    process = subprocess.run(["osascript", "-e", applescript, title, message], capture_output=True, text=True)
+    return process.returncode == 0 and process.stdout.strip() == 'OK'
 
 
 def _display_msg_box_ok_cancel_linux(title: str, message: str) -> bool:

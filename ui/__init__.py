@@ -67,7 +67,7 @@ def display_msg_box_ok(title: str, message: str) -> bool:
         try:
             return _get_backend('pyside').display_msg_box_ok(title, message)
         except Exception as e:
-            print(f'Could not display message using PySide: {e}')
+            print(f'Could not display message using PySide: {type(e).__name__}')
 
     return _get_backend('native').display_msg_box_ok(title, message)
 
@@ -78,6 +78,6 @@ def display_msg_box_ok_cancel(title: str, message: str) -> bool:
         try:
             return _get_backend('pyside').display_msg_box_ok_cancel(title, message)
         except Exception as e:
-            print(f'Could not display message using PySide: {e}')
+            print(f'Could not display message using PySide: {type(e).__name__}')
 
     return _get_backend('native').display_msg_box_ok_cancel(title, message)
