@@ -50,8 +50,10 @@ class PrivateWebViewTests(unittest.TestCase):
             backend = PrivateWebView._create(interface)
         content = '<p>private sentinel</p>' + '<!--' + 'x' * (3 * 1024 * 1024) + '-->'
         backend.set_content('https://private.invalid/', content)
+        # The page's console is silenced first: Android forwards it to the system log.
+        from commonUtils.ui.native.private_webview import SILENCE
         backend.native.loadDataWithBaseURL.assert_called_once_with(
-            'https://private.invalid/', content, 'text/html', 'utf-8', 'https://private.invalid/')
+            'https://private.invalid/', SILENCE + content, 'text/html', 'utf-8', 'https://private.invalid/')
         backend.native.loadUrl.assert_not_called()
         backend.native.loadData.assert_not_called()
         backend.settings.setDomStorageEnabled.assert_called_once_with(False)
@@ -77,6 +79,17 @@ class PrivateWebViewTests(unittest.TestCase):
         view.private_closed, view.private_configured = False, False
         with self.assertRaisesRegex(RuntimeError, 'closed or unprotected'):
             view.set_content('', 'secret')
+
+    def test_a_private_page_has_no_console_and_keeps_its_doctype_and_policy_order(self):
+        from commonUtils.ui.native.private_webview import SILENCE, silenced
+        policy = '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'">'
+        page = '<!DOCTYPE html><html><head lang="en">' + policy + '</head><body>Private</body></html>'
+        self.assertTrue(silenced(page).startswith('<!DOCTYPE html><html><head lang="en">' + SILENCE + policy))
+        self.assertEqual(silenced('<!doctype html><p>x</p>'), '<!doctype html>' + SILENCE + '<p>x</p>')
+        self.assertEqual(silenced('<p>x</p>'), SILENCE + '<p>x</p>')
+        for method in ('log', 'error', 'warn'):
+            self.assertIn('"' + method + '"', SILENCE)
+        self.assertIn('unhandledrejection', SILENCE)
 
 
 @unittest.skipUnless(HAS_TOGA, 'Private WebView contracts require Toga')

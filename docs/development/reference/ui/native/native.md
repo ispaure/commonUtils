@@ -749,7 +749,10 @@ nonpersistent WKWebView on iOS or a cache-disabled Android WebView. Backend
 selection follows Toga's factory. `private_webview_supported()` reports those
 supported backends. `set_content` checks encoded UTF-8 bytes before entering Toga. The Android
 private backend loads directly with `loadDataWithBaseURL`, including caller limits
-above 2 MiB, instead of Toga's plaintext large-content cache. A bounded, owned
+above 2 MiB, instead of Toga's plaintext large-content cache. Android sends a page's
+console to the system log, so `silenced(html)` puts the `SILENCE` script first in
+`<head>`, before the page's own policy and scripts. That script replaces the console
+methods with no-ops and stops uncaught errors and rejections from being reported. A bounded, owned
 completion task checks a unique inert document marker because Android can omit
 its native completion callback for memory-loaded pages. Reload/disposal cancels
 the task; a replaced document cannot publish a stale completion. Completion

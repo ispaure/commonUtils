@@ -54,7 +54,6 @@ def is_encrypted(path):
 def open_archive(path, mode='r', *, password=None, compression=zipfile.ZIP_DEFLATED, compresslevel=None):
     """Open plain/ZipCrypto/AES ZIPs; never silently write unencrypted output."""
     password = password_bytes(password)
-    label = Path(path).name if isinstance(path, (str, os.PathLike)) else str(getattr(path, 'name', 'archive'))
     source = str(path) if isinstance(path, os.PathLike) else path
     if mode not in ('r', 'w', 'x'):
         raise ValueError('Only ZIP read, write and exclusive-create modes are supported')
@@ -62,7 +61,8 @@ def open_archive(path, mode='r', *, password=None, compression=zipfile.ZIP_DEFLA
     if mode != 'r' and encrypted and not password:
         raise ValueError('An encrypted ZIP requires a nonempty password')
     if mode == 'r' and encrypted and not password:
-        raise ArchivePasswordError(f'Archive password required: {label}')
+        # The archive's name can be private content; the error never carries it.
+        raise ArchivePasswordError('Archive password required: this archive is encrypted.')
     bad_zip_errors = (zipfile.BadZipFile,)
     if encrypted:
         try:
@@ -81,17 +81,17 @@ def open_archive(path, mode='r', *, password=None, compression=zipfile.ZIP_DEFLA
             yield archive
     except RuntimeError as error:
         if 'password' in str(error).lower():
-            raise ArchivePasswordError(f'Archive password incorrect: {label}') from None
+            raise ArchivePasswordError('Archive password incorrect.') from None
         raise
     except bad_zip_errors as error:
         if encrypted and ('hmac' in str(error).lower() or 'bad crc' in str(error).lower()):
             raise ArchivePasswordError(
-                f'Archive password incorrect or encrypted data damaged: {label}') from None
+                'Archive password incorrect or encrypted data damaged.') from None
         raise zipfile.BadZipFile(str(error)) from None
     except zlib.error:
         if encrypted:
             raise ArchivePasswordError(
-                f'Archive password incorrect or encrypted data damaged: {label}') from None
+                'Archive password incorrect or encrypted data damaged.') from None
         raise
 
 

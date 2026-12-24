@@ -10,6 +10,7 @@ __email__ = "marcandre.voyer@gmail.com"
 __status__ = "Production"
 
 import unittest
+from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 from commonUtils.testing.stages import TestStage
@@ -34,6 +35,16 @@ class QtMessageTests(unittest.TestCase):
         handler(qt.QtMsgType.QtCriticalMsg, None, 'Failed to compute left/right minimum bearings for "X"')
         self.assertEqual([call.args[2] for call in previous.call_args_list],
                          ['Some other warning', 'Failed to compute left/right minimum bearings for "X"'])
+
+    def test_web_page_console_messages_are_dropped(self):
+        previous = Mock()
+        with patch.object(qt_messages, '_installed', None), \
+                patch.object(qt_messages._api, 'qInstallMessageHandler', return_value=previous):
+            handler = qt_messages.install_quiet_qt_messages()
+        handler(qt.QtMsgType.QtInfoMsg, SimpleNamespace(category='js'), 'Uncaught Error: Zebra Canary Ledger.pdf')
+        previous.assert_not_called()
+        handler(qt.QtMsgType.QtWarningMsg, SimpleNamespace(category='qt.qpa'), 'Ordinary')
+        previous.assert_called_once()
 
 
 if __name__ == '__main__':

@@ -26,6 +26,29 @@ from toga.platform import get_factory
 DEFAULT_MAX_HTML = 2 * 1024 * 1024
 
 
+# The page's console and uncaught-error reports, which Android forwards to the system log, do
+# nothing: a private page's messages can quote its content.
+SILENCE = ('<script>(function(){var quiet=function(){};["log","info","warn","error","debug","trace","dir",'
+           '"table","assert"].forEach(function(name){try{console[name]=quiet;}catch(e){}});'
+           'window.addEventListener("error",function(event){event.preventDefault();},true);'
+           'window.addEventListener("unhandledrejection",function(event){event.preventDefault();},true);'
+           '})();</script>')
+
+
+def silenced(content):
+    """``content`` with `SILENCE` first in its head, after any doctype so no page enters quirks mode."""
+    lowered = content.lower()
+    head = lowered.find('<head')
+    if head != -1:
+        end = content.find('>', head)
+        if end != -1:
+            return content[:end + 1] + SILENCE + content[end + 1:]
+    if lowered.lstrip().startswith('<!doctype'):
+        end = content.find('>')
+        return content[:end + 1] + SILENCE + content[end + 1:]
+    return SILENCE + content
+
+
 def private_webview_supported():
     return get_factory().WebView.__module__.startswith(("toga_iOS.", "toga_android."))
 
@@ -88,9 +111,10 @@ class PrivateWebView(toga.WebView):
                 def set_content(inner, root_url, content):
                     # Toga's large-content path writes HTML to its cache. Keep
                     # private documents in WebView memory, including custom
-                    # limits above its 2 MiB data-URL threshold.
+                    # limits above its 2 MiB data-URL threshold. Android sends a
+                    # page's console to the system log, so the page has none.
                     inner.loaded_future = None
-                    inner.native.loadDataWithBaseURL(root_url, content, "text/html", "utf-8", root_url)
+                    inner.native.loadDataWithBaseURL(root_url, silenced(content), "text/html", "utf-8", root_url)
 
             return PrivateBackend(interface=self)
         raise RuntimeError("This backend does not support a private WebView.")

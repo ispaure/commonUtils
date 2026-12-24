@@ -24,7 +24,7 @@ _installed = None
 
 
 def install_quiet_qt_messages():
-    """Drop only the HARMLESS warnings. Safe to call more than once."""
+    """Drop the HARMLESS warnings and web pages' console messages. Safe to call more than once."""
     global _installed
     if _installed is not None:
         return _installed
@@ -32,6 +32,10 @@ def install_quiet_qt_messages():
 
     def handler(kind, context, message):
         if kind == _api.QtMsgType.QtWarningMsg and message.startswith(HARMLESS):
+            return
+        if getattr(context, 'category', None) == 'js':
+            # A web page's console (QtWebEngine's "js" category) can quote the page's own,
+            # possibly private, content; pages that want their console override it themselves.
             return
         if previous is not None:
             previous(kind, context, message)

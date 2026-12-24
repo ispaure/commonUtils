@@ -88,3 +88,8 @@ Redaction removes credentials; privacy removes content a host marks private.
     logging it.
   - Remember that output a child process writes to an inherited descriptor bypasses Python's
     streams entirely.
+- Web pages have consoles of their own:
+  - The Qt application's message handler drops QtWebEngine's `js` messages. Pages that need
+    their console override `javaScriptConsoleMessage` themselves.
+  - Private Android WebViews load with their console silenced
+    ([native components](../../ui/native/native.md)).
