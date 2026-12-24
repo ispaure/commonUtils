@@ -50,6 +50,23 @@ class ArchiveRebuildingTests(unittest.TestCase):
             self.assertEqual(result.read('untouched'), b'payload')
             self.assertEqual(content_manifest(result), expected)
 
+    def test_duplicate_member_names_are_refused_without_naming_them(self):
+        import warnings
+        data = BytesIO()
+        with warnings.catch_warnings():
+            warnings.simplefilter('ignore')
+            with ZipFile(data, 'w') as archive:
+                archive.writestr('Sample Page.jpg', b'one')
+                archive.writestr('Sample Page.jpg', b'two')
+        data.seek(0)
+        with ZipFile(data) as original, ZipFile(BytesIO(), 'w') as output, \
+                warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter('always')
+            with self.assertRaises(ValueError) as raised:
+                rewrite_members(original, output, {'metadata': b'x'})
+        self.assertNotIn('Sample', str(raised.exception))
+        self.assertEqual(caught, [])
+
     def test_one_pass_include_selection_retains_every_selected_member(self):
         for factory in (tuple, list, iter):
             with self.subTest(factory=factory.__name__):

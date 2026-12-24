@@ -65,6 +65,10 @@ def member_plan(original, replacements, *, include=None, first=(), stored=()):
     ranks = {name: index for index, name in enumerate(first)}
     members = sorted(original.infolist(), key=lambda info: ranks.get(info.filename, len(ranks)))
     planned = set()
+    names = [info.filename for info in members]
+    if len(set(names)) != len(names):
+        # Rewriting would keep one copy of an ambiguous name, and zipfile warns with the name.
+        raise ValueError('The archive lists one member name more than once.')
     for info in members:
         name = info.filename
         if include is not None and name not in include:

@@ -368,7 +368,7 @@ class IndexCoordinator:
         try:
             self._run(cancelled, cache_factory)
         except Exception as error:
-            self.error = str(error)
+            self.error = type(error).__name__
             raise
 
     def _run(self, cancelled, cache_factory):
@@ -493,8 +493,10 @@ class IndexCoordinator:
         except sqlite3.OperationalError as error:
             if _busy(error):
                 raise  # Keep the durable receipt resumable after transient contention.
-            self._update(identity, state='error', error=str(error), message='Index unavailable')
+            # Job records outlive the run and an error's text names the files it failed on:
+            # they keep its kind only.
+            self._update(identity, state='error', error=type(error).__name__, message='Index unavailable')
         except Exception as error:
-            self._update(identity, state='error', error=str(error), message='Index unavailable')
+            self._update(identity, state='error', error=type(error).__name__, message='Index unavailable')
         else:
             self._update(identity, state='done', message='Saved progressive folder totals')

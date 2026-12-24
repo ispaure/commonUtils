@@ -164,7 +164,7 @@ are retried after takeover; terminal errors/partial attempts require a new reque
 Failed jobs, a stopped service and expired receipts raise `IndexUnavailableError`
 (an `OSError` subclass); filename preparation also raises it if its completed
 snapshot disappeared. Cancellation remains `OperationCancelled`. The receipt
-retains its diagnostic error, while cache-backed filename search falls back to
+retains its error's type, never its message, which would name files. Meanwhile, cache-backed filename search falls back to
 the provider for this availability failure or a SQLite error.
 
 Compatible active requests coalesce. Recursive initial discovery/full refresh can
