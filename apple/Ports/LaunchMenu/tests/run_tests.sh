@@ -24,5 +24,11 @@ xcrun -sdk iphoneos clang -std=c11 -target arm64-apple-ios16.0 $warn -Wpedantic 
 xcrun -sdk iphoneos clang++ -std=c++17 -target arm64-apple-ios16.0 $warn -Wpedantic $inc -c "$out/probe.cpp" -o "$out/probe.cpp.o"
 xcrun clang -std=c11 $warn -fsanitize=address,undefined $inc "$here/test_launch_layout.c" \
     "$ports/LaunchMenu/src/CULaunchLayout.c" -framework CoreGraphics -o "$out/test_launch_layout"
+xcrun clang -fobjc-arc -fmodules $warn -fsanitize=address,undefined $inc "$here/test_power_saving.m" \
+    -framework Foundation -o "$out/test_power_saving"
+"$out/test_power_saving"
 "$out/test_launch_layout"
+xcrun clang -fobjc-arc -fmodules $warn -fsanitize=address,undefined $inc "$here/test_power_saving.m" \
+    -framework Foundation -o "$out/test_power_saving"
+"$out/test_power_saving"
 echo "launch menu: all checks passed"

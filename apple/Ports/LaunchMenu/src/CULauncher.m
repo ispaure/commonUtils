@@ -3,6 +3,7 @@
 // The game's option set, palette and custom pages stay in the app.
 #import "CULauncher.h"
 #import "CUAudioSession.h"
+#import "CUPowerSaving.h"
 #import "CUSpatialAudio.h"
 #import "CUInputDevices.h"
 #import "CUMenuNavigation.h"
@@ -1224,7 +1225,7 @@ static id<CULauncherSavesEraser> CULauncherSavesEraser(void) {
 
 - (BOOL)showsCategory:(CUSettingsCategory)category {
     // "Display & Sound" always holds the shared Sound section (CUAudioSession.h).
-    if (category == CUSettingsCategoryDisplay && [self showsSilentModeSetting]) return YES;
+    if (category == CUSettingsCategoryDisplay && ([self showsSilentModeSetting] || [self showsPowerSavingSetting])) return YES;
     return ![self.delegate respondsToSelector:@selector(launcher:showsCategory:)] ||
         [self.delegate launcher:self showsCategory:category];
 }
@@ -1232,6 +1233,20 @@ static id<CULauncherSavesEraser> CULauncherSavesEraser(void) {
 - (BOOL)showsSilentModeSetting {
     return ![self.delegate respondsToSelector:@selector(launcherShowsSilentModeSetting:)] ||
         [self.delegate launcherShowsSilentModeSetting:self];
+}
+
+- (BOOL)showsPowerSavingSetting {
+    return [self.delegate respondsToSelector:@selector(launcherShowsPowerSavingSetting:)] &&
+        [self.delegate launcherShowsPowerSavingSetting:self];
+}
+
+// The Battery section (CUPowerSaving.h), before Sound, for apps that cap their frame rate with it.
+- (void)buildPowerSavingSection {
+    [self.builder section:@"Battery"];
+    [self.builder toggle:@"Save battery in Low Power Mode" key:CUPowerSavingKey];
+    // A fixed string, so translated ports can look it up: CUPowerSavingFrameRate is 30.
+    [self.builder note:@"On: while Low Power Mode is on, or the device is very warm, the game runs at 30 frames a "
+                        "second at most. It goes back to its own rate when they end."];
 }
 
 // The Sound section every port shows at the end of "Display & Sound".
@@ -1282,6 +1297,7 @@ static id<CULauncherSavesEraser> CULauncherSavesEraser(void) {
     if ([self showsSilentModeSetting]) draft[CUAudioPlaysInSilentModeKey] = @(CUAudioPlaysInSilentMode());
     if ([self showsSilentModeSetting] && CUSpatialAudioCurrentMode() == CUSpatialAudioModeApp)
         draft[CUSpatialAudioKey] = @(CUSpatialAudioEnabled());
+    if ([self showsPowerSavingSetting]) draft[CUPowerSavingKey] = @(CUPowerSavingEnabled());
     self.invalidOptions = invalid;
     self.draft = draft;
     if ([self.delegate respondsToSelector:@selector(launcher:didLoadDraft:)]) [self.delegate launcher:self didLoadDraft:draft];
@@ -1332,6 +1348,7 @@ static id<CULauncherSavesEraser> CULauncherSavesEraser(void) {
     [self.delegate launcher:self buildCategory:self.category builder:self.builder];
     // Every game that syncs saves with CloudSaves gets Erase Saved Games at the end of the page.
     if (self.category == CUSettingsCategoryProgression && self.offersEraseSavedGames) [self.builder eraseSavedGames];
+    if (self.category == CUSettingsCategoryDisplay && [self showsPowerSavingSetting]) [self buildPowerSavingSection];
     if (self.category == CUSettingsCategoryDisplay && [self showsSilentModeSetting]) [self buildSoundSection];
     if (!focus) {
         focus = self.selectedCategoryButton.accessibilityIdentifier;
@@ -1436,6 +1453,12 @@ static id<CULauncherSavesEraser> CULauncherSavesEraser(void) {
     if (spatial && ![spatial isEqual:self.savedOptions[CUSpatialAudioKey]]) {
         [NSUserDefaults.standardUserDefaults setBool:spatial.boolValue forKey:CUSpatialAudioKey];
         [NSNotificationCenter.defaultCenter postNotificationName:CUSpatialAudioDidChangeNotification object:nil];
+        changed = YES;
+    }
+    NSNumber *power = self.draft[CUPowerSavingKey];
+    if (power && ![power isEqual:self.savedOptions[CUPowerSavingKey]]) {
+        [NSUserDefaults.standardUserDefaults setBool:power.boolValue forKey:CUPowerSavingKey];
+        [NSNotificationCenter.defaultCenter postNotificationName:CUPowerSavingDidChangeNotification object:nil];
         changed = YES;
     }
     self.savedOptions = [self.draft copy];

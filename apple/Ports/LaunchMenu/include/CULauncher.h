@@ -138,6 +138,10 @@ CU_EXPORT NSArray<NSNumber *> *CUSettingsAllCategories(void);
 // Control Center switch, or "Spatial audio" when the app renders it). Return NO
 // only for an app that offers these choices elsewhere.
 - (BOOL)launcherShowsSilentModeSetting:(CULauncher *)launcher;
+// Show the shared "Save battery in Low Power Mode" setting (CUPowerSaving.h) in a
+// Battery section of "Display & Sound", before Sound (default: NO). Return YES
+// once the app caps its frame rate with CUPowerSavingFrameCap.
+- (BOOL)launcherShowsPowerSavingSetting:(CULauncher *)launcher;
 // The subtitle under a category in the single-column index.
 - (nullable NSString *)launcher:(CULauncher *)launcher summaryForCategory:(CUSettingsCategory)category;
 // Before each build of the home page (also when it returns from a pushed page

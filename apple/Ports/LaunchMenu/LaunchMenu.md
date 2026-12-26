@@ -18,7 +18,7 @@ and callbacks.
 | Touch | Touch style (movement, steering), aim, touch haptics; control positions are fixed per build (Input's touch layouts) |
 | Controller | Sticks, vibration, gyro, bindings |
 | Keyboard & mouse | Key bindings, mouse sensitivity |
-| Display & Sound | Resolution, frame rate, picture, external display; then the shared Sound section |
+| Display & Sound | Resolution, frame rate, picture, external display; then the shared Battery (opt-in) and Sound sections |
 | Accessibility | Text size, subtitles, motion, assists |
 | Saves & Progression | iCloud Saves, difficulty, unlocks, resets; ends with Erase Saved Games when the app uses CloudSaves |
 
@@ -147,6 +147,18 @@ up, the focused category is selected.
    dispatches that gamepad's input; `launcher:gamepadChanged:` follows a change of
    controller.
 
+An app that caps its frame rate with `CUPowerSaving.h` returns YES from
+`launcherShowsPowerSavingSetting:` (default NO), and "Display & Sound" gains a
+Battery section before Sound: "Save battery in Low Power Mode"
+(`CUPowerSavingKey`, on unless the player turns it off, also outside the store;
+a change posts `CUPowerSavingDidChangeNotification`). While it is on and Low
+Power Mode is on, or the thermal state is serious or critical,
+`CUPowerSavingFrameCap(wanted)` gives at most `CUPowerSavingFrameRate` (30); the
+app applies it where it sets its frame rate and again from
+`CUPowerSavingObserve`'s block. iOS does not slow a game down in Low Power Mode
+by itself: it only holds a ProMotion screen at 60 Hz. Translated ports add
+"Battery", "Save battery in Low Power Mode" and its footnote to their strings table.
+
 The connected-input line uses `+[CUInputDevices statusStringWithStrings:]`, so
 the launcher never creates the Input module's shared monitor and an app's own
 GCMouse handlers stay attached.
@@ -168,6 +180,6 @@ are English keys too (`CUSettingsCategoryTitle`).
 ## Verification
 
 `tests/run_tests.sh <out>` compiles the module for iOS device and Simulator with
-warnings as errors, includes the headers from C and C++, and runs the layout host
-test. Screens need a manual or UI-test check in the adopting app, for example its
+warnings as errors, includes the headers from C and C++, and runs the layout and
+power-saving host tests. Screens need a manual or UI-test check in the adopting app, for example its
 own launcher UI tests.
