@@ -207,6 +207,9 @@ Hosts may set `workspace_publish_menus=True` to publish attached views in the
 window header on Windows/Linux as well, hiding the embedded source bar. Optional
 `workspace_menu_actions` are prepended without duplicating identical QAction
 instances, so application navigation remains present across document contexts.
+Call `workspace_menus.use_tab_menu(document)` after building its menu to keep
+it in the document pane on Windows and Linux, including during docking and
+tab transfers. Each visible pane then displays its own actions.
 The `workspace_menu_document()` provider is authoritative during immediate and
 deferred publication, preventing inactive workspaces from replacing active menus.
 On macOS, switching action sets recreates the native menu-bar mapping, including

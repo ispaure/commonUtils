@@ -44,7 +44,7 @@ class BrowserViews(qt.QStackedWidget):
         self._column_last_selection = None
         self.tree = tree
         self.tree.expanded.connect(self._expanded)
-        self.covers = CoverModel(model, self)
+        self.covers = CoverModel(model, self, request_from_data=False)
         # The list owns the initial sort. Sort tiles when the user opens them.
         self.covers.sort(-1)
         self.tiles = ResponsiveTileView()

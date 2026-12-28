@@ -23,7 +23,7 @@ class CoverModel(ByteSortModel):
     cover_requested = qt.Signal(object)
     first_uncached_tile = qt.Signal()
 
-    def __init__(self, source, parent=None):
+    def __init__(self, source, parent=None, *, request_from_data=True):
         super().__init__(source, parent)
         self.sort(0, qt.Qt.SortOrder.AscendingOrder)
         self.icons = OrderedDict()
@@ -36,6 +36,7 @@ class CoverModel(ByteSortModel):
         self.snapshots = {}
         self.defer_requests = False
         self._waiting_for_first_tile = False
+        self.request_from_data = request_from_data
         source.modelReset.connect(self.clear_cache)
         source.dataChanged.connect(self._source_changed)
         if hasattr(source, 'snapshot_changed'):
@@ -71,6 +72,19 @@ class CoverModel(ByteSortModel):
     def defer_uncached_covers(self):
         self.defer_requests = self._waiting_for_first_tile = True
 
+    def request_cover(self, index):
+        source = self.mapToSource(index)
+        path = source.data(BrowseRole.Identity)
+        if path in self.icons or path in self.requested:
+            return
+        if self.defer_requests:
+            if self._waiting_for_first_tile and not source.data(BrowseRole.Container):
+                self._waiting_for_first_tile = False
+                self.first_uncached_tile.emit()
+        elif source.data(BrowseRole.Thumbnail):
+            self.requested.add(path)
+            self.cover_requested.emit(path)
+
     def data(self, index, role=qt.Qt.ItemDataRole.DisplayRole):
         if role == qt.Qt.ItemDataRole.DecorationRole and index.column() == 0:
             source = self.mapToSource(index)
@@ -78,13 +92,8 @@ class CoverModel(ByteSortModel):
             if path in self.icons:
                 self.icons.move_to_end(path)
                 return self.icons[path]
-            if self.defer_requests:
-                if self._waiting_for_first_tile and not source.data(BrowseRole.Container):
-                    self._waiting_for_first_tile = False
-                    self.first_uncached_tile.emit()
-            elif path not in self.requested and source.data(BrowseRole.Thumbnail):
-                self.requested.add(path)
-                self.cover_requested.emit(path)
+            if self.request_from_data:
+                self.request_cover(index)
         value = super().data(index, role)
         if role == qt.Qt.ItemDataRole.DecorationRole and index.column() == 0 and (value is None or value.isNull()):
             source = self.mapToSource(index)

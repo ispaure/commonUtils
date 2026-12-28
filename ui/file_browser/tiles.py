@@ -61,6 +61,9 @@ class TileDelegate(FilenameEditorMixin, qt.QStyledItemDelegate):
                 painter.setPen(qt.QColor('white'))
                 painter.drawText(badge, qt.Qt.AlignmentFlag.AlignCenter, text)
                 painter.restore()
+        # The layout engine also queries decorations for offscreen cells.
+        # Admit thumbnail work only after Qt paints a visible tile.
+        index.model().request_cover(index)
 
     def initStyleOption(self, option, index):
         super().initStyleOption(option, index)
@@ -108,6 +111,7 @@ class ResponsiveTileView(qt.QListView):
         self.folder_icon_size = qt.QSize(71, 71)
         self.folders_only = None
         self.fitting = False
+        self.setUniformItemSizes(True)
         self.setSpacing(0)
         self.setVerticalScrollBarPolicy(qt.Qt.ScrollBarPolicy.ScrollBarAlwaysOn)
         self.setHorizontalScrollBarPolicy(qt.Qt.ScrollBarPolicy.ScrollBarAlwaysOff)

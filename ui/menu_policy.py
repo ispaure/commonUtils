@@ -66,6 +66,11 @@ class MenuPolicy(qt.QObject):
             source = getattr(bar, '_workspace_menu_source', False)
             if getattr(bar.parent(), '_workspace_menu_context', None) is not None:
                 continue
+            if getattr(bar, '_workspace_tab_menu', False):
+                bar.setNativeMenuBar(False)
+                if restore_sources:
+                    bar.setVisible(bool(bar.actions()))
+                continue
             bar.setNativeMenuBar(self.native and not source)
             if restore_sources and source and not self.native:
                 host = bar.window()

@@ -122,10 +122,23 @@ def sync_native_menus(container, document=None):
     context.schedule()
 
 
+def use_tab_menu(document):
+    """Keep a document's menu bar in its pane on desktops with in-window menus."""
+    if sys.platform != 'darwin' and isinstance(document, qt.QMainWindow):
+        bar = document.menuBar()
+        bar._workspace_tab_menu = True
+        bar.setNativeMenuBar(False)
+        bar.setVisible(bool(bar.actions()))
+
+
 def _apply_menus(container, document=None):
     if not isinstance(container, qt.QMainWindow):
         return
     native = _native()
+    source = document.menuBar() if isinstance(document, qt.QMainWindow) and isValid(document) else None
+    if source is not None and getattr(source, '_workspace_tab_menu', False):
+        source.setVisible(bool(source.actions()))
+        source = None
     # Attached views keep their in-page menus on Windows/Linux. Detached
     # containers expose the active document's menus in their own header.
     if (not native and not getattr(container, 'workspace_publish_menus', False)
@@ -140,17 +153,16 @@ def _apply_menus(container, document=None):
                     bar.addAction(action)
         bar.setNativeMenuBar(False)
         bar.setVisible(bool(bar.actions()))
-        if isinstance(document, qt.QMainWindow) and isValid(document):
-            document.menuBar()._workspace_menu_source = True
-            document.menuBar().setNativeMenuBar(False)
-            document.menuBar().show()
+        if source is not None:
+            source._workspace_menu_source = True
+            source.setNativeMenuBar(False)
+            source.show()
         return
     bar = container.menuBar()
     if not hasattr(container, '_workspace_base_menus'):
         container._workspace_base_menus = list(bar.actions())
     actions = container._workspace_base_menus
-    if isinstance(document, qt.QMainWindow) and isValid(document):
-        source = document.menuBar()
+    if source is not None:
         source._workspace_menu_source = True
         source.setNativeMenuBar(False)
         source.hide()
