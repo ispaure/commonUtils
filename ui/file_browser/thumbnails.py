@@ -21,6 +21,7 @@ from .model import ByteSortModel
 
 class CoverModel(ByteSortModel):
     cover_requested = qt.Signal(object)
+    first_uncached_tile = qt.Signal()
 
     def __init__(self, source, parent=None):
         super().__init__(source, parent)
@@ -33,6 +34,8 @@ class CoverModel(ByteSortModel):
         self.resolutions = {}
         self.epoch = 0
         self.snapshots = {}
+        self.defer_requests = False
+        self._waiting_for_first_tile = False
         source.modelReset.connect(self.clear_cache)
         source.dataChanged.connect(self._source_changed)
         if hasattr(source, 'snapshot_changed'):
@@ -65,17 +68,23 @@ class CoverModel(ByteSortModel):
 
     data_roles = frozenset({qt.Qt.ItemDataRole.DecorationRole})
 
+    def defer_uncached_covers(self):
+        self.defer_requests = self._waiting_for_first_tile = True
+
     def data(self, index, role=qt.Qt.ItemDataRole.DisplayRole):
         if role == qt.Qt.ItemDataRole.DecorationRole and index.column() == 0:
             source = self.mapToSource(index)
             path = source.data(BrowseRole.Identity)
-            if source.data(BrowseRole.Thumbnail):
-                if path in self.icons:
-                    self.icons.move_to_end(path)
-                    return self.icons[path]
-                if path not in self.requested:
-                    self.requested.add(path)
-                    self.cover_requested.emit(path)
+            if path in self.icons:
+                self.icons.move_to_end(path)
+                return self.icons[path]
+            if self.defer_requests:
+                if self._waiting_for_first_tile and not source.data(BrowseRole.Container):
+                    self._waiting_for_first_tile = False
+                    self.first_uncached_tile.emit()
+            elif path not in self.requested and source.data(BrowseRole.Thumbnail):
+                self.requested.add(path)
+                self.cover_requested.emit(path)
         value = super().data(index, role)
         if role == qt.Qt.ItemDataRole.DecorationRole and index.column() == 0 and (value is None or value.isNull()):
             source = self.mapToSource(index)

@@ -887,6 +887,17 @@ class LocalImagePreviewTests(QtTestCase):
         data = loader((32, 32), lambda: False)
         decoded = qt.QImage.fromData(data)
         self.assertEqual((decoded.width(), decoded.height()), (32, 16))
+        views = self.browser.views
+        # Keep the paint/thumbnail handoff under test control.
+        views.cover_start.setInterval(30000)
+        self.browser.view_selector.setCurrentIndex(1)
+        self.wait_until(views.cover_start.isActive)
+        self.assertNotIn(path, views.covers.requested)
+        self.assertFalse(views.cover_busy)
+        views.cover_start.stop()
+        views.cover_start.timeout.emit()
+        self.wait_until(lambda: path in views.covers.icons)
+        self.browser.view_selector.setCurrentIndex(0)
         self.browser.load(File(path))
         self.wait()
         self.assertFalse(self.browser.cover_pixmap.isNull())

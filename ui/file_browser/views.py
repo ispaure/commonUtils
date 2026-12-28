@@ -65,6 +65,11 @@ class BrowserViews(qt.QStackedWidget):
             self.columns.setModel(model)
             self.columns.setColumnWidths([240, 240, 240, 240])
         self.cover_queue = deque()
+        self.cover_start = qt.QTimer(self)
+        self.cover_start.setSingleShot(True)
+        self.cover_start.setInterval(120)
+        self.cover_start.timeout.connect(self._resume_new_covers)
+        self.covers.first_uncached_tile.connect(self.cover_start.start)
         self.cover_busy = False
         self.cover_jobs = {}
         self.thumbnail_workers = 2
@@ -256,6 +261,7 @@ class BrowserViews(qt.QStackedWidget):
     def set_root(self, path):
         if self._handled_directory(path):
             return
+        self._defer_new_covers()
         self.root = path
         index = self.model.browse_root_index(path)
         for view in self.navigation_views:
@@ -296,6 +302,8 @@ class BrowserViews(qt.QStackedWidget):
                 selected = selected or [focus]
         if directory != self.root:
             self.set_root(directory)
+        elif (mode == 1) != (self.currentIndex() == 1):
+            self._defer_new_covers()
         self.covers.sort(0 if mode == 1 else -1)
         self.setCurrentIndex(mode)
         if mode == 3:
@@ -338,6 +346,17 @@ class BrowserViews(qt.QStackedWidget):
 
     def _refresh_badges(self):
         if not self.closing and self.isVisible() and self.currentIndex() == 1:
+            self.tiles.viewport().update()
+
+    def _defer_new_covers(self):
+        self.cover_start.stop()
+        self.covers.requested.difference_update(self.cover_queue)
+        self.cover_queue.clear()
+        self.covers.defer_uncached_covers()
+
+    def _resume_new_covers(self):
+        if not self.closing and self.currentIndex() == 1:
+            self.covers.defer_requests = False
             self.tiles.viewport().update()
 
     def _request_cover(self, path):
@@ -406,6 +425,7 @@ class BrowserViews(qt.QStackedWidget):
     def stop(self):
         self.closing = True
         self.badge_timer.stop()
+        self.cover_start.stop()
         self.cover_queue.clear()
         self.cover_cancelled.set()
         self.covers.icons.clear()
