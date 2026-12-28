@@ -18,7 +18,9 @@ from pathlib import Path
 import stat
 import sys
 from .. import pyside as qt
+from ..entry_views import value_less
 from ...filesystem.directories import Directory
+from ...filesystem.traversal import natural_path_key
 from ...formats.registry import file_types, object_from_path
 from ...filesystem import format_size, format_datetime
 from ...filesystem.transfers import validate_name
@@ -153,7 +155,7 @@ class BrowserFileSystemModel(qt.QFileSystemModel):
         return 0 if rows and self._managed_directory(parent) else rows
 
     def canFetchMore(self, parent):
-        return False if self._managed_directory(parent) else super().canFetchMore(parent)
+        return super().canFetchMore(parent) and not self._managed_directory(parent)
 
     def fetchMore(self, parent):
         if not self._managed_directory(parent):
@@ -273,23 +275,23 @@ class BrowserFileSystemModel(qt.QFileSystemModel):
             if role == BrowseRole.Revision:
                 return None
         if index.isValid() and role == qt.Qt.ItemDataRole.DisplayRole:
-            item = self.item(index)
             if index.column() == 0:
-                return item.name if isinstance(item, Directory) else item.file_name
+                return self.fileName(index)
             if index.column() == 1:
-                if isinstance(item, Directory):
+                info = self.fileInfo(index)
+                if self.isDir(index):
                     if self.network_location: return '—'
-                    stats = self.folder_totals.get(item.path)
-                    if self._this_turn(('symlink', item.path), item.path.is_symlink):
+                    stats = self.folder_totals.get(self.browse_identity(index))
+                    if info.isSymLink():
                         return '—'
                     return (('≥ ' if not stats.complete else '') + format_size(stats.size)) if stats is not None else '…'
-                return format_size(item.size) if item.size is not None else '—'
+                return format_size(self.size(index)) if info.exists() else '—'
             if index.column() == 3:
-                modified = self._this_turn(('modified', item.path), lambda: item.modified_time)
-                if modified is not None:
-                    return format_datetime(modified)
+                modified = self.lastModified(index)
+                if modified.isValid():
+                    return format_datetime(modified.toPython())
         if index.isValid() and index.column() == 1 and role == qt.Qt.ItemDataRole.ToolTipRole:
-            if isinstance(self.item(index), Directory):
+            if self.isDir(index):
                 if self.network_location: return 'Folder sizes disabled for network drives'
                 stats = self.folder_totals.get(Path(self.filePath(index)))
                 state = ('Incomplete / calculating' if not stats.complete else 'Cached; checking for changes'
@@ -400,7 +402,6 @@ class ByteSortModel(qt.QSortFilterProxyModel):
         key = qt.QPersistentModelIndex(index)
         cached = self._sort_values.get(key)
         if cached is None:
-            from ...filesystem.traversal import natural_path_key
             column = index.column()
             name = (self._native_name(index) if self._native_name is not None
                     else str(index.siblingAtColumn(0).data()))
@@ -426,7 +427,6 @@ class ByteSortModel(qt.QSortFilterProxyModel):
         return self.filesystem.data(index, BrowseRole.SortValue)
 
     def lessThan(self, left, right):
-        from ..entry_views import value_less
         left_values, right_values = self._sort_data(left), self._sort_data(right)
         if left.column() == 0:
             a, b = left_values[0], right_values[0]

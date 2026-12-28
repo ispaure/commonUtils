@@ -123,7 +123,8 @@ class ResponsiveTileView(qt.QListView):
 
     def _contents_changed(self, *args):
         self.folders_only = None
-        self.fit_grid()
+        if self.isVisible():
+            self.fit_grid()
 
     def setRootIndex(self, index):
         super().setRootIndex(index)

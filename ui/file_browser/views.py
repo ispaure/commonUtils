@@ -45,6 +45,8 @@ class BrowserViews(qt.QStackedWidget):
         self.tree = tree
         self.tree.expanded.connect(self._expanded)
         self.covers = CoverModel(model, self)
+        # The list owns the initial sort. Sort tiles when the user opens them.
+        self.covers.sort(-1)
         self.tiles = ResponsiveTileView()
         self.tiles.setModel(self.covers)
         self.tiles.setViewMode(qt.QListView.ViewMode.IconMode)
@@ -294,6 +296,7 @@ class BrowserViews(qt.QStackedWidget):
                 selected = selected or [focus]
         if directory != self.root:
             self.set_root(directory)
+        self.covers.sort(0 if mode == 1 else -1)
         self.setCurrentIndex(mode)
         if mode == 3:
             self.storage.set_chart_mode(chart_mode)

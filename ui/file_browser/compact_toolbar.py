@@ -4,7 +4,7 @@ from .. import pyside as qt
 
 
 class CompactBrowserToolbar(qt.QObject):
-    def __init__(self, browser):
+    def __init__(self, browser, *, include_view_modes=True):
         super().__init__(browser)
         self.browser = browser
         self.row = row = browser.workspace_controls
@@ -33,11 +33,12 @@ class CompactBrowserToolbar(qt.QObject):
         menu = qt.QMenu(self.more)
         self.more.setMenu(menu)
         row.insertWidget(index + 1, self.more)
-        for mode, button in selector.buttons.items():
-            action = menu.addAction(button.toolTip(), lambda checked=False, mode=mode: selector.setCurrentIndex(mode))
-            action.setCheckable(True)
-            menu.aboutToShow.connect(lambda mode=mode, action=action, button=button:
-                                     self._update_action(action, selector.currentIndex() == mode, button.isEnabled()))
+        if include_view_modes:
+            for mode, button in selector.buttons.items():
+                action = menu.addAction(button.toolTip(), lambda checked=False, mode=mode: selector.setCurrentIndex(mode))
+                action.setCheckable(True)
+                menu.aboutToShow.connect(lambda mode=mode, action=action, button=button:
+                                         self._update_action(action, selector.currentIndex() == mode, button.isEnabled()))
         if preview is not None:
             action = menu.addAction('Selection Preview', preview.toggle)
             action.setCheckable(True)
