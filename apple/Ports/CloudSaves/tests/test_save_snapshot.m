@@ -54,6 +54,14 @@ static void TestChoose(void) {
     CHECK(cu_save_choose("a", true, "r", NULL) == CU_SAVE_ACTION_CHOOSE);
     CHECK(cu_save_choose("a", true, "r", "z") == CU_SAVE_ACTION_CHOOSE);
 
+    // An upload whose answer was lost: did it arrive?
+    CHECK(cu_save_base("r", "b", NULL) == CU_SAVE_BASE_LAST_SYNC);
+    CHECK(cu_save_base("b", "b", "u") == CU_SAVE_BASE_LAST_SYNC);
+    CHECK(cu_save_base(NULL, NULL, "u") == CU_SAVE_BASE_LAST_SYNC);
+    CHECK(cu_save_base("u", "b", "u") == CU_SAVE_BASE_UPLOAD);
+    CHECK(cu_save_base("u", NULL, "u") == CU_SAVE_BASE_UPLOAD);
+    CHECK(cu_save_base("r", "b", "u") == CU_SAVE_BASE_UNKNOWN);
+
     // The restore offer: an empty device, with saves in a record that is not an erase.
     CHECK(cu_save_offer(false, false, true, true, false) == CU_SAVE_OFFER_RECORD);
     CHECK(cu_save_offer(false, false, true, false, false) == CU_SAVE_OFFER_NONE);      // nothing to restore

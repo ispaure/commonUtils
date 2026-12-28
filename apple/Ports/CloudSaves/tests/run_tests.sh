@@ -1,12 +1,14 @@
 #!/bin/sh
 # Compile-checks CloudSaves for iOS device and Simulator, checks its headers
 # from C and C++, and runs the snapshot host test on macOS.
-# Usage: CloudSaves/tests/run_tests.sh <output dir>
+# With a booted Simulator's UDID, also runs the quiet-sync test there: two
+# devices sharing one simulated iCloud.
+# Usage: CloudSaves/tests/run_tests.sh <output dir> [Simulator UDID]
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 ports=$(cd "$here/../.." && pwd)
 core=$(cd "$ports/../../ports" && pwd)   # the platform-neutral C core
-out=${1:?usage: run_tests.sh <output dir>}
+out=${1:?usage: run_tests.sh <output dir> [Simulator UDID]}
 mkdir -p "$out"
 inc="-I$core/Common/include -I$ports/CloudSaves/include"
 warn="-Wall -Wextra -Werror"
@@ -26,4 +28,8 @@ xcrun clang -fobjc-arc -fmodules $warn -fsanitize=address,undefined $inc \
     "$here/test_save_snapshot.m" "$ports/CloudSaves/src/CUSaveSnapshot.m" "$ports/CloudSaves/src/cu_save_choose.c" \
     -framework Foundation -o "$out/test_save_snapshot"
 "$out/test_save_snapshot"
+xcrun -sdk iphonesimulator clang -fobjc-arc -fmodules -target arm64-apple-ios16.0-simulator $warn $inc \
+    "$here/test_quiet_sync.m" "$ports"/CloudSaves/src/*.m "$ports/CloudSaves/src/cu_save_choose.c" \
+    -framework CloudKit -framework UIKit -framework QuartzCore -o "$out/test_quiet_sync"
+if [ -n "${2:-}" ]; then xcrun simctl spawn "$2" "$out/test_quiet_sync"; else echo "quiet sync: built, not run (no Simulator given)"; fi
 echo "cloud saves: all checks passed"

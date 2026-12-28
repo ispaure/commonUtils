@@ -39,6 +39,14 @@ NS_ASSUME_NONNULL_BEGIN
 typedef CUSaveFiles *_Nullable (^CUSaveMerge)(CUSaveFiles *local, NSDate *_Nullable localDate,
                                               CUSaveFiles *remote, NSDate *_Nullable remoteDate);
 
+// The same, also given `base`: the copy both had when they last synced, so the
+// game can tell what each side added from what it removed or spent on purpose.
+// nil when there is none or it is not certain (a first sync, an emptied copy):
+// then combine without losing anything either copy has.
+typedef CUSaveFiles *_Nullable (^CUSaveMergeWithBase)(CUSaveFiles *local, NSDate *_Nullable localDate,
+                                                      CUSaveFiles *remote, NSDate *_Nullable remoteDate,
+                                                      CUSaveFiles *_Nullable base);
+
 @interface CUCloudSavesConfiguration : NSObject
 + (instancetype)configurationWithSaveRoot:(NSURL *)root layout:(id<CUSaveLayout>)layout;
 
@@ -134,6 +142,18 @@ typedef CUSaveFiles *_Nullable (^CUSaveMerge)(CUSaveFiles *local, NSDate *_Nulla
 // one kept as "Previous sync") and uploaded. nil (default): the player chooses.
 // Used only when the sync may restore (`canRestore`); otherwise it asks.
 @property(nonatomic, copy, nullable) CUSaveMerge merge;
+// Optional, instead of `merge`: the last synced copy is then kept in the
+// backups folder ("Last sync.plist") and passed as the base.
+@property(nonatomic, copy, nullable) CUSaveMergeWithBase mergeWithBase;
+// Optional: for games that read their saves again whenever told to, so a sync
+// can install while they run (-syncQuietlyFrom:, and uploads that find a newer
+// iCloud copy). `savesInstalled` runs right after a sync replaced the files,
+// before anything else on the main thread: read them again there.
+// `savesWillBeRead` runs before a sync reads them: write what is only in
+// memory. What the player does during the sync is combined too, so set one of
+// the merge blocks with it. Main thread.
+@property(nonatomic, copy, nullable) void (^savesInstalled)(void);
+@property(nonatomic, copy, nullable) void (^savesWillBeRead)(void);
 @property(nonatomic, copy, nullable) void (^log)(NSString *message);  // default NSLog
 @end
 
@@ -165,6 +185,15 @@ typedef CUSaveFiles *_Nullable (^CUSaveMerge)(CUSaveFiles *local, NSDate *_Nulla
 // without an account, offline, in a build not signed for the container, after
 // a fresh start or erase on this device, or when `canRestore` is NO.
 - (void)beforePlayFrom:(UIViewController *)presenter canRestore:(BOOL)canRestore proceed:(void (^)(void))proceed;
+// The same sync, in the background while the game runs, for games that set
+// `savesInstalled`: no progress and no error messages (a failure is logged and
+// tried again). It only asks what a sync can't decide: the restore offer of an
+// empty device, an erase on another device, two copies the game can't combine;
+// and only if `presenter` shows nothing else then, otherwise the next sync asks.
+- (void)syncQuietlyFrom:(nullable UIViewController *)presenter;
+// Sync stopped until the player looks at it (-manageFrom:, Sync Now): the
+// iCloud account changed, or a question went unanswered.
+@property(nonatomic, readonly) BOOL needsReview;
 // The "Erase Saved Games" button: confirms (then, with iCloud in the build,
 // asks whether iCloud's copy goes too), then resets the game's data on
 // this device to a fresh install (saves and the game's own settings; see

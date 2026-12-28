@@ -38,6 +38,34 @@ sets `followsAccountChanges` and the new account's first sync compares the saves
 without a baseline. A download installs only before the
 game has read its saves (`canRestore`); otherwise it waits for the next launch.
 
+## Syncing while the game runs
+
+A game that can read its saves again at any time sets `savesInstalled` (called right
+after a sync replaced the files: read them again there, at once) and, when it keeps
+progress in memory, `savesWillBeRead` (write it). It then calls `syncQuietlyFrom:` at
+launch and on coming back instead of `beforePlayFrom:`: nothing waits and nothing shows,
+failures are logged and tried again, and only what a sync can't decide is asked (the
+restore offer, an erase on another device, copies the game can't combine). Uploads while
+playing install a newer iCloud copy too. What the player does during a sync is combined,
+never replaced, so such a game sets a merge block. `needsReview` says that sync waits
+for the player (`manageFrom:`).
+
+**Merging with a base.** With two copies alone, a merge can't tell what one device
+removed from what the other added. `mergeWithBase` also gets the copy both last had in
+common, kept as *Last sync.plist* in the backups folder, so counts can be added up
+(mine + theirs - base) and removals followed. The base is nil, and the merge must then
+lose nothing (for example keep the higher count), when:
+
+- the devices never synced with each other, or the kept copy is missing or not the one
+  the baseline names;
+- one side holds no saves (an emptied device takes nothing away from iCloud);
+- an upload ended without an answer (*Uploading.plist*) and another device synced since,
+  so nobody can tell whether it arrived. When iCloud holds exactly that upload, it did,
+  and becomes the base (`cu_save_base`).
+
+After combining, iCloud's copy becomes the base before the upload, so a failed upload
+never adds the same changes twice.
+
 ## Restore offer and erasing
 
 Every game gets this by moving its commonUtils pin, as long as it calls
@@ -197,6 +225,8 @@ instead of CloudKit (Simulator builds only), and
 | `simulatedCloudDirectory` | nil | Simulator builds only: a folder stands in for CloudKit (UI tests) |
 | `uploadInterval`, `retryDelay` | 10 s, 30 s | |
 | `merge` | nil | combine both copies instead of asking, for saves that can be combined (result lists, newest settings); only when the sync may restore |
+| `mergeWithBase` | nil | instead of `merge`: also gets the last synced copy ([above](#syncing-while-the-game-runs)) |
+| `savesInstalled`, `savesWillBeRead` | nil | the game reads its saves again at any time, and writes what it holds in memory: allows `syncQuietlyFrom:` |
 | `settleInterval` | 0 | a background upload waits until every synced file has been unchanged this long (for example 2 s for saves that are rewritten in place) |
 | `log` | `NSLog` | |
 
@@ -219,9 +249,11 @@ every device. Dates never enter the digest.
 
 ## Verification
 
-`tests/run_tests.sh <out>` compiles for iOS device and Simulator with warnings as
+`tests/run_tests.sh <out> [Simulator UDID]` compiles for iOS device and Simulator with warnings as
 errors, includes the headers from C and C++, and runs the snapshot host test on
 macOS (decision table, restore offer, digest vector, archive limits, layout
-capture, installs and backups, erasing and the fresh-start marker). The prompts
+capture, installs and backups, erasing and the fresh-start marker). With a booted Simulator it also runs two devices
+sharing one simulated iCloud through quiet syncs: both adding and taking, lost upload
+answers, playing during a sync, an emptied device. The prompts
 themselves are checked in a game's Simulator UI test with
 `simulatedCloudDirectory`.

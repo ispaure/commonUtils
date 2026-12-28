@@ -24,6 +24,11 @@ CUSaveOffer cu_save_offer(bool has_local, bool fresh_start, bool can_restore, bo
     return record_has_saves ? CU_SAVE_OFFER_RECORD : CU_SAVE_OFFER_NONE;
 }
 
+CUSaveBase cu_save_base(const char *remote, const char *base, const char *uploading) {
+    if (!uploading || (!remote && !base) || same(remote, base)) return CU_SAVE_BASE_LAST_SYNC;
+    return same(remote, uploading) ? CU_SAVE_BASE_UPLOAD : CU_SAVE_BASE_UNKNOWN;
+}
+
 CUSaveStep cu_save_step(CUSaveSyncState s) {
     const bool unseen_erase = s.erased_at > 0 && s.erased_at > s.seen_erased_at;
     if (s.remote && !same(s.local, s.remote)) {

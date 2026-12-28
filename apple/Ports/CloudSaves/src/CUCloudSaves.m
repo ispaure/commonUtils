@@ -766,7 +766,13 @@ static CUCloudSaves *sharedSync;
 @property(nonatomic, copy, nullable) BOOL (^afterSync)(NSError **error);
 @property(nonatomic, copy, nullable) CUSaveVersions *lastVersions;
 @property(nonatomic, strong, nullable) NSUUID *request;
-@property(nonatomic) BOOL canRestore, needsReview, checkedAvailability, available, simulated;
+// A sync the player didn't ask for (-syncQuietlyFrom:), and whether it had to ask them something.
+@property(nonatomic) BOOL quietly, asked;
+// This device's saves when the sync read them, and the copy it last synced (mergeWithBase).
+@property(nonatomic, copy, nullable) NSString *localDigest;
+@property(nonatomic, copy, nullable) CUSaveFiles *baseFiles;
+@property(nonatomic, readwrite) BOOL needsReview;
+@property(nonatomic) BOOL canRestore, checkedAvailability, available, simulated;
 @property(nonatomic, readwrite) BOOL playStarted;
 @property(nonatomic) CFTimeInterval nextCheck;
 @property(nonatomic) UIBackgroundTaskIdentifier backgroundTask;
@@ -908,6 +914,7 @@ static CUCloudSaves *sharedSync;
 
 - (CUSaveFiles *)captureLocal:(CUSaveVersions **)versionsOut error:(NSError **)error {
     CUCloudSavesConfiguration *config = self.configuration;
+    if (config.savesWillBeRead) config.savesWillBeRead();
     CUSaveVersions *versions = [config.layout versionsAtRoot:config.saveRoot error:error];
     CUSaveFiles *files = versions ? [config.layout captureAtRoot:config.saveRoot versions:versions
         limit:config.maxArchiveBytes error:error] : nil;
@@ -928,6 +935,80 @@ static CUCloudSaves *sharedSync;
     if (![config.layout respondsToSelector:@selector(hasSavesInFiles:)]) return NO;
     CUSaveFiles *files = [self captureLocal:NULL error:nil];
     return files && ![self filesHoldSaves:files];
+}
+
+#pragma mark The last synced copy
+
+- (NSURL *)syncedCopyNamed:(NSString *)name {
+    CUCloudSavesConfiguration *config = self.configuration;
+    NSURL *root = config.saveRoot.URLByStandardizingPath;
+    NSURL *folder = config.installOptions.backupsDirectory ?: [root.URLByDeletingLastPathComponent
+        URLByAppendingPathComponent:[root.lastPathComponent stringByAppendingString:@" Backups"] isDirectory:YES];
+    return [folder URLByAppendingPathComponent:name];
+}
+
+- (NSURL *)lastSyncURL { return [self syncedCopyNamed:@"Last sync.plist"]; }
+- (NSURL *)uploadingURL { return [self syncedCopyNamed:@"Uploading.plist"]; }
+- (NSString *)uploadingKey { return [self.baselineKey stringByAppendingString:@"Uploading"]; }
+
+- (void)keepCopy:(CUSaveFiles *)files at:(NSURL *)url {
+    CUCloudSavesConfiguration *config = self.configuration;
+    NSFileManager *manager = NSFileManager.defaultManager;
+    NSError *error = nil;
+    [manager createDirectoryAtURL:url.URLByDeletingLastPathComponent withIntermediateDirectories:YES attributes:nil error:nil];
+    [manager removeItemAtURL:url error:nil];
+    if (![config.codec writeFiles:files toURL:url limit:config.maxArchiveBytes error:&error])
+        [self log:[NSString stringWithFormat:@"iCloud saves: synced copy not kept: %@", error.localizedDescription]];
+}
+
+// The copy at `url`, only if it is the one with `digest`: an interrupted write can leave another.
+- (CUSaveFiles *)copyAt:(NSURL *)url digest:(NSString *)digest {
+    CUCloudSavesConfiguration *config = self.configuration;
+    if (!digest || ![NSFileManager.defaultManager fileExistsAtPath:url.path]) return nil;
+    CUSaveFiles *files = [config.codec readURL:url limit:config.maxArchiveBytes error:nil];
+    return files && [[config.codec digestOfFiles:files] isEqual:digest] ? files : nil;
+}
+
+// What this device now has in common with iCloud.
+- (void)rememberSync:(CUSaveFiles *)files digest:(NSString *)digest account:(NSString *)account
+            erasedAt:(nullable NSDate *)erasedAt {
+    if (self.configuration.mergeWithBase) [self keepCopy:files at:self.lastSyncURL];
+    NSMutableDictionary *baseline = [NSMutableDictionary dictionaryWithDictionary:@{@"account":account, @"digest":digest}];
+    if (erasedAt) baseline[@"erasedAt"] = erasedAt;
+    [NSUserDefaults.standardUserDefaults setObject:baseline forKey:self.baselineKey];
+    [self forgetUpload];
+}
+
+- (void)forgetUpload {
+    if (!self.configuration.mergeWithBase) return;
+    [NSUserDefaults.standardUserDefaults removeObjectForKey:self.uploadingKey];
+    [NSFileManager.defaultManager removeItemAtURL:self.uploadingURL error:nil];
+}
+
+// Finds the copy to compare both sides with. An upload whose answer was lost may have reached iCloud: its changes
+// must then not count as this device's again. Returns the base's digest.
+- (NSString *)findBase:(NSString *)base account:(NSString *)account remote:(CKRecord *)remote {
+    self.baseFiles = nil;
+    if (!self.configuration.mergeWithBase) return base;
+    NSDictionary *upload = [NSUserDefaults.standardUserDefaults dictionaryForKey:self.uploadingKey];
+    NSString *uploading = [upload[@"account"] isEqual:account] && [upload[@"digest"] isKindOfClass:NSString.class] ?
+        upload[@"digest"] : nil;
+    switch (cu_save_base(RecordDigest(remote).UTF8String, base.UTF8String, uploading.UTF8String)) {
+        case CU_SAVE_BASE_LAST_SYNC:
+            [self forgetUpload];
+            self.baseFiles = [self copyAt:self.lastSyncURL digest:base];
+            return base;
+        case CU_SAVE_BASE_UPLOAD: {
+            CUSaveFiles *files = [self copyAt:self.uploadingURL digest:uploading];
+            if (!files) return base;
+            [self log:@"iCloud saves: the last upload had arrived"];
+            [self rememberSync:files digest:uploading account:account erasedAt:RecordErasedAt(remote)];
+            self.baseFiles = files;
+            return uploading;
+        }
+        case CU_SAVE_BASE_UNKNOWN:
+            return base;
+    }
 }
 
 #pragma mark CloudKit
@@ -962,7 +1043,7 @@ static CUCloudSaves *sharedSync;
 - (void)fetch:(NSArray<CKRecordID *> *)recordIDs fields:(NSArray<NSString *> *)fields
    completion:(void (^)(NSDictionary<CKRecordID *, CKRecord *> *, NSError *))completion {
     NSUUID *request = self.request;
-    self.operation = [self.store fetch:recordIDs fields:fields userInitiated:self.presenter != nil
+    self.operation = [self.store fetch:recordIDs fields:fields userInitiated:self.presenter != nil && !self.quietly
         completion:^(NSDictionary<CKRecordID *, CKRecord *> *records, NSError *error) {
             dispatch_async(dispatch_get_main_queue(), ^{
                 if (self.request == request) completion(records, error);
@@ -979,7 +1060,7 @@ static CUCloudSaves *sharedSync;
 
 - (void)save:(CKRecord *)record ifUnchanged:(BOOL)ifUnchanged completion:(void (^)(CKRecord *, NSError *))completion {
     NSUUID *request = self.request;
-    self.operation = [self.store save:record ifUnchanged:ifUnchanged userInitiated:self.presenter != nil
+    self.operation = [self.store save:record ifUnchanged:ifUnchanged userInitiated:self.presenter != nil && !self.quietly
         completion:^(CKRecord *saved, NSError *error) {
             dispatch_async(dispatch_get_main_queue(), ^{
                 if (self.request == request) completion(saved, error);
@@ -1031,6 +1112,8 @@ static CUCloudSaves *sharedSync;
     self.afterSync = nil;
     [self endBackgroundTask];
     if (error) [self log:[NSString stringWithFormat:@"iCloud save sync failed: %@", error.localizedDescription]];
+    // A quiet sync says nothing, except when what the player just answered failed.
+    if (self.quietly && !(error && self.asked)) self.presenter = nil;
     if (!self.presenter) {
         if (error) self.nextCheck = CACurrentMediaTime() + self.configuration.retryDelay;
         self.waiting = nil;
@@ -1080,11 +1163,9 @@ static CUCloudSaves *sharedSync;
 }
 
 // `erasedAt`: the erase of the record this sync ended with; remembered, so it is asked about only once.
-- (void)acknowledge:(NSString *)digest account:(NSString *)account versions:(CUSaveVersions *)versions
+- (void)acknowledge:(CUSaveFiles *)files digest:(NSString *)digest account:(NSString *)account versions:(CUSaveVersions *)versions
            erasedAt:(nullable NSDate *)erasedAt {
-    NSMutableDictionary *baseline = [NSMutableDictionary dictionaryWithDictionary:@{@"account":account, @"digest":digest}];
-    if (erasedAt) baseline[@"erasedAt"] = erasedAt;
-    [NSUserDefaults.standardUserDefaults setObject:baseline forKey:self.baselineKey];
+    [self rememberSync:files digest:digest account:account erasedAt:erasedAt];
     self.lastVersions = versions;
     self.needsReview = NO;
     BOOL (^after)(NSError **) = self.afterSync;
@@ -1127,18 +1208,25 @@ static CUCloudSaves *sharedSync;
         record[@"device"] = UIDevice.currentDevice.model;
         record[@"savedAt"] = erased ? NSDate.date : CUSaveLatestDate(versions) ?: NSDate.date;   // erased: when
     }
+    if (config.mergeWithBase) {
+        [self keepCopy:files at:self.uploadingURL];
+        [NSUserDefaults.standardUserDefaults setObject:@{@"account":account, @"digest":RecordDigest(record)} forKey:self.uploadingKey];
+    }
     // Another device may publish between the fetch, the choice and this upload.
     [self save:record ifUnchanged:YES completion:^(CKRecord *saved, NSError *error) {
         [NSFileManager.defaultManager removeItemAtURL:assetURL error:nil];
+        // These never reached iCloud; after any other failure it may have the upload all the same.
+        if (IsCloudError(error, CKErrorServerRecordChanged) || IsCloudError(error, CKErrorNetworkUnavailable) ||
+            IsCloudError(error, CKErrorNotAuthenticated) || IsCloudError(error, CKErrorQuotaExceeded)) [self forgetUpload];
         if (IsCloudError(error, CKErrorServerRecordChanged)) {
-            self.needsReview = YES;
+            self.needsReview = !config.savesInstalled;   // a game that can take it now just syncs again
             [self finish:[self syncError:[self text:
                 @"The iCloud copy changed during sync. Check iCloud Saves again to review the latest copy."]]];
         } else if (error || !saved) {
             [self finish:error ?: [self syncError:[self text:@"iCloud could not confirm the upload."]]];
         } else {
             [self log:[NSString stringWithFormat:@"iCloud saves uploaded (%lu files)", (unsigned long)files.count]];
-            [self acknowledge:digest account:account versions:versions erasedAt:RecordErasedAt(record)];
+            [self acknowledge:files digest:digest account:account versions:versions erasedAt:RecordErasedAt(record)];
         }
     }];
 }
@@ -1181,6 +1269,21 @@ static CUCloudSaves *sharedSync;
                      from:(CKRecord *)record account:(NSString *)account {
     CUCloudSavesConfiguration *config = self.configuration;
     NSError *failure = nil;
+    // The game went on during the sync: what the player did since is combined, not replaced.
+    if (config.savesInstalled && action == CUSaveInstallReplace) {
+        CUSaveVersions *versions = nil;
+        CUSaveFiles *local = [self captureLocal:&versions error:&failure];
+        NSString *digest = local ? [config.codec digestOfFiles:local] : nil;
+        if (!local) {
+            [self finish:failure ?: [self syncError:[self text:@"This device’s saves could not be read."]]];
+            return;
+        }
+        if (![digest isEqual:self.localDigest] && [self filesHoldSaves:local]) {
+            if (RecordErased(record)) [self finish:nil];   // the next sync asks about the erase
+            else [self combine:local versions:versions digest:digest with:files remote:record account:account];
+            return;
+        }
+    }
     if (!CUSaveInstallFilesWithDates(config.saveRoot, files, dates, action, config.layout, config.installOptions,
                                      &failure)) {
         [self finish:failure ?: [self syncError:[self text:@"The iCloud saves could not be installed."]]];
@@ -1190,8 +1293,9 @@ static CUCloudSaves *sharedSync;
     if (![self filesHoldSaves:files]) CUSaveMarkFreshStart(config.saveRoot, config.freshStartMarkerName, nil);
     else CUSaveClearFreshStart(config.saveRoot, config.freshStartMarkerName);
     [self log:[NSString stringWithFormat:@"iCloud saves downloaded (%lu files)", (unsigned long)files.count]];
-    [self acknowledge:RecordDigest(record) account:account
-             versions:[config.layout versionsAtRoot:config.saveRoot error:nil] ?: @{} erasedAt:RecordErasedAt(record)];
+    CUSaveVersions *versions = [config.layout versionsAtRoot:config.saveRoot error:nil] ?: @{};
+    if (config.savesInstalled) config.savesInstalled();
+    [self acknowledge:files digest:RecordDigest(record) account:account versions:versions erasedAt:RecordErasedAt(record)];
 }
 
 - (void)download:(CKRecord *)remote account:(NSString *)account keepingBackup:(BOOL)keepBackup {
@@ -1215,7 +1319,6 @@ static CUCloudSaves *sharedSync;
 // Both changed and the game combines them: install the combined copy here, then publish it.
 - (void)merge:(CUSaveFiles *)local versions:(CUSaveVersions *)versions digest:(NSString *)digest
        remote:(CKRecord *)remote account:(NSString *)account {
-    CUCloudSavesConfiguration *config = self.configuration;
     NSUUID *request = self.request;
     [self readArchiveFor:remote completion:^(CUSaveFiles *remoteFiles, CUSaveDates *__unused dates, NSError *error) {
         if (self.request != request) return;
@@ -1223,34 +1326,65 @@ static CUCloudSaves *sharedSync;
             [self finish:error ?: [self syncError:[self text:@"The iCloud saves could not be read."]]];
             return;
         }
-        NSDate *remoteDate = remote[@"savedAt"] ?: remote.modificationDate;
-        CUSaveFiles *merged = config.merge(local, CUSaveLatestDate(versions), remoteFiles, remoteDate);
-        if (!merged) {
-            [self askBetween:local versions:versions digest:digest remote:remote account:account];
+        if (!self.configuration.savesInstalled) {
+            [self combine:local versions:versions digest:digest with:remoteFiles remote:remote account:account];
             return;
         }
+        // The game went on during the sync: combine what this device has now.
         NSError *failure = nil;
-        if (![config.layout acceptsFiles:merged]) {
-            CUSaveInvalidSnapshot(&failure);
-            [self finish:failure];
+        CUSaveVersions *newest = nil;
+        CUSaveFiles *current = [self captureLocal:&newest error:&failure];
+        if (!current) {
+            [self finish:failure ?: [self syncError:[self text:@"This device’s saves could not be read."]]];
             return;
         }
-        NSString *mergedDigest = [config.codec digestOfFiles:merged];
-        if (![mergedDigest isEqual:digest] &&
-            !CUSaveInstallFiles(config.saveRoot, merged, CUSaveInstallReplace, config.layout, config.installOptions,
-                                &failure)) {
-            [self finish:failure ?: [self syncError:[self text:@"The combined saves could not be installed."]]];
-            return;
-        }
-        CUSaveVersions *mergedVersions = [config.layout versionsAtRoot:config.saveRoot error:nil] ?: @{};
-        [self log:[NSString stringWithFormat:@"iCloud saves combined with this device's (%lu files)",
-                   (unsigned long)merged.count]];
-        if ([mergedDigest isEqual:RecordDigest(remote)]) {
-            [self acknowledge:mergedDigest account:account versions:mergedVersions erasedAt:RecordErasedAt(remote)];
-        } else {
-            [self upload:merged digest:mergedDigest versions:mergedVersions account:account replacing:remote];
-        }
+        [self combine:current versions:newest digest:[self.configuration.codec digestOfFiles:current] with:remoteFiles
+               remote:remote account:account];
     }];
+}
+
+- (void)combine:(CUSaveFiles *)local versions:(CUSaveVersions *)versions digest:(NSString *)digest
+           with:(CUSaveFiles *)remoteFiles remote:(CKRecord *)remote account:(NSString *)account {
+    CUCloudSavesConfiguration *config = self.configuration;
+    NSDate *localDate = CUSaveLatestDate(versions), *remoteDate = remote[@"savedAt"] ?: remote.modificationDate;
+    CUSaveFiles *merged = nil;
+    if (config.mergeWithBase) {
+        // Without saves on one side there is no telling "removed" from "lost": nothing is taken away then.
+        CUSaveFiles *base = [self filesHoldSaves:local] && [self filesHoldSaves:remoteFiles] ? self.baseFiles : nil;
+        merged = config.mergeWithBase(local, localDate, remoteFiles, remoteDate, base);
+    } else if (config.merge) {
+        merged = config.merge(local, localDate, remoteFiles, remoteDate);
+    }
+    if (!merged) {
+        [self askBetween:local versions:versions digest:digest remote:remote account:account];
+        return;
+    }
+    NSError *failure = nil;
+    if (![config.layout acceptsFiles:merged]) {
+        CUSaveInvalidSnapshot(&failure);
+        [self finish:failure];
+        return;
+    }
+    NSString *mergedDigest = [config.codec digestOfFiles:merged];
+    const BOOL changed = ![mergedDigest isEqual:digest];
+    if (changed && !CUSaveInstallFiles(config.saveRoot, merged, CUSaveInstallReplace, config.layout,
+                                       config.installOptions, &failure)) {
+        [self finish:failure ?: [self syncError:[self text:@"The combined saves could not be installed."]]];
+        return;
+    }
+    // This device now has all of iCloud's copy, whether or not the upload below succeeds: from here on only what
+    // comes on top of it is this device's own.
+    if (config.mergeWithBase) [self rememberSync:remoteFiles digest:RecordDigest(remote) account:account
+                                        erasedAt:RecordErasedAt(remote)];
+    CUSaveVersions *mergedVersions = [config.layout versionsAtRoot:config.saveRoot error:nil] ?: @{};
+    if (changed && config.savesInstalled) config.savesInstalled();
+    [self log:[NSString stringWithFormat:@"iCloud saves combined with this device's (%lu files)",
+               (unsigned long)merged.count]];
+    if ([mergedDigest isEqual:RecordDigest(remote)]) {
+        [self acknowledge:merged digest:mergedDigest account:account versions:mergedVersions erasedAt:RecordErasedAt(remote)];
+    } else {
+        [self upload:merged digest:mergedDigest versions:mergedVersions account:account replacing:remote];
+    }
 }
 
 - (void)askBetween:(CUSaveFiles *)local versions:(CUSaveVersions *)versions digest:(NSString *)digest
@@ -1275,10 +1409,11 @@ static CUCloudSaves *sharedSync;
     NSUUID *request = self.request;
     [self afterWaiting:^(UIViewController *presenter) {
         if (self.request != request) return;
-        if (!presenter) {
+        if (!presenter || (self.quietly && presenter.presentedViewController)) {
             [self finish:nil];
             return;
         }
+        self.asked = YES;
         UIAlertController *alert = [UIAlertController alertControllerWithTitle:[self text:@"Which saves should iCloud use?"]
             message:message preferredStyle:UIAlertControllerStyleAlert];
         [alert addAction:[UIAlertAction actionWithTitle:[self text:@"Keep This Device"] style:UIAlertActionStyleDefault
@@ -1344,10 +1479,11 @@ static CUCloudSaves *sharedSync;
     NSUUID *request = self.request;
     [self afterWaiting:^(UIViewController *presenter) {
         if (self.request != request) return;
-        if (!presenter) {
+        if (!presenter || (self.quietly && presenter.presentedViewController)) {
             [self finish:nil];
             return;
         }
+        self.asked = YES;
         UIAlertController *alert = [UIAlertController alertControllerWithTitle:[self text:@"Erase Saved Games Here Too?"]
             message:message preferredStyle:UIAlertControllerStyleAlert];
         __weak UIAlertController *prompt = alert;
@@ -1422,10 +1558,11 @@ static CUCloudSaves *sharedSync;
     NSUUID *request = self.request;
     [self afterWaiting:^(UIViewController *presenter) {
         if (self.request != request) return;
-        if (!presenter) {
+        if (!presenter || (self.quietly && presenter.presentedViewController)) {
             [self finish:nil];
             return;
         }
+        self.asked = YES;
         UIAlertController *alert = [UIAlertController alertControllerWithTitle:
             (previous ? [self text:@"Restore Erased Saves?"] : [self text:@"Saves Found in iCloud"])
             message:message preferredStyle:UIAlertControllerStyleAlert];
@@ -1492,6 +1629,7 @@ static CUCloudSaves *sharedSync;
     }
     CUSaveClearFreshStart(config.saveRoot, config.freshStartMarkerName);
     [self log:[NSString stringWithFormat:@"iCloud erased saves restored (%lu files)", (unsigned long)files.count]];
+    if (config.savesInstalled) config.savesInstalled();
     void (^proceed)(void) = self.proceed;
     if (self.presenter) {
         [self showWaiting:[self text:@"Syncing iCloud Saves"]
@@ -1562,13 +1700,14 @@ static CUCloudSaves *sharedSync;
         return;
     }
     NSDate *erasedAt = RecordErasedAt(remote);
+    base = [self findBase:base account:account remote:remote];
     const CUSaveSyncState state = {
         digest.UTF8String, cloudDigest.UTF8String, base.UTF8String, [self filesHoldSaves:local], RecordErased(remote),
         erasedAt.timeIntervalSince1970, seen.timeIntervalSince1970,
-        self.configuration.merge != nil && self.canRestore};
+        (self.configuration.merge || self.configuration.mergeWithBase) && self.canRestore};
     switch (cu_save_step(state)) {
         case CU_SAVE_STEP_CURRENT:
-            [self acknowledge:digest account:account versions:versions erasedAt:erasedAt];
+            [self acknowledge:local digest:digest account:account versions:versions erasedAt:erasedAt];
             break;
         case CU_SAVE_STEP_UPLOAD:
             [self upload:local digest:digest versions:versions account:account replacing:remote];
@@ -1595,7 +1734,7 @@ static CUCloudSaves *sharedSync;
 // `syncs`: sync as usual (sync is on). `offers`: before Play, an empty device first looks for saves
 // to offer (with `syncs` NO, that is all it does, and any failure plays on quietly).
 - (void)startFrom:(UIViewController *)presenter canRestore:(BOOL)canRestore allowAccountChange:(BOOL)allowAccountChange
-           offers:(BOOL)offers syncs:(BOOL)syncs proceed:(void (^)(void))proceed {
+           offers:(BOOL)offers syncs:(BOOL)syncs quietly:(BOOL)quietly proceed:(void (^)(void))proceed {
     if (self.request || !self.availableInBuild || (syncs && !self.enabled) || (!syncs && !offers)) return;
     [self prepareCloud];
     CUCloudSavesConfiguration *config = self.configuration;
@@ -1603,6 +1742,9 @@ static CUCloudSaves *sharedSync;
     self.canRestore = canRestore;
     self.presenter = presenter;
     self.proceed = proceed;
+    self.quietly = quietly;
+    self.asked = NO;
+    self.baseFiles = nil;
     NSError *error = nil;
     CUSaveVersions *versions = nil;
     CUSaveFiles *local = [self captureLocal:&versions error:&error];
@@ -1618,9 +1760,10 @@ static CUCloudSaves *sharedSync;
     }
 
     NSString *digest = [config.codec digestOfFiles:local];
+    self.localDigest = digest;
     NSDictionary *baseline = [NSUserDefaults.standardUserDefaults dictionaryForKey:self.baselineKey];
     NSUUID *request = self.request;
-    if (presenter) {
+    if (presenter && !quietly) {
         [self showWaiting:(syncs ? [self text:@"Syncing iCloud Saves"] : [self text:@"Checking iCloud for Saves"])
                    cancel:(proceed ? [self text:@"Play Offline"] : [self text:@"Cancel"]) from:presenter handler:^{
             if (proceed) {
@@ -1686,6 +1829,7 @@ static CUCloudSaves *sharedSync;
                                  config.freshStartMarkerName, error)) return NO;
         self.lastVersions = [config.layout versionsAtRoot:config.saveRoot error:nil];
         [self log:@"iCloud saves: this device's game data erased"];
+        if (config.savesInstalled) config.savesInstalled();
         return YES;
     };
     if (!includeCloud) {
@@ -1723,6 +1867,7 @@ static CUCloudSaves *sharedSync;
     NSString *keptDigest = [config.codec digestOfFiles:kept];
     self.request = [NSUUID UUID];
     self.canRestore = NO;
+    self.quietly = NO;
     self.presenter = presenter;
     NSString *done = [self text:@"Erased here and in iCloud. Your other devices ask before erasing theirs. To undo, choose iCloud Saves → Restore Erased Saves."];
     self.proceed = ^{ erased(done); };
@@ -1827,11 +1972,21 @@ static CUCloudSaves *sharedSync;
     if (presenter.presentedViewController) return;
     if (!self.request) {
         [self startFrom:presenter canRestore:canRestore allowAccountChange:NO offers:self.configuration.offersRestore
-                  syncs:enabled proceed:proceed];
+                  syncs:enabled quietly:NO proceed:proceed];
     } else if (!self.presenter) {
         [self presentNotice:[self text:@"iCloud upload in progress"]
                     message:[self text:@"Try Play again when the upload finishes."] from:presenter];
     }
+}
+
+- (void)syncQuietlyFrom:(UIViewController *)presenter {
+    CUCloudSavesConfiguration *config = self.configuration;
+    if (!config.savesInstalled || self.request || !self.availableInBuild) return;
+    const BOOL enabled = self.enabled;
+    // Sync off: only an empty device that may still restore looks in iCloud.
+    if (!enabled && (!config.offersRestore || self.freshStartChosen || ![self deviceHasNoSaves])) return;
+    [self startFrom:presenter canRestore:YES allowAccountChange:NO offers:config.offersRestore syncs:enabled quietly:YES
+            proceed:nil];
 }
 
 - (void)manageFrom:(UIViewController *)presenter canRestore:(BOOL)canRestore {
@@ -1854,7 +2009,7 @@ static CUCloudSaves *sharedSync;
             [NSUserDefaults.standardUserDefaults setBool:YES forKey:enabledKey];
             // Let UIKit finish dismissing this prompt before showing sync progress.
             [self after:prompt from:presenter run:^(UIViewController *controller) {
-                if (controller) [self startFrom:controller canRestore:canRestore allowAccountChange:!enabled offers:NO syncs:YES proceed:nil];
+                if (controller) [self startFrom:controller canRestore:canRestore allowAccountChange:!enabled offers:NO syncs:YES quietly:NO proceed:nil];
             }];
         }]];
     if (enabled) {
@@ -1967,6 +2122,7 @@ static CUCloudSaves *sharedSync;
     [self prepareCloud];
     self.request = [NSUUID UUID];
     self.canRestore = YES;
+    self.quietly = NO;
     self.presenter = presenter;
     self.proceed = nil;
     NSUUID *request = self.request;
@@ -2024,7 +2180,7 @@ static CUCloudSaves *sharedSync;
 }
 
 - (void)uploadChangesInBackground:(BOOL)background {
-    if (!self.enabled || self.needsReview || self.presenter) return;
+    if (!self.enabled || self.needsReview || (self.presenter && (!self.quietly || self.asked))) return;
     CUCloudSavesConfiguration *config = self.configuration;
     const CFTimeInterval now = CACurrentMediaTime();
     if (!background && now < self.nextCheck) return;
@@ -2045,7 +2201,9 @@ static CUCloudSaves *sharedSync;
                 [self finish:[self syncError:[self text:@"The app was suspended before iCloud finished syncing."]]];
             }];
     }
-    if (!self.request) [self startFrom:nil canRestore:NO allowAccountChange:NO offers:NO syncs:YES proceed:nil];
+    // A game that reads its saves again can take what another device did meanwhile.
+    if (!self.request) [self startFrom:nil canRestore:config.savesInstalled != nil allowAccountChange:NO offers:NO syncs:YES
+                               quietly:NO proceed:nil];
 }
 @end
 

@@ -73,6 +73,17 @@ typedef enum {
 
 CU_EXPORT CUSaveStep cu_save_step(CUSaveSyncState state);
 
+// What this device's saves and iCloud's last had in common, when an earlier
+// upload ended without an answer (`uploading`, its digest; NULL when none did).
+typedef enum {
+    CU_SAVE_BASE_LAST_SYNC = 0,   // the last sync, as usual: that upload never arrived
+    CU_SAVE_BASE_UPLOAD,          // the upload arrived: iCloud holds exactly it
+    CU_SAVE_BASE_UNKNOWN          // iCloud changed since, with or without it
+} CUSaveBase;
+
+CU_EXPORT CUSaveBase cu_save_base(const char *CU_NULLABLE remote, const char *CU_NULLABLE base,
+                                  const char *CU_NULLABLE uploading);
+
 // Whether a build may open its CloudKit container. A provisioning profile
 // decides when one is embedded (it must list the container); without one, a
 // device build is an App Store or TestFlight install whose entitlements are
