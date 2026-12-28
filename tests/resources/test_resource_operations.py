@@ -27,6 +27,43 @@ from commonUtils.runtime.resources.mutations import (copy_resource, delete_resou
 
 
 class ResourceOperationsTests(unittest.TestCase):
+    def test_local_replace_retries_windows_sharing_errors_and_rechecks_revision(self):
+        from functools import partial
+        import os
+        from commonUtils.runtime.resources import local
+
+        for external_change in (False, True):
+            with self.subTest(external_change=external_change), TemporaryDirectory() as directory:
+                root = Path(directory)
+                target, staged = root / 'note.md', root / '.staged.md'
+                target.write_bytes(b'original')
+                staged.write_bytes(b'updated')
+                provider = LocalFiles(root)
+                revision = provider.entry(target)['revision']
+                original_replace = os.replace
+                sharing = PermissionError('Access denied')
+                sharing.winerror = 5
+
+                def briefly_blocked(source, destination):
+                    if replace.call_count == 1:
+                        if external_change:
+                            target.write_bytes(b'external edit')
+                        raise sharing
+                    original_replace(source, destination)
+
+                retry = partial(local.retry_sharing_violations, windows=True)
+                with patch.object(local, 'retry_sharing_violations', retry), \
+                     patch.object(local.os, 'replace', side_effect=briefly_blocked) as replace:
+                    if external_change:
+                        with self.assertRaisesRegex(ValueError, 'File changed'):
+                            provider.replace_created(staged, target, revision)
+                    else:
+                        provider.replace_created(staged, target, revision)
+
+                self.assertEqual(replace.call_count, 1 if external_change else 2)
+                self.assertEqual(target.read_bytes(), b'external edit' if external_change else b'updated')
+                self.assertEqual(staged.exists(), external_change)
+
     def test_streamed_move_reports_copy_and_verification_bytes_and_preserves_native_transfer_hook(self):
         from contextlib import contextmanager
         import io

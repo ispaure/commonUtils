@@ -22,6 +22,7 @@ from ...filesystem.names import is_hidden_entry
 from .provider import ResourceCapabilities
 from ..operations import check_cancelled
 from ..streams import copy_stream
+from ...persistence.atomic import retry_sharing_violations
 from ...persistence.publication import mutation_lock, rename_exclusive
 
 
@@ -211,9 +212,12 @@ class LocalFiles:
             target.rmdir() if row['directory'] else target.unlink()
 
     def replace_created(self, staged, path, expected_revision):
-        with mutation_lock:
+        def replace():
             row = self.entry(path)
             if row['directory'] or row['revision'] != expected_revision:
                 raise ValueError('File changed; original preserved.')
             os.replace(self._locate(staged), self._locate(path))
+
+        with mutation_lock:
+            retry_sharing_violations(replace, timeout=2)
 
