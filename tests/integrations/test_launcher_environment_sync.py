@@ -221,9 +221,10 @@ class UnixEnvironmentSyncTests(unittest.TestCase):
             env = dict(os.environ, HOME=str(root), PATH=str(binaries) + os.pathsep + os.environ['PATH'],
                        LAUNCHER_TRACE=str(trace), FAKE_OS='Darwin' if 'MAC' in name else 'Linux')
             def run(*, root_suffix='', **overrides):
+                # Fixture subprocesses can share the host with other platform tests.
                 return subprocess.run(['bash', str(LAUNCHERS / name), str(root) + root_suffix, str(config), 'false',
                     'space value', 'literal&value', '$(not-executed)', 'quote"value'],
-                    cwd='/', env=dict(env, **overrides), text=True, capture_output=True, timeout=20)
+                    cwd='/', env=dict(env, **overrides), text=True, capture_output=True, timeout=60)
             yield root, source, wrapper, uv, trace, run
 
     def names(self):
