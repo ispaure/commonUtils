@@ -15,7 +15,7 @@ builds one library per product. An app links only the products it uses.
 | `CommonRoomsUI` | Host, join, waiting-room and final-standings screens in SwiftUI and UIKit, over one lobby controller and app-supplied strings | [Rooms](rooms.md#screens) |
 
 The game ports (C, C++ and Objective-C engines built with CMake or clang) use the
-Objective-C and C modules in [`apple/Ports`](../../../../apple/Ports/Ports.md) instead.
+Objective-C and C modules in [portUtils](https://github.com/ispaure/portUtils) instead.
 
 ## Modern first, with an iOS 12 fallback
 
