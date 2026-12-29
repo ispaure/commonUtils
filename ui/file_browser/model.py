@@ -104,6 +104,15 @@ class BasicFileIcons(qt.QFileIconProvider):
         return f'{suffix.upper()} file' if suffix else 'File'
 
 
+def use_basic_file_icons(model):
+    """Opt a filesystem model into cached icons for ordinary files and folders."""
+    provider = BasicFileIcons()
+    model.setIconProvider(provider)
+    model._basic_file_icons = provider
+    model.setOption(qt.QFileSystemModel.Option.DontUseCustomDirectoryIcons)
+    return provider
+
+
 class BrowserFileSystemModel(qt.QFileSystemModel):
     # Roles answered by data() below; every other role uses Qt's native value.
     data_roles = frozenset({qt.Qt.ItemDataRole.ForegroundRole, qt.Qt.ItemDataRole.DisplayRole,

@@ -64,6 +64,8 @@ class LocalFiles:
 
     def _locate(self, path):
         file = self._guard(self._physical(path))
+        if type(self)._physical is LocalFiles._physical and '_physical' not in vars(self):
+            return file
         folder = self._physical(path, True)
         if file == folder:
             return file
@@ -79,6 +81,21 @@ class LocalFiles:
     def entry(self, path):
         path = self.relative(path)
         return self._entry_row(Path(path).name, path, self._locate(path).stat())
+
+    def existing_files(self, paths, *, cancelled=lambda: False):
+        """Return the relative names of regular files admitted by the provider."""
+        found = set()
+        use_entry = type(self).entry is not LocalFiles.entry or 'entry' in vars(self)
+        for path in paths:
+            check_cancelled(cancelled)
+            path = self.relative(path)
+            try:
+                file = not self.entry(path)['directory'] if use_entry else self._locate(path).is_file()
+            except (OSError, ValueError):
+                continue
+            if file:
+                found.add(path)
+        return found
 
     @staticmethod
     def _entry_row(name, path, info):

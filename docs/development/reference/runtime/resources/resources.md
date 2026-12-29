@@ -61,6 +61,9 @@ recursive traversal, filtering, limits and lifetime; results are not cached.
 Files removed before their stat are skipped, and replacement of the listed
 directory during enumeration fails the snapshot.
 
+`LocalFiles.existing_files(paths, cancelled=...)` returns the relative names of
+available regular files without constructing full metadata rows.
+
 `search.indexed.IndexedLocalSearch(database, eligible=...)` composes the directory
 index with resource-provider results. The host explicitly admits physical local
 adapters and supplies the database location. Private, session-only and remote

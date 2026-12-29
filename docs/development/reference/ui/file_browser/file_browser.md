@@ -222,6 +222,10 @@ overlay at the top-right of a tile's thumbnail. The view reads visible badges on
 a worker and repaints when a label changes. Keep the hook bounded, thread-safe,
 and independent of widgets. Archive parsing belongs in the thumbnail loader.
 
+Single-line file trees can share `entry_views.configure_file_tree()` so column
+widths are calculated from visible rows. Hosts can opt filesystem models into
+`use_basic_file_icons()` to reuse generic file and folder icons.
+
 Thumbnail caches and queued request/revision keys use `Path` objects internally.
 Qt model lookups and the existing thumbnail-request signal convert to strings at
 the boundary; completion and invalidation accept either spelling on Windows.

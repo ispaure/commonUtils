@@ -19,6 +19,7 @@ from types import SimpleNamespace
 from ...runtime.resources.provider import DirectoryProvider, capabilities
 from pathlib import Path
 from .. import pyside as qt
+from ..entry_views import configure_file_tree
 from .lifecycle import ResourceOperations
 from ..tasks.operation_progress import OperationProgress
 from ..file_browser.navigation import BreadcrumbBar
@@ -152,7 +153,7 @@ class ResourceBrowser(qt.QWidget):
         self.tree.setSelectionModel(_BrowserSelection(self.sort_model, self.tree))
         self.tree.selectionModel().selectionChanged.connect(self.tree.itemSelectionChanged)
         self.tree.setAlternatingRowColors(True)
-        self.tree.setUniformRowHeights(True)
+        configure_file_tree(self.tree)
         self.tree.setSortingEnabled(True)
         self.tree.sortByColumn(0, qt.Qt.SortOrder.AscendingOrder)
         self.tree.header().setSectionResizeMode(0, qt.QHeaderView.ResizeMode.Stretch)

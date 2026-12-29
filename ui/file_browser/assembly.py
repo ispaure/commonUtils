@@ -13,6 +13,7 @@ __status__ = 'Production'
 # ----------------------------------------------------------------------------------------------------------------------
 
 from .. import pyside as qt
+from ..entry_views import configure_file_tree
 from .model import BrowserFileSystemModel, ByteSortModel, BrowserTree, _BrowserSelection
 from .controls import ViewModeSelector, FolderSizeControl, ViewIcon, create_search_toggle, create_search_panel
 from ..appearance.icons import set_painted_icon
@@ -118,7 +119,7 @@ class BrowserControls:
         browser.tree.setItemDelegate(FilenameDelegate(browser.tree))
         browser.tree.setSelectionBehavior(qt.QAbstractItemView.SelectionBehavior.SelectRows)
         browser.tree.setAlternatingRowColors(True)
-        browser.tree.setUniformRowHeights(True)
+        configure_file_tree(browser.tree)
         browser.tree.setSortingEnabled(True)
         browser.tree.sortByColumn(0, qt.Qt.SortOrder.AscendingOrder)
         browser.tree.setColumnWidth(0, 400)
@@ -129,9 +130,6 @@ class BrowserControls:
         browser.tree.header().setStretchLastSection(False)
         header = browser.tree.header()
         header.setSectionResizeMode(0, qt.QHeaderView.ResizeMode.Stretch)
-        # Size metadata columns from the visible rows. Otherwise Qt formats up
-        # to 1,000 entries each time the directory or its index totals change.
-        header.setResizeContentsPrecision(0)
         for column in (1, 3):
             header.setSectionResizeMode(column, qt.QHeaderView.ResizeMode.ResizeToContents)
         browser.model.directory_boundary = browser.directory_boundary

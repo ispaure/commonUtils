@@ -232,6 +232,20 @@ class ResourceOperationsTests(unittest.TestCase):
             names = ('Folder', '.hidden.md', 'note.md')
             self.assertEqual(provider.list(), [provider.entry(name) for name in names])
 
+    def test_file_presence_uses_the_same_guards_as_opening(self):
+        from commonUtils.filesystem.local_access import protect_local_root
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            private = root / 'Private'
+            private.mkdir()
+            (private / 'secret.md').touch()
+            (root / 'note.md').touch()
+            (root / 'alias.md').symlink_to(root / 'note.md')
+            release = protect_local_root(self, private, 'Use the provider')
+            self.addCleanup(release)
+            paths = ('note.md', 'missing.md', 'Private', 'Private/secret.md', 'alias.md')
+            self.assertEqual(LocalFiles(root).existing_files(paths), {'note.md'})
+
     def test_nonblocking_source_does_not_create_a_truncated_local_resource(self):
         from io import BytesIO
         class WouldBlock(BytesIO):

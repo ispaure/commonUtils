@@ -21,6 +21,12 @@ def configure_entry_selection(view):
     view.setContextMenuPolicy(qt.Qt.ContextMenuPolicy.CustomContextMenu)
 
 
+def configure_file_tree(view):
+    """Use a fixed row height and size content columns from the visible rows."""
+    view.setUniformRowHeights(True)
+    view.header().setResizeContentsPrecision(0)
+
+
 def value_less(left, right, *, descending=False, missing_last=True, missing_value=0):
     """Three-way sort decision: None means tie; direction only affects missing values.
 
