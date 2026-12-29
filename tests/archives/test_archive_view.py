@@ -39,32 +39,41 @@ class ArchiveViewTests(QtTestCase):
 
     def test_implicit_folders_search_and_numeric_size_sorting(self):
         self.assertIn('folder/', self.view._folder_nodes)
-        self.view.files.sortItems(1, qt.Qt.SortOrder.AscendingOrder)
-        names = [self.view.files.topLevelItem(i).text(0) for i in range(self.view.files.topLevelItemCount())]
+        self.view.files.sortByColumn(1, qt.Qt.SortOrder.AscendingOrder)
+        names = [self.view.files.model().index(i, 0).data() for i in range(self.view.files.model().rowCount())]
         self.assertEqual(names, ['folder', 'small.txt', 'notes.txt'])
         self.view.search.setText('nested')
-        self.wait_until(lambda: self.view.files.topLevelItemCount() == 1)
-        self.assertEqual(self.view.files.topLevelItemCount(), 1)
-        self.assertEqual(self.view.files.topLevelItem(0).text(0), 'folder/nested.txt')
+        self.wait_until(lambda: self.view.files.model().rowCount() == 1)
+        self.assertEqual(self.view.files.model().rowCount(), 1)
+        self.assertEqual(self.view.files.model().index(0, 0).data(), 'folder/nested.txt')
 
     def test_preview_emits_a_request_without_reading_the_filesystem(self):
         names = []
         self.view.preview_requested.connect(names.append)
         self.view.search.setText('notes')
-        self.wait_until(lambda: self.view.files.topLevelItemCount() == 1)
-        item = self.view.files.topLevelItem(0)
-        item.setSelected(True)
+        self.wait_until(lambda: self.view.files.model().rowCount() == 1)
+        item = self.view.files.model().index(0, 0)
+        self.view.files.setCurrentIndex(item)
         self.view.preview_button.click()
         self.assertEqual(names, ['notes.txt'])
         self.view.show_preview('A decoded preview from the owner')
         self.assertEqual(self.view.preview_text.toPlainText(), 'A decoded preview from the owner')
 
+    def test_sorting_keeps_the_selected_member_identity(self):
+        files = self.view.files
+        files.setCurrentIndex(files.model().index(1, 0))
+        self.assertEqual(self.view.selected_paths(), ['notes.txt'])
+        files.sortByColumn(1, qt.Qt.SortOrder.AscendingOrder)
+        self.assertEqual(self.view.selected_paths(), ['notes.txt'])
+        self.assertEqual(files.currentIndex().row(), 2)
+        self.assertEqual(self.view.selected_member(), ('notes.txt', False))
+
     def test_context_menu_respects_owner_edit_policy_and_emits_selection(self):
         requested = []
         self.view.remove_requested.connect(requested.append)
         self.view.search.setText('notes')
-        self.wait_until(lambda: self.view.files.topLevelItemCount() == 1)
-        self.view.files.topLevelItem(0).setSelected(True)
+        self.wait_until(lambda: self.view.files.model().rowCount() == 1)
+        self.view.files.setCurrentIndex(self.view.files.model().index(0, 0))
         menu = self.view.context_menu()
         self.addCleanup(menu.deleteLater)
         self.assertNotIn('Remove from ZIP…', [action.text() for action in menu.actions()])
@@ -76,7 +85,7 @@ class ArchiveViewTests(QtTestCase):
 
     def test_new_entries_reset_search_selection_and_preview(self):
         self.view.search.setText('notes')
-        self.view.files.topLevelItem(0).setSelected(True)
+        self.view.files.setCurrentIndex(self.view.files.model().index(0, 0))
         self.view.show_preview('Old contents')
         self.view.set_entries(Path('/other/archive.tar'), ())
         self.assertEqual(self.view.search.text(), '')

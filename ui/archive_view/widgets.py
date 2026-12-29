@@ -13,7 +13,6 @@ __status__ = 'Production'
 # ----------------------------------------------------------------------------------------------------------------------
 
 from .. import pyside as qt
-from ..entry_views import value_less, label_less
 from ...filesystem import format_size
 
 
@@ -44,16 +43,3 @@ class ImagePreview(qt.QLabel):
     def clear(self):
         self.original = None
         super().clear()
-
-
-class ArchiveItem(qt.QTreeWidgetItem):
-    def __lt__(self, other):
-        column = self.treeWidget().sortColumn()
-        left = self.data(0, qt.Qt.ItemDataRole.UserRole)
-        right = other.data(0, qt.Qt.ItemDataRole.UserRole)
-        if left and right and left[1] != right[1]:
-            return left[1]
-        if column in (1, 2, 3):
-            role = int(qt.Qt.ItemDataRole.UserRole) + 1
-            return bool(value_less(self.data(column, role), other.data(column, role), missing_last=False))
-        return label_less(self.text(column), other.text(column), natural=False)

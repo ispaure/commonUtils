@@ -4,7 +4,8 @@
 
 Passive archive entry lists, folder navigation and previews. Widgets emit requests; the application owns jobs, passwords, mutations and error presentation.
 
-Used by Logistics Archives. Shares generic entry-selection mechanics with the file browser, while archive entries remain archive-domain data.
+The archive view shares entry-selection mechanics with the file browser. It
+indexes members by parent and formats cells when the view requests them.
 
 ## Files
 
@@ -12,7 +13,8 @@ Used by Logistics Archives. Shares generic entry-selection mechanics with the fi
 | --- | --- |
 | [__init__.py](../../../../../ui/archive_view/__init__.py) | Passive ZIP/TAR navigation and previews for Qt applications. |
 | [contents.py](../../../../../ui/archive_view/contents.py) | Reusable archive contents view; navigation and presentation only. |
-| [widgets.py](../../../../../ui/archive_view/widgets.py) | Archive view items and aspect-preserving image display. |
+| [entries.py](../../../../../ui/archive_view/entries.py) | Archive folder index and sortable entry table model. |
+| [widgets.py](../../../../../ui/archive_view/widgets.py) | Aspect-preserving image display and formatted sizes. |
 
 [Parent guide](../ui.md)
 
@@ -21,6 +23,8 @@ Used by Logistics Archives. Shares generic entry-selection mechanics with the fi
 
 `commonUtils.ui.archive_view.ArchiveContents` provides folder navigation,
 filtering, numeric sorting, selection details and text/image presentation. It
-accepts entries and decoded previews and emits preview/extraction/removal requests;
-the owner supplies jobs and credential policy. See the [archive guide](../../archives/archives.md)
+accepts entries and decoded previews and emits preview, extraction and removal requests.
+Use `selected_paths()` for a multiple selection or `selected_member()` for one
+archive path and its directory flag. The owner supplies jobs and credential policy.
+See the [archive guide](../../archives/archives.md)
 for a runnable integration outline and responsibility boundaries.

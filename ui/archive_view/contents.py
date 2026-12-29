@@ -17,10 +17,10 @@ __status__ = 'Production'
 
 # ----------------------------------------------------------------------------------------------------------------------
 
-from pathlib import PurePosixPath
 from .. import pyside as qt
-from ..entry_views import configure_entry_selection
-from .widgets import ImagePreview, ArchiveItem, size_text
+from ..entry_views import configure_entry_selection, configure_file_tree
+from .entries import ArchiveEntryModel, archive_rows
+from .widgets import ImagePreview, size_text
 
 
 class ArchiveContents(qt.QWidget):
@@ -36,11 +36,12 @@ class ArchiveContents(qt.QWidget):
         self.folder = ''
         self.busy = False
         self.editable = False
-        self._member_lookup = {}
+        self._folders, self._search_rows = archive_rows(())
         layout = qt.QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         self.splitter = qt.QSplitter()
         self.folders = qt.QTreeWidget()
+        self.folders.setUniformRowHeights(True)
         self.folders.setHeaderLabel('Folders')
         self.folders.setMinimumWidth(140)
         self.folders.setAccessibleName('Archive folders')
@@ -64,20 +65,23 @@ class ArchiveContents(qt.QWidget):
         self.search.setClearButtonEnabled(True)
         self.search.setMinimumWidth(180)
         self.search.setAccessibleName('Search archive entries')
-        qt.connect_search(self.search, self._render)
+        self._search_timer = qt.connect_search(self.search, self._render)
         row.addWidget(self.search)
         content_layout.addLayout(row)
-        self.files = qt.QTreeWidget()
-        self.files.setHeaderLabels(['Name', 'Size', 'Packed', 'Saved', 'Modified', 'Protection'])
+        self.files = qt.QTreeView()
+        self._file_model = ArchiveEntryModel(self.files)
+        self.files.setModel(self._file_model)
         self.files.setRootIsDecorated(False)
         self.files.setAlternatingRowColors(True)
         configure_entry_selection(self.files)
+        configure_file_tree(self.files)
+        self.files.setSelectionBehavior(qt.QAbstractItemView.SelectionBehavior.SelectRows)
         self.files.setSortingEnabled(True)
         self.files.setAccessibleName('Archive entries')
         self.files.header().setSectionResizeMode(0, qt.QHeaderView.ResizeMode.Stretch)
         self.files.header().setSectionResizeMode(4, qt.QHeaderView.ResizeMode.ResizeToContents)
-        self.files.itemDoubleClicked.connect(self._activate)
-        self.files.itemSelectionChanged.connect(self._selection)
+        self.files.doubleClicked.connect(self._activate)
+        self.files.selectionModel().selectionChanged.connect(self._selection)
         self.files.customContextMenuRequested.connect(self._context_menu)
         content_layout.addWidget(self.files, 1)
         self.empty = qt.QLabel('<h1>Your archive workbench</h1>'
@@ -120,7 +124,8 @@ class ArchiveContents(qt.QWidget):
         self.path = path
         self.members = tuple(members)
         self.folder = ''
-        self._member_lookup = {entry.name.rstrip('/'): entry for entry in self.members}
+        self._folders, self._search_rows = archive_rows(self.members)
+        self._search_timer.stop()
         with qt.QSignalBlocker(self.search):
             self.search.clear()
         self._build_folders()
@@ -133,19 +138,24 @@ class ArchiveContents(qt.QWidget):
         self._selection_state()
 
     def _selection_state(self):
-        selection = self.files.selectedItems()
-        self.preview_button.setEnabled(not self.busy and len(selection) == 1
-            and not selection[0].data(0, qt.Qt.ItemDataRole.UserRole)[1])
+        selection = self.selected_member()
+        self.preview_button.setEnabled(not self.busy and selection is not None and not selection[1])
+
+    def _selected_rows(self):
+        return [self._file_model.rows[index.row()] for index in self.files.selectionModel().selectedRows()]
 
     def selected_paths(self):
-        return [item.data(0, qt.Qt.ItemDataRole.UserRole)[0] for item in self.files.selectedItems()]
+        return [row.path for row in self._selected_rows()]
+
+    def selected_member(self):
+        """Return the archive path and directory flag for a single selected row."""
+        rows = self._selected_rows()
+        return (rows[0].path, rows[0].directory) if len(rows) == 1 else None
 
     def _request_preview(self):
-        selection = self.files.selectedItems()
-        if len(selection) == 1:
-            name, directory = selection[0].data(0, qt.Qt.ItemDataRole.UserRole)
-            if not directory:
-                self.preview_requested.emit(name)
+        selection = self.selected_member()
+        if selection is not None and not selection[1]:
+            self.preview_requested.emit(selection[0])
 
     def show_preview(self, result):
         if isinstance(result, bytes):
@@ -168,16 +178,12 @@ class ArchiveContents(qt.QWidget):
         root = qt.QTreeWidgetItem(self.folders, ['All contents'])
         root.setData(0, qt.Qt.ItemDataRole.UserRole, '')
         nodes = {'': root}
-        folder_names = set()
-        for entry in self.members:
-            parts = PurePosixPath(entry.name).parts
-            for i in range(1, len(parts) + (1 if entry.directory else 0)):
-                folder_names.add('/'.join(parts[:i]) + '/')
-        for folder in sorted(folder_names):
-            parent = folder.rstrip('/').rsplit('/', 1)[0] + '/' if '/' in folder.rstrip('/') else ''
-            node = qt.QTreeWidgetItem(nodes[parent], [PurePosixPath(folder).name])
+        icon = self._file_model.icons[True]
+        for folder in sorted(path for path in self._folders if path):
+            parent, sep, name = folder[:-1].rpartition('/')
+            node = qt.QTreeWidgetItem(nodes[parent + sep], [name])
             node.setData(0, qt.Qt.ItemDataRole.UserRole, folder)
-            node.setIcon(0, self.style().standardIcon(qt.QStyle.StandardPixmap.SP_DirIcon))
+            node.setIcon(0, icon)
             nodes[folder] = node
         root.setExpanded(True)
         self.folders.setCurrentItem(root)
@@ -189,45 +195,21 @@ class ArchiveContents(qt.QWidget):
         item = self.folders.currentItem()
         if item:
             self.folder = item.data(0, qt.Qt.ItemDataRole.UserRole)
-            self.search.clear()
+            self._search_timer.stop()
+            with qt.QSignalBlocker(self.search):
+                self.search.clear()
             self._render()
 
 
     def _render(self):
         query = self.search.text().casefold().strip()
-        self.files.setSortingEnabled(False)
-        self.files.clear()
-        rows = {}
-        for entry in self.members:
-            if query:
-                if query not in entry.name.casefold():
-                    continue
-                name, directory = entry.name, entry.directory
-            else:
-                if not entry.name.startswith(self.folder):
-                    continue
-                relative = entry.name[len(self.folder):].rstrip('/')
-                if not relative:
-                    continue
-                name = relative.split('/')[0]
-                directory = '/' in relative or entry.directory
-            full_name = (name if query else self.folder + name) + ('/' if directory and not name.endswith('/') else '')
-            if full_name in rows:
-                continue
-            exact = not directory or entry.name.rstrip('/') == full_name.rstrip('/')
-            size, packed = (entry.size, entry.packed) if exact and not directory else (None, None)
-            saved = f'{(1 - packed / size) * 100:.0f}%' if size and packed is not None else '—'
-            item = ArchiveItem(self.files, [name.rstrip('/'), size_text(size), size_text(packed), saved,
-                                                  entry.modified if exact else '', 'Encrypted' if exact and entry.encrypted else ''])
-            item.setData(0, qt.Qt.ItemDataRole.UserRole, (full_name, directory))
-            role = int(qt.Qt.ItemDataRole.UserRole) + 1
-            for column, value in ((1, size), (2, packed), (3, (1 - packed / size) if size and packed is not None else 0)):
-                item.setData(column, role, value)
-            item.setIcon(0, self.style().standardIcon(qt.QStyle.StandardPixmap.SP_DirIcon if directory else qt.QStyle.StandardPixmap.SP_FileIcon))
-            item.setToolTip(0, full_name)
-            rows[full_name] = item
-        self.files.setSortingEnabled(True)
-        self.files.sortItems(0, qt.Qt.SortOrder.AscendingOrder)
+        if query:
+            rows = (row for row in self._search_rows if query in row.path.casefold())
+        else:
+            rows = self._folders[self.folder].values()
+        with qt.QSignalBlocker(self.files.header()):
+            self.files.header().setSortIndicator(0, qt.Qt.SortOrder.AscendingOrder)
+        self._file_model.set_rows(rows)
         self.breadcrumb.setText('Search results' if query else '/ ' + self.folder)
         self.empty.setVisible(not self.path)
         self.folders.setVisible(bool(self.path))
@@ -240,7 +222,7 @@ class ArchiveContents(qt.QWidget):
 
 
     def context_menu(self):
-        if not self.files.selectedItems() or self.busy:
+        if not self.files.selectionModel().hasSelection() or self.busy:
             return None
         menu = qt.QMenu(self)
         if self.preview_button.isEnabled():
@@ -257,31 +239,32 @@ class ArchiveContents(qt.QWidget):
             menu.exec(self.files.viewport().mapToGlobal(position))
 
 
-    def _activate(self, item, column=0):
-        name, directory = item.data(0, qt.Qt.ItemDataRole.UserRole)
-        if directory:
-            self.folders.setCurrentItem(self._folder_nodes[name])
+    def _activate(self, index):
+        if not index.isValid():
+            return
+        row = self._file_model.rows[index.row()]
+        if row.directory:
+            self.folders.setCurrentItem(self._folder_nodes[row.path])
         else:
-            self.preview_requested.emit(name)
+            self.preview_requested.emit(row.path)
 
 
     def up_folder(self):
         if self.folder and not self.busy:
-            parent = self.folder.rstrip('/').rsplit('/', 1)[0] + '/' if '/' in self.folder.rstrip('/') else ''
-            self.folders.setCurrentItem(self._folder_nodes[parent])
+            self.folders.setCurrentItem(self._folder_nodes[self.folder].parent())
 
 
     def _selection(self):
-        selection = self.files.selectedItems()
+        selection = self._selected_rows()
         self.preview_text.clear()
         self.preview_image.clear()
         self.image_scroll.hide()
         self.preview_text.show()
         if len(selection) == 1:
-            name, directory = selection[0].data(0, qt.Qt.ItemDataRole.UserRole)
-            entry = self._member_lookup.get(name.rstrip('/'))
-            details = f'{"FOLDER" if directory else "FILE"}\n{name}'
-            if entry and not directory:
+            row = selection[0]
+            entry = row.entry
+            details = f'{"FOLDER" if row.directory else "FILE"}\n{row.path}'
+            if entry and not row.directory:
                 details += f'\n\nSize: {size_text(entry.size)}\nPacked: {size_text(entry.packed)}\nModified: {entry.modified}'
                 details += '\nProtection: ' + ('Encrypted' if entry.encrypted else 'None')
             self.details.setText(details)
