@@ -173,6 +173,20 @@ outline and focus colors (separately over light and dark fills, for contrast);
 with Dynamic Type) and the content width limit (780 pt). A port maps its own
 palette here.
 
+### Background art
+
+Add `LauncherBackground.webp` (3:2) and `LauncherBackgroundPortrait.webp` (2:3) to the
+app's resources and the launcher shows them behind its pages; no code is needed. A
+window taller than wide shows the tall one, any other window the wide one, scaled to
+fill it past the safe area and cropped around the center. The art shows at 70% over
+the palette's background on the home page and at 20% on settings and other pages,
+where headings stand on it. Pause settings and Reduce Transparency leave it out.
+`backgroundImage` and `portraitBackgroundImage` take other files.
+
+The art is cropped to anything from a tall phone to a nearly square foldable: keep
+the edges expendable and the middle calm, and match the palette's brightness, since
+the connected-input line and notices stand on it.
+
 ## Strings
 
 All visible text goes through `-[CULauncher text:]`, which looks the English text

@@ -177,6 +177,8 @@ static NSString *CategoryIcon(CUSettingsCategory category) {
 @property(nonatomic, readwrite, nullable) NSProgress *importProgress;
 @property(nonatomic, weak, nullable) UILabel *importLabel;
 @property(nonatomic, strong) CULauncherScrollView *scroll;
+@property(nonatomic, strong) UIImageView *backdrop;
+@property(nonatomic, copy, nullable) NSURL *backdropURL;
 @property(nonatomic, strong) UIStackView *chrome, *columns;
 @property(nonatomic, strong, nullable) UIStackView *pageStack, *stack, *settingsHeader, *railPane;
 @property(nonatomic, copy, nullable) NSArray<NSLayoutConstraint *> *pageConstraints;
@@ -424,6 +426,8 @@ static id<CULauncherSavesEraser> CULauncherSavesEraser(void) {
         _consoleRule = CULauncherConsoleRuleDefault();
         _gameTitle = NSBundle.mainBundle.infoDictionary[@"CFBundleName"] ?: @"";
         _playReady = YES;
+        _backgroundImage = [NSBundle.mainBundle URLForResource:@"LauncherBackground" withExtension:@"webp"];
+        _portraitBackgroundImage = [NSBundle.mainBundle URLForResource:@"LauncherBackgroundPortrait" withExtension:@"webp"];
         _homeNotices = @[];
         _homeShortcuts = @[@(CUSettingsCategoryProgression)];
         _offersEraseSavedGames = YES;
@@ -468,7 +472,13 @@ static id<CULauncherSavesEraser> CULauncherSavesEraser(void) {
     self.chrome = [[UIStackView alloc] initWithArrangedSubviews:@[self.columns]];
     self.chrome.axis = UILayoutConstraintAxisVertical;
     self.chrome.translatesAutoresizingMaskIntoConstraints = NO;
+    self.backdrop = [UIImageView new];
+    self.backdrop.contentMode = UIViewContentModeScaleAspectFill;
+    self.backdrop.clipsToBounds = YES;
+    [self.view addSubview:self.backdrop];
     [self.view addSubview:self.chrome];
+    [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(updateBackdrop)
+        name:UIAccessibilityReduceTransparencyStatusDidChangeNotification object:nil];
     UILayoutGuide *safe = self.view.safeAreaLayoutGuide;
     self.chromeLeft = [self.chrome.leftAnchor constraintEqualToAnchor:safe.leftAnchor];
     self.chromeRight = [self.chrome.rightAnchor constraintEqualToAnchor:safe.rightAnchor];
@@ -535,6 +545,43 @@ static id<CULauncherSavesEraser> CULauncherSavesEraser(void) {
     return label;
 }
 
+// The art for the window's shape, as strong as the page leaves it room: the home page's text stands on
+// panels, the other pages' headings stand on the art.
+- (void)updateBackdrop {
+    CGRect bounds = self.view.bounds;
+    self.backdrop.frame = bounds;
+    NSURL *wide = self.backgroundImage, *tall = self.portraitBackgroundImage;
+    NSURL *art = CGRectGetHeight(bounds) > CGRectGetWidth(bounds) ? tall ?: wide : wide ?: tall;
+    self.backdrop.hidden = !art || self.fromPause || UIAccessibilityIsReduceTransparencyEnabled();
+    self.backdrop.alpha = self.homeLayout ? .7 : .2;
+    // Decoded only while it shows, one shape at a time.
+    if (self.backdrop.hidden) art = nil;
+    if (CGRectIsEmpty(bounds) || art == self.backdropURL || [art isEqual:self.backdropURL]) return;
+    self.backdropURL = art;
+    self.backdrop.image = art ? [UIImage imageWithContentsOfFile:art.path] : nil;
+}
+
+// Text of the home page outside its cards: a glow in the background's color keeps it apart from the art.
+- (void)liftHomeText:(UIStackView *)actions {
+    for (UIView *view in actions.arrangedSubviews) {
+        if (![view isKindOfClass:UILabel.class]) continue;
+        view.layer.shadowColor = self.palette.background.CGColor;
+        view.layer.shadowOffset = CGSizeZero;
+        view.layer.shadowRadius = 4;
+        view.layer.shadowOpacity = 1;
+    }
+}
+
+- (void)setBackgroundImage:(NSURL *)image {
+    _backgroundImage = [image copy];
+    if (self.viewIfLoaded) [self updateBackdrop];
+}
+
+- (void)setPortraitBackgroundImage:(NSURL *)image {
+    _portraitBackgroundImage = [image copy];
+    if (self.viewIfLoaded) [self updateBackdrop];
+}
+
 - (void)beginPageCentered:(BOOL)centered {
     [self loadViewIfNeeded];
     if ([self.delegate respondsToSelector:@selector(launcherWillRebuild:)]) [self.delegate launcherWillRebuild:self];
@@ -555,6 +602,7 @@ static id<CULauncherSavesEraser> CULauncherSavesEraser(void) {
     self.settingsRail = nil;
     self.selectedCategoryButton = nil;
     self.homeLayout = nil;
+    self.scroll.clipsToBounds = YES;
     self.homeCover = nil;
     self.homeCoverHeight = nil;
     self.homeArt = nil;
@@ -596,6 +644,7 @@ static id<CULauncherSavesEraser> CULauncherSavesEraser(void) {
     self.pageConstraints = constraints;
     [NSLayoutConstraint activateConstraints:self.pageConstraints];
     [self.scroll setContentOffset:CGPointZero];
+    [self.view setNeedsLayout];   // the backdrop follows the page
 }
 
 - (UIButton *)buttonTitled:(NSString *)title icon:(NSString *)icon primary:(BOOL)primary
@@ -668,7 +717,7 @@ static id<CULauncherSavesEraser> CULauncherSavesEraser(void) {
 
 - (void)styleActionRow:(UIButton *)button {
     [self styleRow:button selected:NO];
-    if (self.stack != self.pageStack) return;
+    if (self.stack != self.pageStack && !self.homeLayout) return;
     UIButtonConfiguration *config = button.configuration;
     config.baseBackgroundColor = self.palette.surface;
     button.configuration = config;
@@ -787,6 +836,7 @@ static id<CULauncherSavesEraser> CULauncherSavesEraser(void) {
 
 - (void)viewWillLayoutSubviews {
     [super viewWillLayoutSubviews];
+    [self updateBackdrop];
     CGRect safe = UIEdgeInsetsInsetRect(self.view.bounds, self.view.safeAreaInsets);
     [self layoutChromeInSafeArea:safe panes:[self panesInSafeArea:safe]];
 }
@@ -1078,6 +1128,7 @@ static id<CULauncherSavesEraser> CULauncherSavesEraser(void) {
     layout.axis = UILayoutConstraintAxisVertical;
     layout.spacing = 20;
     self.homeLayout = layout;
+    self.scroll.clipsToBounds = NO;   // a card longer than the window runs off its edge, over the art
     [self.pageStack addArrangedSubview:layout];
     self.stack = actions;
     if (self.importProgress) {
@@ -1094,6 +1145,7 @@ static id<CULauncherSavesEraser> CULauncherSavesEraser(void) {
             [launcher.importProgress cancel];
             button.enabled = NO;
         }];
+        [self liftHomeText:actions];
         [self focusNamed:cancel];
         return;
     }
@@ -1146,6 +1198,7 @@ static id<CULauncherSavesEraser> CULauncherSavesEraser(void) {
     if (self.requiresRelaunch)
         [self.stack addArrangedSubview:[self label:[self text:@"Close and reopen the app to play again."]
                                               style:UIFontTextStyleFootnote]];
+    [self liftHomeText:actions];
     [self focusNamed:play.enabled ? playTitle : (self.requiresRelaunch || !self.importAvailable) ?
         [self text:@"Settings"] : importTitle];
 }

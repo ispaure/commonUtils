@@ -92,6 +92,11 @@ rail to the page, A or Enter activate, B, Escape or Back go back. System Back (a
 predictive back from API 33) goes back while there is a page to leave and leaves the
 app from home.
 
+`backgroundImage` and `portraitBackgroundImage` (drawable resources, 3:2 and 2:3 WebP in
+`drawable-nodpi`) put art behind the pages: the portrait one in a window taller than
+wide, scaled to fill the window with the insets included, at 70% on the home page and
+20% on the others, and not in pause settings.
+
 A port supplies a `SettingsStore` (its option defaults; values in SharedPreferences,
 doubles stored as text), a `LauncherDelegate` (`buildCategory` builds each page with
 `LauncherBuilder`: `section`, `choice`, `toggle`, `stepper`, `sensitivity`, `button`,

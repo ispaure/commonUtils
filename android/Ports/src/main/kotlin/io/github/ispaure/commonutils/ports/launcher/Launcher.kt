@@ -3,6 +3,7 @@ package io.github.ispaure.commonutils.ports.launcher
 import android.annotation.SuppressLint
 import android.app.AlertDialog
 import android.content.Context
+import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Rect
 import android.graphics.drawable.Drawable
@@ -66,6 +67,15 @@ class Launcher(
     // Home content.
     var gameTitle: String = context.applicationInfo.loadLabel(context.packageManager).toString()
     var coverImage: Drawable? = null
+    /**
+     * Art behind the home page, dimmed behind the settings and other pages and absent from
+     * pause settings. It fills the window, insets included: the portrait picture in a window
+     * taller than wide, the other one otherwise, or whichever is set. 0: none.
+     */
+    @DrawableRes var backgroundImage: Int = 0
+        set(value) { field = value; invalidate() }
+    @DrawableRes var portraitBackgroundImage: Int = 0
+        set(value) { field = value; invalidate() }
     var playReady = true
     /** Play is disabled with a relaunch note (an applied option needs a restart). */
     var requiresRelaunch = false
@@ -164,8 +174,11 @@ class Launcher(
     private val backCallback: Any? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU)
         OnBackInvokedCallback { goBack() } else null
     private var backRegistered = false
+    private var backdrop: Drawable? = null   // decoded for one window shape at a time
+    private var backdropImage = 0
 
     init {
+        setWillNotDraw(false)
         isFocusable = true
         isFocusableInTouchMode = true
         descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
@@ -423,7 +436,7 @@ class Launcher(
         gravity = Gravity.CENTER_VERTICAL
     }
 
-    internal fun styleActionRow(row: LauncherRow) = row.styleAsRow(selected = false, filled = stack === pageStack)
+    internal fun styleActionRow(row: LauncherRow) = row.styleAsRow(selected = false, filled = stack === pageStack || homeLayout != null)
 
     internal fun beginSection(title: String) {
         val section = LinearLayout(context).apply {
@@ -459,12 +472,14 @@ class Launcher(
     private fun beginPage(centered: Boolean) {
         delegate?.willRebuild(this)
         setBackgroundColor(palette.background)
+        invalidate()
         header?.let(chrome::removeView)
         header = null
         rail?.let(columns::removeView)
         rail = null
         selectedCategoryRow = null
         homeLayout = null
+        clipPage(true)
         homeCover = null
         homeArt = null
         importLabel = null
@@ -515,6 +530,19 @@ class Launcher(
     // ---------------------------------------------------------------------------------
     // Home
 
+    // A home card longer than the window runs off its edge, over the art, instead of ending at the insets.
+    private fun clipPage(clip: Boolean) {
+        clipToPadding = clip
+        for (group in arrayOf(this, chrome, columns)) group.clipChildren = clip
+    }
+
+    // Text of the home page outside its cards: a glow in the background's color keeps it apart from the art.
+    private fun liftHomeText(actions: LinearLayout) {
+        for (index in 0 until actions.childCount) {
+            (actions.getChildAt(index) as? TextView)?.setShadowLayer(dp(4).toFloat(), 0f, 0f, palette.background)
+        }
+    }
+
     private fun buildHome() {
         delegate?.willShowHome(this)
         beginPage(centered = true)
@@ -547,6 +575,7 @@ class Launcher(
             addView(actions)
         }
         homeLayout = layout
+        clipPage(false)
         pageStack.addView(layout, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
         stack = actions
         val progress = importProgress
@@ -559,6 +588,7 @@ class Launcher(
                 owner.importProgress?.cancel()
                 button.isEnabled = false
             })
+            liftHomeText(actions)
             applyLayout()
             focusNamed(cancel)
             return
@@ -601,6 +631,7 @@ class Launcher(
         for (notice in homeNotices) addToPage(label(notice, LauncherTextStyle.FOOTNOTE))
         play.isEnabled = playReady && !requiresRelaunch
         if (requiresRelaunch) addToPage(label(context.getString(R.string.cu_launcher_relaunch), LauncherTextStyle.FOOTNOTE))
+        liftHomeText(actions)
         applyLayout()
         focusNamed(when {
             play.isEnabled -> playTitle
@@ -784,6 +815,21 @@ class Launcher(
                 focusedView?.let { afterLayout { scrollIntoView(it) } }
             }
         }
+    }
+
+    // Over the background color and under the pages, which the insets keep inside the window.
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+        val image = if (fromPause) 0 else if (height > width) portraitBackgroundImage.takeIf { it != 0 } ?: backgroundImage
+            else backgroundImage.takeIf { it != 0 } ?: portraitBackgroundImage
+        if (image != backdropImage) {
+            backdropImage = image
+            backdrop = if (image == 0) null else context.getDrawable(image)
+        }
+        val art = backdrop ?: return
+        art.bounds = layoutRule.cover(art.intrinsicWidth, art.intrinsicHeight, width, height).let { Rect(it[0], it[1], it[2], it[3]) }
+        art.alpha = if (homeLayout != null) 178 else 51   // headings outside the home page stand on it
+        art.draw(canvas)
     }
 
     override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {

@@ -183,6 +183,11 @@ CU_EXPORT NSArray<NSNumber *> *CUSettingsAllCategories(void);
 // Home content.
 @property(nonatomic, copy) NSString *gameTitle;
 @property(nonatomic, strong, nullable) UIImage *coverImage;
+// Art behind the home page, dimmed behind the settings and other pages, absent from
+// pause settings and under Reduce Transparency. It fills the window past the safe area:
+// the tall picture in a window taller than wide, the wide one otherwise, or whichever is
+// set. Default: LauncherBackground.webp and LauncherBackgroundPortrait.webp in the main bundle.
+@property(nonatomic, copy, nullable) NSURL *backgroundImage, *portraitBackgroundImage;
 @property(nonatomic) BOOL playReady;                                 // YES
 @property(nonatomic) BOOL requiresRelaunch;                          // Play disabled, relaunch note
 @property(nonatomic) BOOL importAvailable;                           // show Import Game Files

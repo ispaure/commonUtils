@@ -1,5 +1,7 @@
 package io.github.ispaure.commonutils.ports.launcher
 
+import kotlin.math.ceil
+
 /**
  * When the launcher shows the settings rail beside the page ("console") and the home
  * title beside its actions, and how wide its column grows: `CULauncherConsoleRule` and
@@ -40,5 +42,16 @@ data class LauncherLayoutRule(
             else -> minOf(maximumContentWidthDp, if (isAccessibilityText(fontScale)) 660f else 520f)
         }
         return minOf(widthDp, limit + 32f)
+    }
+
+    /** Where an image goes to fill the window with its shape kept, centered: left, top, right, bottom. */
+    internal fun cover(imageWidth: Int, imageHeight: Int, width: Int, height: Int): IntArray {
+        if (imageWidth <= 0 || imageHeight <= 0) return intArrayOf(0, 0, width, height)
+        val scale = maxOf(width.toFloat() / imageWidth, height.toFloat() / imageHeight)
+        val shownWidth = ceil(imageWidth * scale).toInt()
+        val shownHeight = ceil(imageHeight * scale).toInt()
+        val left = (width - shownWidth) / 2
+        val top = (height - shownHeight) / 2
+        return intArrayOf(left, top, left + shownWidth, top + shownHeight)
     }
 }

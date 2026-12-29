@@ -36,6 +36,16 @@ class LauncherLayoutRuleTest {
         assertEquals(891f, rule.columnWidth(891f, 780f, rail = true, wideHome = false, fontScale = 1f), 0f)
     }
 
+    @Test fun backgroundFillsEveryShape() {
+        for ((width, height) in listOf(2400 to 1080, 1080 to 2400, 2208 to 1840, 1000 to 1000, 700 to 1600)) {
+            val (left, top, right, bottom) = rule.cover(1536, 1024, width, height).toList()
+            assertTrue(left <= 0 && top <= 0 && right >= width && bottom >= height)
+            assertEquals(1.5f, (right - left).toFloat() / (bottom - top), .01f)
+            assertEquals(-left.toFloat(), (right - width).toFloat(), 1f)
+            assertEquals(-top.toFloat(), (bottom - height).toFloat(), 1f)
+        }
+    }
+
     @Test fun categoriesKeepTheirNamesAndOrder() {
         assertEquals(listOf("Touch", "Controller", "Keyboard & mouse", "Display", "Accessibility", "Saves & Progression"),
             SettingsCategory.entries.map { it.title })
