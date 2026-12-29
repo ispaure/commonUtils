@@ -36,6 +36,8 @@ class CoverModel(ByteSortModel):
         self.snapshots = {}
         self.defer_requests = False
         self._waiting_for_first_tile = False
+        self.painted_badges = set()
+        self.badges = {}
         self.request_from_data = request_from_data
         source.modelReset.connect(self.clear_cache)
         source.dataChanged.connect(self._source_changed)
@@ -57,6 +59,8 @@ class CoverModel(ByteSortModel):
         self.requested.clear()
         self.resolutions.clear()
         self.snapshots.clear()
+        self.painted_badges.clear()
+        self.badges.clear()
 
     def _snapshot_changed(self):
         self.epoch += 1
@@ -71,6 +75,16 @@ class CoverModel(ByteSortModel):
 
     def defer_uncached_covers(self):
         self.defer_requests = self._waiting_for_first_tile = True
+        self.painted_badges.clear()
+        self.badges.clear()
+
+    def visible_badge(self, index):
+        source = self.mapToSource(index)
+        if source.data(BrowseRole.Container):
+            return ''
+        identity = source.data(BrowseRole.Identity)
+        self.painted_badges.add(identity)
+        return self.badges.get(identity, '')
 
     def request_cover(self, index):
         source = self.mapToSource(index)

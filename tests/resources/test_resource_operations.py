@@ -215,10 +215,22 @@ class ResourceOperationsTests(unittest.TestCase):
             protected.mkdir()
             release = protect_local_root(self.id(), protected, 'Use the provider')
             try:
-                with self.assertRaises(PermissionError):
-                    LocalFiles(root).list_names()
+                provider = LocalFiles(root)
+                for listing in (provider.list, provider.list_names):
+                    with self.subTest(listing=listing.__name__), self.assertRaises(PermissionError):
+                        listing()
             finally:
                 release()
+
+    def test_rich_listing_reuses_metadata_with_the_same_rows_as_entry(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / 'Folder').mkdir()
+            (root / 'note.md').write_text('note')
+            (root / '.hidden.md').write_text('hidden')
+            provider = LocalFiles(root)
+            names = ('Folder', '.hidden.md', 'note.md')
+            self.assertEqual(provider.list(), [provider.entry(name) for name in names])
 
     def test_nonblocking_source_does_not_create_a_truncated_local_resource(self):
         from io import BytesIO

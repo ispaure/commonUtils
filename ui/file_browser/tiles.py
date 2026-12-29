@@ -42,9 +42,7 @@ class TileDelegate(FilenameEditorMixin, qt.QStyledItemDelegate):
             size = pixmap.deviceIndependentSize()
             painter.drawPixmap(qt.QPointF(area.center().x() - size.width()/2,
                                          area.center().y() - size.height()/2), pixmap)
-            source = index.model().mapToSource(index)
-            text = source.data(BrowseRole.Badge) or ''
-            text = text() if callable(text) else text
+            text = index.model().visible_badge(index)
             if text:
                 painter.save()
                 font = qt.QFont(option.font)

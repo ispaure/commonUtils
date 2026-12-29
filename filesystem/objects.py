@@ -95,7 +95,7 @@ class FilesystemObject:
         return b''
 
     def browser_thumbnail_badge(self):
-        """Optional short live label; must be cheap and never open dialogs."""
+        """Optional short live label, read on a worker without touching widgets."""
         return ''
 
     def browser_activate(self, context):

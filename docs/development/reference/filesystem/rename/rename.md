@@ -74,7 +74,8 @@ Cancellation uses the shared `OperationCancelled` exception, also exposed as
 `commonUtils.filesystem.traversal.scan_directory()` supports masks/regex, hidden entries,
 files/folders, recursion and depth limits without following directory links.
 Zero depth means unlimited; one includes immediate subfolder contents. It returns
-paths in natural order and raises `OperationCancelled` on cancellation. Unlike
+paths in natural order. Set `include_stat=True` to return `(path, lstat)` pairs
+and reuse the directory entry's metadata. Cancellation raises `OperationCancelled`. Unlike
 `Directory.list_files()`, it does not resolve file-type classes or follow links.
 
 `rename_path(source, target, overwrite=False)` is the single-item primitive,

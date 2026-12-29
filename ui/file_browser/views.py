@@ -70,11 +70,12 @@ class BrowserViews(qt.QStackedWidget):
         self.cover_start.setInterval(120)
         self.cover_start.timeout.connect(self._resume_new_covers)
         self.covers.first_uncached_tile.connect(self.cover_start.start)
-        self.cover_busy = False
         self.cover_jobs = {}
         self.thumbnail_workers = 2
         self.closing = False
         self.badge_timer = qt.QTimer(self)
+        self.badge_job = None
+        self.badge_generation = 0
         self.badge_timer.setInterval(1000)
         self.badge_timer.timeout.connect(self._refresh_badges)
         self.badge_timer.start()
@@ -112,6 +113,10 @@ class BrowserViews(qt.QStackedWidget):
     @property
     def navigation_views(self):
         return (self.tree, self.tiles) + ((self.columns,) if self.columns is not None else ())
+
+    @property
+    def cover_busy(self):
+        return bool(self.cover_jobs or self.badge_job is not None)
 
     def source_index(self, index):
         if isinstance(index.model(),qt.QAbstractProxyModel):
@@ -258,8 +263,8 @@ class BrowserViews(qt.QStackedWidget):
         view.setFocus()
         view.edit(index)
 
-    def set_root(self, path):
-        if self._handled_directory(path):
+    def set_root(self, path, *, directory_checked=False):
+        if not directory_checked and self._handled_directory(path):
             return
         self._defer_new_covers()
         self.root = path
@@ -345,10 +350,51 @@ class BrowserViews(qt.QStackedWidget):
             self.tiles.viewport().update()
 
     def _refresh_badges(self):
-        if not self.closing and self.isVisible() and self.currentIndex() == 1:
-            self.tiles.viewport().update()
+        if self.closing or self.badge_job is not None or not self.isVisible() or self.currentIndex() != 1:
+            return
+        visible = {path for path in self.covers.painted_badges if self._visible_cover(path)}
+        self.covers.painted_badges.intersection_update(visible)
+        sources = {path: self.model.browse_index(path).data(BrowseRole.Badge) for path in visible}
+        sources = {path: value for path, value in sources.items() if value}
+        if not sources:
+            if self.covers.badges:
+                self.covers.badges.clear()
+                self.tiles.viewport().update()
+            return
+        generation, epoch = self.badge_generation, self.covers.epoch
+
+        def read_badges():
+            labels = {}
+            for path, source in sources.items():
+                if self.cover_cancelled.is_set():
+                    break
+                try:
+                    label = source() if callable(source) else source
+                except (OSError, ValueError, RuntimeError):
+                    continue
+                if label:
+                    labels[path] = label
+            return labels
+
+        def publish(labels, error):
+            if (not self.closing and not error and generation == self.badge_generation
+                    and epoch == self.covers.epoch and labels != self.covers.badges):
+                self.covers.badges = labels
+                self.tiles.viewport().update()
+
+        worker = self.badge_job = Operation(read_badges, self)
+        worker.completed.connect(publish)
+        worker.finished.connect(self._badges_finished)
+        worker.start()
+
+    def _badges_finished(self):
+        worker, self.badge_job = self.badge_job, None
+        worker.deleteLater()
+        if not self.cover_busy:
+            self.idle.emit()
 
     def _defer_new_covers(self):
+        self.badge_generation += 1
         self.cover_start.stop()
         self.covers.requested.difference_update(self.cover_queue)
         self.cover_queue.clear()
@@ -385,10 +431,8 @@ class BrowserViews(qt.QStackedWidget):
             self.covers.requested.discard(path)
             qt.QTimer.singleShot(0, self, self._next_cover)
             return
-        self.cover_busy = True
         thumbnail = self.model.browse_index(path).data(BrowseRole.Thumbnail)
         if thumbnail is None:
-            self.cover_busy = bool(self.cover_jobs)
             self.covers.requested.discard(path)
             self._next_cover()
             return
@@ -412,7 +456,6 @@ class BrowserViews(qt.QStackedWidget):
 
     def _cover_finished(self, path, worker):
         self.cover_jobs.pop(path, None)
-        self.cover_busy = bool(self.cover_jobs)
         worker.deleteLater()
         if self.closing:
             if not self.cover_busy:

@@ -217,11 +217,10 @@ creation on its existing worker and refreshes the destination through normal
 reconciliation. Busy/stopping guards and close ownership match other file actions.
 Link creation contracts belong to `filesystem/links/README.md`.
 
-`FilesystemObject.browser_thumbnail_badge()` returns an optional short string for
-an overlay at the top-right of a tile's thumbnail. It runs during painting, so it
-must be cheap, bounded and dialog-free; archive parsing belongs in the thumbnail
-worker, not this hook. The visible tile view repaints once per second for live
-labels without invalidating cached covers. The refresh timer stops with FileViews.
+`FilesystemObject.browser_thumbnail_badge()` returns a short string for the
+overlay at the top-right of a tile's thumbnail. The view reads visible badges on
+a worker and repaints when a label changes. Keep the hook bounded, thread-safe,
+and independent of widgets. Archive parsing belongs in the thumbnail loader.
 
 Thumbnail caches and queued request/revision keys use `Path` objects internally.
 Qt model lookups and the existing thumbnail-request signal convert to strings at

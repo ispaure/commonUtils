@@ -63,6 +63,7 @@ class BrowserPresentationTests(QtTestCase):
             self.assertEqual(calls, [False, True])
 
     def test_live_thumbnail_badge_changes_only_the_top_right_of_cover(self):
+        from threading import get_ident
         from commonUtils.filesystem.files import File
         from commonUtils.formats.registry import register_file_type, file_types
         # Windows' offscreen Qt backend does not discover system fonts itself.
@@ -75,6 +76,8 @@ class BrowserPresentationTests(QtTestCase):
         else:
             font = self.app.font()
         progress = ['']
+        gui_thread = get_ident()
+        badge_threads = []
         cover = qt.QPixmap(120, 165); cover.fill(qt.QColor('blue'))
         buffer = qt.QBuffer(); buffer.open(qt.QIODevice.OpenModeFlag.WriteOnly)
         cover.save(buffer, 'PNG')
@@ -84,6 +87,7 @@ class BrowserPresentationTests(QtTestCase):
             def browser_thumbnail(self, size):
                 return encoded_cover
             def browser_thumbnail_badge(self):
+                badge_threads.append(get_ident())
                 return progress[0]
         registration = register_file_type(BadgeFile, ('badge',), owner='badge_test')
         self.addCleanup(file_types.unregister, registration)
@@ -105,7 +109,8 @@ class BrowserPresentationTests(QtTestCase):
                 # Keep both counters visible on narrow covers with native fonts:
                 # middle elision can render 45/205 and 46/205 identically.
                 progress[0] = '4/9'
-                browser.views._refresh_badges(); self.app.processEvents()
+                browser.views._refresh_badges()
+                self.wait_until(lambda: browser.views.covers.badges.get(path) == '4/9')
                 after = tiles.viewport().grab(rect).toImage()
                 changed = [(x, y) for y in range(before.height()) for x in range(before.width())
                            if before.pixel(x, y) != after.pixel(x, y)]
@@ -113,7 +118,8 @@ class BrowserPresentationTests(QtTestCase):
                 self.assertGreater(sum(x for x, y in changed) / len(changed), before.width() / 2)
                 self.assertLess(max(y for x, y in changed), before.height() / 2)
                 progress[0] = '5/9'
-                browser.views._refresh_badges(); self.app.processEvents()
+                browser.views._refresh_badges()
+                self.wait_until(lambda: browser.views.covers.badges.get(path) == '5/9')
                 final = tiles.viewport().grab(rect).toImage()
                 if os.environ.get('BROWSER_TEST_ARTIFACTS'):
                     output = Path(os.environ['BROWSER_TEST_ARTIFACTS'])
@@ -121,6 +127,8 @@ class BrowserPresentationTests(QtTestCase):
                     for name, image in [('before', before), ('after', after), ('final', final)]:
                         image.save(str(output / (name + '.png')))
                 self.assertNotEqual(after, final)
+                self.assertTrue(badge_threads)
+                self.assertNotIn(gui_thread, badge_threads)
             finally:
                 browser.stop()
                 self.wait_until(lambda: not (browser.busy or browser.folder_busy or browser.views.cover_busy),

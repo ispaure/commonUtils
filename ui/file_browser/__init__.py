@@ -250,7 +250,7 @@ class FileBrowser(BrowserIndexing, qt.QWidget):
         self.navigation.set_library(root, directory=path)
         self.views.navigation_root = root
         self.model.setRootPath(str(root))
-        self.views.set_root(path)
+        self.views.set_root(path, directory_checked=True)
 
     def _directory_changed(self, path):
         self._set_network_location(path)
@@ -274,7 +274,7 @@ class FileBrowser(BrowserIndexing, qt.QWidget):
             return
         root = self.navigation.library
         if root is not None and path.is_dir() and (path == root or root in path.parents):
-            self.views.set_root(path)
+            self.views.set_root(path, directory_checked=True)
         else:
             self.navigation.set_directory(self.views.browsing_directory())
 

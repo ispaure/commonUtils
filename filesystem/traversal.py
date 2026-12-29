@@ -32,8 +32,11 @@ def natural_path_key(path):
 
 def scan_directory(directory, *, mask='*', files=True, folders=False, hidden=False,
                    recursive=False, max_depth=0, regex=False, match_case=False,
-                   cancelled=lambda: False):
-    """List candidates without following directory symlinks. max_depth=0 means unlimited."""
+                   cancelled=lambda: False, include_stat=False):
+    """List sorted paths, or (path, lstat) pairs when include_stat is true.
+
+    Directory symlinks are never followed. A max_depth of zero means unlimited.
+    """
     root = Path(directory).resolve(strict=True)
     if not root.is_dir():
         raise NotADirectoryError(str(root))
@@ -48,14 +51,19 @@ def scan_directory(directory, *, mask='*', files=True, folders=False, hidden=Fal
             for entry in iterator:
                 if cancelled():
                     raise OperationCancelled('Folder scan cancelled')
+                info = None
                 if not hidden:
-                    if entry.name.startswith('.') or is_hidden_entry(entry.name, entry.stat(follow_symlinks=False)):
+                    if entry.name.startswith('.'):
+                        continue
+                    info = entry.stat(follow_symlinks=False)
+                    if is_hidden_entry(entry.name, info):
                         continue
                 directory = entry.is_dir(follow_symlinks=False)
                 accepted = bool(pattern.search(entry.name)) if pattern else fnmatch.fnmatchcase(
                     entry.name if match_case else entry.name.casefold(), mask if match_case else mask.casefold())
                 if accepted and ((directory and folders) or (not directory and files)):
-                    matches.append(Path(entry.path))
+                    path = Path(entry.path)
+                    matches.append((path, info or entry.stat(follow_symlinks=False)) if include_stat else path)
                 if recursive and directory and (not max_depth or depth < max_depth):
                     stack.append((Path(entry.path), depth + 1))
-    return sorted(matches, key=natural_path_key)
+    return sorted(matches, key=(lambda item: natural_path_key(item[0])) if include_stat else natural_path_key)

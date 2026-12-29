@@ -55,7 +55,8 @@ recovery and the lifetime of private sources.
 metadata. Ordinary local storage uses `scandir` with cancellation, raw-storage
 access checks, and link/special/hard-link rejection. Subclasses overriding listing,
 physical mapping, guards, entry projection or path resolution fall back to their
-existing `list` policy. Callers own
+existing `list` policy. Ordinary `LocalFiles.list()` uses the same guarded snapshot
+to return sorted rows with revisions and modification times. Callers own
 recursive traversal, filtering, limits and lifetime; results are not cached.
 Files removed before their stat are skipped, and replacement of the listed
 directory during enumeration fails the snapshot.

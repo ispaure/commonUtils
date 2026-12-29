@@ -60,3 +60,13 @@ class TraversalTests(unittest.TestCase):
                          ['page2.txt', 'page10.txt'])
         self.assertEqual(scan_directory(self.root, files=False, folders=True),
                          [self.root / 'Folder'])
+
+    def test_optional_metadata_preserves_sorted_paths_and_symlink_identity(self):
+        target = self.file('part10.txt')
+        first = self.file('part2.txt')
+        alias = self.root / 'part3.txt'
+        alias.symlink_to(target)
+        rows = scan_directory(self.root, include_stat=True)
+        self.assertEqual([path for path, _ in rows], [first, alias, target])
+        self.assertEqual([info.st_mode for _, info in rows],
+                         [path.lstat().st_mode for path in (first, alias, target)])

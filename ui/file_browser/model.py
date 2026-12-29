@@ -20,6 +20,7 @@ import sys
 from .. import pyside as qt
 from ..entry_views import value_less
 from ...filesystem.directories import Directory
+from ...filesystem.objects import FilesystemObject
 from ...filesystem.traversal import natural_path_key
 from ...formats.registry import file_types, object_from_path
 from ...filesystem import format_size, format_datetime
@@ -72,6 +73,35 @@ def _fill_roles(model, index, roles, custom, native):
         role = roles[position]
         value = role.role()
         role.setData(model.data(index, value) if custom is None or value in custom else native(index, value))
+
+
+@lru_cache(maxsize=4)
+def _basic_icons(palette_key):
+    provider = qt.QFileIconProvider()
+    return provider.icon(provider.IconType.Folder), provider.icon(provider.IconType.File)
+
+
+class BasicFileIcons(qt.QFileIconProvider):
+    """Reuse generic icons without querying desktop shell handlers per path."""
+
+    def __init__(self):
+        super().__init__()
+        self._folder, self._file = _basic_icons(qt.QApplication.palette().cacheKey())
+
+    def icon(self, value):
+        if isinstance(value, qt.QFileInfo):
+            return self._folder if value.isDir() else self._file
+        if value == self.IconType.Folder:
+            return self._folder
+        if value == self.IconType.File:
+            return self._file
+        return super().icon(value)
+
+    def type(self, info):
+        if info.isDir():
+            return 'Folder'
+        suffix = info.suffix()
+        return f'{suffix.upper()} file' if suffix else 'File'
 
 
 class BrowserFileSystemModel(qt.QFileSystemModel):
@@ -238,7 +268,10 @@ class BrowserFileSystemModel(qt.QFileSystemModel):
         return index
 
     def refresh_index(self, index):
-        return self.index(self.filePath(index), index.column())
+        path, column = self.filePath(index), index.column()
+        refreshed = self._this_turn(('index', path, column),
+                                    lambda: qt.QPersistentModelIndex(self.index(path, column)))
+        return qt.QModelIndex(refreshed)
 
     def data(self, index, role=qt.Qt.ItemDataRole.DisplayRole):
         if index.isValid() and role == qt.Qt.ItemDataRole.ForegroundRole:
@@ -261,7 +294,9 @@ class BrowserFileSystemModel(qt.QFileSystemModel):
                 return self.fileName(index)
             item = self.item(index)
             if role == BrowseRole.Badge:
-                return item.browser_thumbnail_badge
+                if type(item).browser_thumbnail_badge is not FilesystemObject.browser_thumbnail_badge:
+                    return item.browser_thumbnail_badge
+                return None
             if role == BrowseRole.Thumbnail:
                 if item.browser_has_thumbnail:
                     return lambda size, cancelled: item.browser_thumbnail(size)
@@ -325,17 +360,22 @@ class BrowserFileSystemModel(qt.QFileSystemModel):
             return False
 
     def set_folder_totals(self, totals):
-        if self.folder_totals == (totals or {}):
+        before, totals = self.folder_totals, totals or {}
+        if before == totals:
             return
-        self.folder_totals = totals or {}
+        self.folder_totals = totals
         # Updating every indexed path would make QFileSystemModel load distant
-        # folders on the GUI thread. Only invalidate currently displayed parents.
-        for path in self.size_parents or {self.rootPath()}:
-            parent = self.index(str(path))
-            rows = self.rowCount(parent)
-            if parent.isValid() and rows:
-                self.dataChanged.emit(self.index(0, 1, parent), self.index(rows - 1, 1, parent),
-                                      [qt.Qt.ItemDataRole.DisplayRole, qt.Qt.ItemDataRole.ToolTipRole])
+        # folders on the GUI thread. File rows never use a folder total.
+        parents = {Path(path) for path in self.size_parents or {self.rootPath()}}
+        changed = {}
+        for path in before.keys() | totals.keys():
+            if path.parent in parents and before.get(path) != totals.get(path):
+                index = self.index(str(path), 1)
+                if index.isValid():
+                    changed.setdefault(path.parent, []).append(index)
+        for indexes in changed.values():
+            self.dataChanged.emit(min(indexes, key=qt.QModelIndex.row), max(indexes, key=qt.QModelIndex.row),
+                                  [qt.Qt.ItemDataRole.DisplayRole, qt.Qt.ItemDataRole.ToolTipRole, BrowseRole.SortValue])
 
     def invalidate(self, path):
         self._items.pop(Path(path), None)

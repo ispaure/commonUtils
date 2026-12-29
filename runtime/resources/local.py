@@ -78,15 +78,27 @@ class LocalFiles:
 
     def entry(self, path):
         path = self.relative(path)
-        target = self._locate(path)
-        info = target.stat()
-        directory = target.is_dir()
+        return self._entry_row(Path(path).name, path, self._locate(path).stat())
+
+    @staticmethod
+    def _entry_row(name, path, info):
+        directory = stat_module.S_ISDIR(info.st_mode)
         revision = (info.st_dev, info.st_ino) if directory else (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns)
-        hidden = is_hidden_entry(Path(path).name, info)
-        return dict(name=Path(path).name, path=path, directory=directory, size=info.st_size, hidden=hidden,
-                    modified=datetime.fromtimestamp(info.st_mtime).astimezone().isoformat(sep=' ', timespec='seconds'), revision=revision)
+        return dict(name=name, path=path, directory=directory, size=info.st_size,
+                    hidden=is_hidden_entry(name, info), revision=revision,
+                    modified=datetime.fromtimestamp(info.st_mtime).astimezone().isoformat(sep=' ', timespec='seconds'))
+
+    def _plain_paths(self):
+        kind = type(self)
+        return (kind._physical is LocalFiles._physical and kind._guard is LocalFiles._guard
+                and kind.entry is LocalFiles.entry and kind._locate is LocalFiles._locate
+                and kind.relative is LocalFiles.relative)
 
     def list(self, path='', *, cancelled=lambda: False):
+        if self._plain_paths() and not (vars(self).keys() & {'entry', 'relative', '_physical', '_guard', '_locate'}):
+            rows = [self._entry_row(name, relative, info)
+                    for name, relative, info in self._scan_metadata(path, cancelled)]
+            return sorted(rows, key=lambda row: (not row['directory'], row['name'].casefold()))
         path = self.relative(path)
         rows = []
         for child in self._locate(path).iterdir():
@@ -100,16 +112,18 @@ class LocalFiles:
         Adapted listings retain their filtering and logical namespace by using
         their existing list implementation. No document content is opened.
         """
-        if (type(self).list is not LocalFiles.list or type(self)._physical is not LocalFiles._physical
-                or type(self)._guard is not LocalFiles._guard or type(self).entry is not LocalFiles.entry
-                or type(self)._locate is not LocalFiles._locate or type(self).relative is not LocalFiles.relative):
+        if type(self).list is not LocalFiles.list or not self._plain_paths():
             return [dict(name=row['name'], path=row['path'], directory=row['directory'], size=row['size'])
                     for row in self.list(path, cancelled=cancelled)]
+        return [dict(name=name, path=relative, directory=stat_module.S_ISDIR(info.st_mode), size=info.st_size)
+                for name, relative, info in self._scan_metadata(path, cancelled)]
+
+    def _scan_metadata(self, path, cancelled):
+        """Read a guarded directory snapshot using a single metadata record per child."""
         path = self.relative(path)
         folder = self._locate(path)
         before = folder.stat(follow_symlinks=False)
         from ...filesystem.local_access import check_local_path
-        rows = []
         with os.scandir(folder) as entries:
             for child in entries:
                 check_cancelled(cancelled)
@@ -124,17 +138,17 @@ class LocalFiles:
                             else child.stat(follow_symlinks=False))
                 except FileNotFoundError:
                     continue
-                directory = stat_module.S_ISDIR(info.st_mode)
-                if not directory and (not stat_module.S_ISREG(info.st_mode) or info.st_nlink != 1):
+                if stat_module.S_ISLNK(info.st_mode):
+                    raise ValueError('Linked storage is not supported.')
+                if not stat_module.S_ISDIR(info.st_mode) and (not stat_module.S_ISREG(info.st_mode) or info.st_nlink != 1):
                     raise ValueError('Choose an independent regular file or folder.')
-                rows.append(dict(name=child.name, path=self.relative('/'.join(p for p in (path, child.name) if p)),
-                                 directory=directory, size=info.st_size))
+                relative = self.relative(f'{path}/{child.name}' if path else child.name)
+                yield child.name, relative, info
         check_cancelled(cancelled)
         self._guard(folder)
         after = folder.stat(follow_symlinks=False)
         if (before.st_dev, before.st_ino, before.st_mode) != (after.st_dev, after.st_ino, after.st_mode):
             raise ValueError('Folder changed during listing. Try again.')
-        return rows
 
     @contextmanager
     def open(self, path):

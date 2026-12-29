@@ -13,6 +13,7 @@ __status__ = 'Production'
 # ----------------------------------------------------------------------------------------------------------------------
 
 from pathlib import Path
+import sys
 from shiboken6 import isValid
 from .. import pyside as qt
 from .controls import navigation_button
@@ -50,6 +51,9 @@ class BreadcrumbBar(qt.QWidget):
         self.buttons = []
         self.paths = []
         self.icons = qt.QFileIconProvider()
+        self.windows_icons = ({kind: self.icons.icon(kind) for kind in
+                               (qt.QFileIconProvider.IconType.Folder, qt.QFileIconProvider.IconType.Drive)}
+                              if sys.platform == 'win32' else {})
         self.layout = qt.QHBoxLayout(self)
         self.layout.setContentsMargins(5, 2, 5, 2)
         self.layout.setSpacing(2)
@@ -136,8 +140,14 @@ class BreadcrumbBar(qt.QWidget):
         button.setToolTip(str(path))
         button.setAccessibleName(f'Go to folder {path.name or path}')
         from ...filesystem.network import is_network_location
-        button.setIcon(self.icons.icon(qt.QFileIconProvider.IconType.Folder) if is_network_location(path)
-                       else self.icons.icon(qt.QFileInfo(str(path))))
+        if self.windows_icons:
+            kind = qt.QFileIconProvider.IconType.Drive if path == path.parent else qt.QFileIconProvider.IconType.Folder
+            icon = self.windows_icons[kind]
+        elif is_network_location(path):
+            icon = self.icons.icon(qt.QFileIconProvider.IconType.Folder)
+        else:
+            icon = self.icons.icon(qt.QFileInfo(str(path)))
+        button.setIcon(icon)
         button.setIconSize(qt.QSize(18, 18))
 
     def _show_current(self):
@@ -194,6 +204,8 @@ class NavigationBar(qt.QWidget):
     def set_directory(self, path):
         if path is not None:
             path = Path(path)
+            if path == self.directory and self._history_target is None:
+                return
             if (self.library is None or not path.is_dir()
                     or (path != self.library and self.library not in path.parents)):
                 return
