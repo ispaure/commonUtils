@@ -6,6 +6,7 @@
 #import "CUPowerSaving.h"
 #import "CUSpatialAudio.h"
 #import "CUInputDevices.h"
+#import "CUInputIcons.h"
 #import "CUMenuNavigation.h"
 
 #import <GameController/GameController.h>
@@ -203,6 +204,7 @@ static NSString *CategoryIcon(CUSettingsCategory category) {
 @property(nonatomic, strong) CULauncherBuilder *builder;
 - (UIButton *)buttonTitled:(NSString *)title icon:(NSString *)icon primary:(BOOL)primary
                     action:(void (^)(CULauncher *, UIButton *))action;
+- (void)showInputStatusOn:(UILabel *)label;
 - (void)styleRow:(UIButton *)button selected:(BOOL)selected;
 - (void)styleActionRow:(UIButton *)button;
 - (void)beginSection:(NSString *)title;
@@ -400,10 +402,8 @@ static id<CULauncherSavesEraser> CULauncherSavesEraser(void) {
 - (void)addView:(UIView *)view { [self.stack addArrangedSubview:view]; }
 
 - (UILabel *)inputStatus {
-    UILabel *label = [self.launcher label:[CUInputDevices statusStringWithStrings:
-        [CUInputStatusStrings stringsFromTable:self.launcher.stringsTable bundle:self.launcher.stringsBundle]]
-        style:UIFontTextStyleFootnote];
-    label.textColor = self.launcher.palette.secondaryInk;
+    UILabel *label = [self.launcher label:@"" style:UIFontTextStyleFootnote];
+    [self.launcher showInputStatusOn:label];
     [self.launcher.statusLabels addObject:label];
     [self.stack addArrangedSubview:label];
     return label;
@@ -903,14 +903,32 @@ static id<CULauncherSavesEraser> CULauncherSavesEraser(void) {
         }
     }
     if (self.statusLabels.count) {
-        NSString *status = [CUInputDevices statusStringWithStrings:
-            [CUInputStatusStrings stringsFromTable:self.stringsTable bundle:self.stringsBundle]];
-        for (UILabel *label in self.statusLabels) if (![label.text isEqualToString:status]) label.text = status;
+        for (UILabel *label in self.statusLabels) [self showInputStatusOn:label];
     }
     GCExtendedGamepad *gamepad = [CUMenuNavigation currentGamepad];
     if ([self.delegate respondsToSelector:@selector(launcher:navigationTick:)])
         [self.delegate launcher:self navigationTick:gamepad];
     [self.navigation sampleGamepad:gamepad];
+}
+
+// Icons on screen, words for VoiceOver. Drawn again when a device comes or goes, or the text size changes.
+- (void)showInputStatusOn:(UILabel *)label {
+    const BOOL found[] = {GCKeyboard.coalescedKeyboard != nil, GCMouse.current || GCMouse.mice.count, [CUMenuNavigation currentGamepad] != nil};
+    const CGFloat height = round([[UIFontMetrics metricsForTextStyle:UIFontTextStyleFootnote] scaledValueForValue:22]);
+    NSString *words = [CUInputDevices statusStringWithStrings:[CUInputStatusStrings stringsFromTable:self.stringsTable bundle:self.stringsBundle]];
+    if (![label.accessibilityLabel isEqual:words]) label.accessibilityLabel = words;
+    const NSInteger state = found[0] | found[1] << 1 | found[2] << 2 | (NSInteger)height << 3;
+    if (label.tag == state) return;
+    label.tag = state;
+    NSMutableAttributedString *line = [NSMutableAttributedString new];
+    for (int device = 0; device < 3; device++) {
+        UIColor *color = found[device] ? self.palette.ink : [self.palette.secondaryInk colorWithAlphaComponent:.65];
+        NSTextAttachment *icon = [NSTextAttachment new];
+        icon.image = CUInputIcon(device, found[device], height, color);
+        if (device) [line appendAttributedString:[[NSAttributedString alloc] initWithString:@"   "]];
+        [line appendAttributedString:[NSAttributedString attributedStringWithAttachment:icon]];
+    }
+    label.attributedText = line;
 }
 
 - (void)focusNamed:(NSString *)identifier {

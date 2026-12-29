@@ -117,7 +117,8 @@ CU_EXPORT NSArray<NSNumber *> *CUSettingsAllCategories(void);
 - (UILabel *)text:(NSString *)text style:(UIFontTextStyle)style;
 - (UILabel *)heading:(NSString *)text;                               // large title
 - (void)addView:(UIView *)view;
-// The live "Keyboard connected · Mouse … · Controller …" line.
+// The live line of keyboard, mouse and controller icons: solid when one is
+// detected, struck out when not. VoiceOver reads the names.
 - (UILabel *)inputStatus;
 // Erase Saved Games (CloudSaves' confirm dialog: this device only, or this
 // device and iCloud), when the app uses CUCloudSaves; nil otherwise or in

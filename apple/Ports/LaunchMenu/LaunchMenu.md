@@ -3,7 +3,7 @@
 For developers of the iOS game ports. After reading this you can give a port the
 launcher and settings screens every port shares: a home screen with
 Play, Import Game Files, Settings, a Saves & Progression shortcut, About &
-Diagnostics and the connected-input line; settings in the same six categories in the
+Diagnostics and the connected-input icons; settings in the same six categories in the
 same order in every game; quick settings over a paused game. It adapts to iPhone,
 iPad, Stage Manager windows, the iPhone Duo's cover and open displays, and is
 operated by touch, pointer, keyboard or controller.
@@ -159,7 +159,9 @@ app applies it where it sets its frame rate and again from
 by itself: it only holds a ProMotion screen at 60 Hz. Translated ports add
 "Battery", "Save battery in Low Power Mode" and its footnote to their strings table.
 
-The connected-input line uses `+[CUInputDevices statusStringWithStrings:]`, so
+The connected-input line shows a keyboard, a mouse and a controller icon: solid when
+one is detected, struck out and dimmed when not. They scale with Dynamic Type and take
+the palette's ink. VoiceOver reads `+[CUInputDevices statusStringWithStrings:]`, so
 the launcher never creates the Input module's shared monitor and an app's own
 GCMouse handlers stay attached.
 
