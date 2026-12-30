@@ -107,6 +107,29 @@ class LayeredSettingsEditorTests(QtTestCase):
             software = LayeredSettingsEditor(LayeredSettings(defaults, personal), scope='application')
             self.assertFalse(software.path_label.isHidden(), 'Software defaults still name their file')
 
+    def test_color_swatch_follows_edits_and_blocked_reset(self):
+        app = qt.QApplication.instance() or qt.QApplication([])
+        with self.temporary_directory() as directory:
+            defaults, personal = (Path(directory) / name for name in ('defaults.ini', 'personal.ini'))
+            defaults.write_text('[Styling]\naccent_color_str = #204060\n')
+            editor = LayeredSettingsEditor(LayeredSettings(defaults, personal))
+            key = 'Styling', 'accent_color_str'
+            field = editor.fields[key]
+            button = next(b for b in field.parentWidget().findChildren(qt.QPushButton)
+                          if b.accessibleName() == 'Choose accent color')
+
+            def swatch():
+                return button.icon().pixmap(16, 16).toImage().pixelColor(8, 8).name()
+
+            self.assertEqual(swatch(), '#204060')
+            field.setText('#13579b')
+            self.assertEqual(swatch(), '#13579b')
+            field.setText('invalid')
+            self.assertTrue(button.icon().isNull())
+            editor.resets[key].click()
+            self.assertEqual(swatch(), '#204060')
+            self.assertFalse(editor.pending)
+
     def test_reset_shows_only_for_a_stored_choice(self):
         app = qt.QApplication.instance() or qt.QApplication([])
         with self.temporary_directory() as directory:

@@ -84,7 +84,7 @@ Merging a column gives its width to the receiving column.
 
 ## macOS menu placement
 
-In Settings → commonUtils, open `ui/settings.ini` and set
+In the host's settings, look for the macOS menu bar preference. In `ui/settings.ini`, set
 `[Menus] macos_native_bool`. The default `true` places menus in the macOS system
 menu bar. Set it to `false` to use the same in-window placement as Windows/Linux.
 Save to apply within half a second to existing and new editors, readers and tools.
@@ -98,10 +98,14 @@ browse their options without another click. Press Escape to dismiss the menu.
 ## Shared appearance
 
 Hosts can expose software defaults and personal settings using the shared settings
-editor. Personal fields show Inherited or Override. **↶** appears only on a field
-you set, even one set to its default value; it removes your choice, then Save
-applies it. Software mode edits the defaults INI and ↶ appears on an unsaved
-field to revert it. Font sizes range from 7 to 24 pt. Appearance has four font roles: interface/dialogs, browsers, reading, code.
+editor. In personal settings, **↶** appears only on a field you set, even if
+you chose the default value. Select **↶** and save to use the software default.
+Color fields show a swatch of the pending color. Use **Choose…** for a picker or
+type a color directly. The swatch disappears while the color is invalid.
+
+Software mode edits the defaults INI. Use **↶** to undo a pending change.
+Font sizes range from 7 to 24 pt. You can set separate fonts for the interface,
+file browser, reading and code.
 Ordinary buttons, including Save and Reload, follow the interface font. Buttons
 inside browser panels follow the browser font; sample buttons use the preview font.
 Font dropdowns display each family name in its own typeface so you can preview

@@ -205,7 +205,7 @@ class LayeredSettingsEditor(qt.QWidget):
                 control.textChanged.connect(lambda v, i=identity: self._edit(i, v))
         return control, label, font_families
 
-    def _add_field_row(self, form, identity, value, label, control):
+    def _add_field_row(self, form, identity, value, label, control, *, inline_check=False):
         """Mount the field with its color action, reset state and optional font preview."""
         section, key = identity
         label = self.labels.get(identity, human_label(label))
@@ -217,8 +217,9 @@ class LayeredSettingsEditor(qt.QWidget):
         if key.endswith('_color_str'):
             if not value:
                 control.setPlaceholderText('Automatic (theme)')
-            choose = qt.QToolButton()
-            choose.setText('…'); choose.setToolTip('Choose color')
+            choose = qt.QPushButton('Choose…')
+            choose.setAccessibleName(f'Choose {label.lower()}')
+            control.color_button = choose
             choose.clicked.connect(lambda checked=False, c=control: self._color(c))
             content.addWidget(choose)
         reset = qt.QToolButton()
@@ -231,7 +232,11 @@ class LayeredSettingsEditor(qt.QWidget):
         reset.setSizePolicy(policy)
         content.addWidget(reset)
         self.fields[identity], self.resets[identity] = control, reset
-        form.addRow(label, row)
+        if inline_check and isinstance(control, qt.QCheckBox):
+            control.setText(label)
+            form.addRow(row)
+        else:
+            form.addRow(label, row)
         if section == 'Styling' and key.endswith('font_family_str'):
             role = key.removesuffix('_font_family_str')
             self.font_previews[role] = FontPreview(role)
@@ -299,6 +304,16 @@ class LayeredSettingsEditor(qt.QWidget):
             control.setText(color.name())
 
     def _state(self, identity):
+        control = self.fields[identity]
+        if hasattr(control, 'color_button'):
+            # Resets and normalized saves block textChanged, but also refresh field state.
+            color = qt.QColor(control.text())
+            icon = qt.QIcon()
+            if color.isValid():
+                sample = qt.QPixmap(16, 16)
+                sample.fill(color)
+                icon.addPixmap(sample)
+            control.color_button.setIcon(icon)
         override = identity in self.overrides
         if identity in self.pending:
             override = self.pending[identity] is not None
