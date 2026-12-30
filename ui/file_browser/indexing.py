@@ -268,12 +268,11 @@ class BrowserIndexing:
             self.index_search.refresh()
 
     def _set_network_location(self, path):
-        from ...filesystem.network import is_network_location
-        network = is_network_location(path)
+        # Column selections can change the browsing directory without setting a new root.
+        network = self.model.prepare_directory(path)
         changed = self.network_location != network
         self.network_location = network
         self.model.network_location = network
-        self.model.setOption(qt.QFileSystemModel.Option.DontWatchForChanges, network)
         for mode in (3, 4):
             self.view_selector.buttons[mode].setEnabled(not network)
             self.view_selector.buttons[mode].setToolTip('Size map disabled for network drives' if network

@@ -213,6 +213,26 @@ class BrowserTests(QtTestCase):
             del browser, parent
             gc.collect()
 
+    def test_network_watching_policy_precedes_first_model_fetch_and_local_return(self):
+        remote = self.root / 'share'
+        remote.mkdir()
+        model = self.browser.model
+        option = model.Option.DontWatchForChanges
+        seen = []
+        model.rootPathChanged.connect(lambda path: seen.append((Path(path), model.testOption(option))))
+        with patch('commonUtils.filesystem.network.is_network_location', side_effect=lambda p: Path(p) == remote):
+            self.browser.set_directory(remote)
+            self.wait()
+            self.browser.set_directory(self.root)
+            self.wait()
+            # Column selection can cross the same boundary under a fixed root.
+            self.browser.views.directory_changed.emit(remote)
+            self.assertTrue(model.testOption(option))
+            self.browser.views.directory_changed.emit(self.root)
+            self.assertFalse(model.testOption(option))
+        self.assertIn((remote, True), seen)
+        self.assertIn((self.root, False), seen)
+
     def test_network_policy_blocks_maps_scans_indexing_and_thumbnails_then_restores_local(self):
         remote = self.root/'share'; remote.mkdir()
         from commonUtils.filesystem.network import is_network_location

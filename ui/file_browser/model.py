@@ -262,7 +262,16 @@ class BrowserFileSystemModel(qt.QFileSystemModel):
         from ...filesystem.network import is_network_location
         return is_network_location(identity)
 
+    def prepare_directory(self, identity):
+        # Qt can start gathering files as soon as the root path or view index changes.
+        option = self.Option.DontWatchForChanges
+        network = self.browse_network(identity)
+        if self.testOption(option) != network:
+            self.setOption(option, network)
+        return network
+
     def browse_root_index(self, identity):
+        self.prepare_directory(identity)
         hidden_root = getattr(self, '_browse_hidden_root', None)
         if hidden_root is not None and not self.browse_within(identity, hidden_root):
             self.setFilter(self._browse_hidden_filter)

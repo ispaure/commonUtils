@@ -88,8 +88,8 @@ cached. **Refresh index** validates the current subtree; it is different from si
 redrawing a view. The control is available when indexing is idle. **Index details**
 shows up to 500 diagnostic rows, while counts cover the whole current subtree.
 
-Network locations deliberately disable indexing, size maps, indexed search and
-automatic cover/metadata extraction. Normal browsing and explicit opening remain
+Network locations disable file watching before the first directory listing. They also
+disable indexing, size maps, indexed search and automatic cover or metadata extraction. Normal browsing and explicit opening remain
 available. A missing search or size control on a network drive is expected.
 
 ## Work in multiple tabs or windows
