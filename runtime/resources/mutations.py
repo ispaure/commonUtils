@@ -90,12 +90,13 @@ def resource_digest(provider, path, *, cancelled=lambda: False, progress=None):
 
 
 def copy_resource(source, path, destination, target, *, rows=None, cancelled=lambda: False, progress=None,
-                  staging_prefix='.copy-'):
+                  staging_prefix='.copy-', replace_revision=None):
     """Copy a captured file or folder to a new path without changing the source.
 
     Entries are staged beside ``target`` in ``staging_prefix`` plus a random suffix; each file's
     streamed SHA-256 must match its source. After the source inventory is confirmed unchanged, one
-    provider rename publishes the staged tree, refusing an existing destination. Any failure removes
+    provider rename publishes the staged tree, refusing an existing destination. An explicit
+    replace_revision permits replacing one unchanged regular file only. Any failure removes
     the staged tree. Pass ``rows`` (from ``inventory``, captured under ``mutation_lock``) to validate
     revisions before copying. ``progress`` receives ``phase``, ``done`` and ``total`` keywords:
     ``Copying`` bytes of the current file, then ``Verifying``. Paths are provider-relative.
@@ -106,6 +107,12 @@ def copy_resource(source, path, destination, target, *, rows=None, cancelled=lam
 
     with mutation_lock:
         rows = inventory(source, path, cancelled=cancelled) if rows is None else rows
+        if replace_revision is not None:
+            require_capability(destination, 'replace')
+            existing = destination.entry(target)
+            if (rows['']['directory'] or existing['directory'] or existing['revision'] != replace_revision
+                    or source.storage_id == destination.storage_id and source.relative(path) == destination.relative(target)):
+                raise ValueError('Choose a different, unchanged file to replace.')
         temporary = '/'.join(p for p in (target.rpartition('/')[0], staging_prefix + uuid4().hex) if p)
         created = False
         try:
@@ -130,7 +137,10 @@ def copy_resource(source, path, destination, target, *, rows=None, cancelled=lam
             verify_unchanged(rows, lambda: inventory(source, path, cancelled=cancelled),
                              message='Source changed while copying; try again.')
             check_cancelled(cancelled)
-            destination.rename(temporary, target)
+            if replace_revision is None:
+                destination.rename(temporary, target)
+            else:
+                destination.replace_created(temporary, target, replace_revision)
             created = False
         finally:
             if created:

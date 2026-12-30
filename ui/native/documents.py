@@ -54,7 +54,10 @@ async def pick_document(app, *, title='Open document', images_only=False):
     return (LocalDocuments(), path) if path else None
 
 
-async def pick_ios(app, export_path=None, *, images_only=False):
+async def pick_ios(app, export_path=None, *, images_only=False, folders_only=False):
+    """Open a file or folder. The caller owns scoped access to the selected URL."""
+    if folders_only and (images_only or export_path is not None):
+        raise ValueError('Choose folders separately from images or exports.')
     global _ios_delegate_class
     from rubicon.objc import ObjCClass, ObjCProtocol, objc_method
     key = app.main_window.id
@@ -73,11 +76,10 @@ async def pick_ios(app, export_path=None, *, images_only=False):
                 if not self.future.done():
                     self.future.set_result(None)
         _ios_delegate_class = CommonUtilsDocumentPickerDelegate
-    # Open mode returns a scoped source URL. The adapter copies its bytes into
-    # private storage while access is held, so no permission/bookmark is retained.
     if export_path is None:
+        content_type = 'public.folder' if folders_only else 'public.image' if images_only else 'public.data'
         picker = ObjCClass('UIDocumentPickerViewController').alloc().initWithDocumentTypes(
-            ['public.image' if images_only else 'public.data'], inMode=1)
+            [content_type], inMode=1)
     else:
         url = ObjCClass('NSURL').fileURLWithPath(str(export_path))
         picker = ObjCClass('UIDocumentPickerViewController').alloc().initWithURL(url, inMode=2)

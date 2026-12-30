@@ -427,6 +427,12 @@ ContentResolver and local-path stream adapters. Access closes with the context;
 no persistent grants or bookmarks are retained. Import into host-owned storage
 while that context is open.
 
+`documents.pick_ios(app, folders_only=True)` uses the Files directory picker on
+iOS 13 and later. It returns the access adapter and selected directory URL or
+`None` on cancellation. The host must start security-scoped access before
+using the directory and stop it once for each successful start. The picker
+does not retain a bookmark. Image selection and export are separate modes.
+
 `documents.export_stream(app, name, open_source, mime_type=...)` selects a system
 destination and streams from a context-manager factory. Names must be single file
 names. The host supplies MIME type, limits and content policy. Android output

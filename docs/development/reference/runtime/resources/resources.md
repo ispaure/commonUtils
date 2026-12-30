@@ -114,11 +114,13 @@ and discard late updates after completion or cancellation. Measured streams reta
 native descriptor/rewrap hooks, avoiding plaintext buffers for large crypt moves.
 
 `copy_resource(source, path, destination, target, rows=None, cancelled=...,
-progress=None, staging_prefix='.copy-')` copies a file or folder tree between any
+progress=None, staging_prefix='.copy-', replace_revision=None)` copies a file or folder tree between any
 two providers without touching the source. It stages every entry beside `target`
 under `staging_prefix` plus a random suffix, compares each file's streamed SHA-256
 with its source, confirms the source inventory is unchanged, and publishes the stage
-with one provider rename that refuses an existing destination. Any failure removes
+with one provider rename that refuses an existing destination. To replace a regular
+file, pass its reviewed revision as `replace_revision`. The provider must support
+replacement and recheck that revision when publishing the stage. Any failure removes
 the stage. Callers that must check a selected revision capture `inventory(...)`
 under `persistence.publication.mutation_lock` (a re-entrant lock) and pass it as
 `rows`; overlap, naming and permission policy stay with the caller. Its progress

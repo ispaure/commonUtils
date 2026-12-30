@@ -29,6 +29,36 @@ class NativeDocumentsTests(unittest.IsolatedAsyncioTestCase):
             with self.subTest(name=name), self.assertRaises(ValueError):
                 await export_stream(None, name, lambda: BytesIO(b'data'))
 
+    async def test_folder_picker_uses_open_mode_and_returns_the_original_url(self):
+        import asyncio
+        import sys
+        from types import SimpleNamespace
+        from unittest.mock import Mock, patch
+        from commonUtils.ui.native import documents
+        window = Mock(id='picker')
+        controller = window._impl.native.rootViewController
+        controller.presentedViewController = None
+        app = SimpleNamespace(main_window=window)
+        objc = Mock()
+        url = object()
+        with patch.dict(sys.modules, {'rubicon.objc': objc}), patch.object(documents, '_ios_delegate_class', Mock()):
+            pending = asyncio.create_task(documents.pick_ios(app, folders_only=True))
+            await asyncio.sleep(0)
+            future, delegate, picker = documents._ios_pickers[window.id]
+            objc.ObjCClass.return_value.alloc.return_value.initWithDocumentTypes.assert_called_once_with(
+                ['public.folder'], inMode=1)
+            controller.presentViewController.assert_called_once_with(picker, animated=True, completion=None)
+            self.assertFalse(picker.allowsMultipleSelection)
+            with self.assertRaises(RuntimeError):
+                await documents.pick_ios(app, folders_only=True)
+            future.set_result(url)
+            self.assertIs((await pending)[1], url)
+        self.assertNotIn(window.id, documents._ios_pickers)
+        with self.assertRaises(ValueError):
+            await documents.pick_ios(app, folders_only=True, images_only=True)
+        with self.assertRaises(ValueError):
+            await documents.pick_ios(app, 'example.txt', folders_only=True)
+
     async def test_window_disconnection_cancels_only_its_picker(self):
         import asyncio
         from types import SimpleNamespace

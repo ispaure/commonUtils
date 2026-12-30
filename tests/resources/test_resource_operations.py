@@ -326,6 +326,22 @@ class ResourceOperationsTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 delete_resource(a, 'note', expected=before)
 
+    def test_copy_replaces_only_reviewed_file_revision(self):
+        with TemporaryDirectory() as directory:
+            files = LocalFiles(Path(directory))
+            (files.root / 'a').write_text('first')
+            (files.root / 'b').write_text('second')
+            revision = files.entry('b')['revision']
+            (files.root / 'b').write_text('changed after selection')
+            with self.assertRaises(ValueError):
+                copy_resource(files, 'a', files, 'b', replace_revision=revision)
+            self.assertEqual((files.root / 'b').read_text(), 'changed after selection')
+            copy_resource(files, 'a', files, 'b', replace_revision=files.entry('b')['revision'])
+            self.assertEqual((files.root / 'b').read_text(), 'first')
+            with self.assertRaises(ValueError):
+                copy_resource(files, 'a', files, 'a', replace_revision=files.entry('a')['revision'])
+            self.assertEqual(sorted(p.name for p in files.root.iterdir()), ['a', 'b'])
+
     def test_copy_publishes_verified_tree_and_keeps_source(self):
         from hashlib import sha256
         with TemporaryDirectory() as directory:
