@@ -74,43 +74,47 @@ class TreeDrag(ObjCClass('NSObject'), protocols=(ObjCProtocol('UIDragInteraction
             actions.end_drag()
 
 
+# UIKit passes a native proxy to callbacks. Only the declared properties
+# and Objective-C selectors are available on that proxy.
+def _drop_target(delegate, session):
+    target = current(delegate.owner, delegate.row)
+    local = session.localDragSession
+    return (target if target is not None and local is not None and
+            str(local.localContext) == target[1].drag_token else None)
+
+
+def _paint_drop(delegate, active=False):
+    interface = delegate.owner() if delegate.owner is not None else None
+    if delegate.cell is not None and interface is not None:
+        delegate.cell.backgroundColor = interface.appearance.apple_color('hover' if active else 'surface')
+
+
 class TreeDrop(ObjCClass('NSObject'), protocols=(ObjCProtocol('UIDropInteractionDelegate'),)):
     owner = objc_property(object)
     row = objc_property(object)
     cell = objc_property(object)
 
-    def target(self, session):
-        target = current(self.owner, self.row)
-        local = session.localDragSession
-        return (target if target is not None and local is not None and
-                str(local.localContext) == target[1].drag_token else None)
-
-    def paint(self, active=False):
-        interface = self.owner() if self.owner is not None else None
-        if self.cell is not None and interface is not None:
-            self.cell.backgroundColor = interface.appearance.apple_color('hover' if active else 'surface')
-
     @objc_method
     def dropInteraction_canHandleSession_(self, interaction, session) -> bool:
-        return self.target(session) is not None
+        return _drop_target(self, session) is not None
 
     @objc_method
     def dropInteraction_sessionDidUpdate_(self, interaction, session):
-        target = self.target(session)
+        target = _drop_target(self, session)
         allowed = target is not None and self.row.folder and target[1].can_drop(self.row)
-        self.paint(allowed)
+        _paint_drop(self, allowed)
         return ObjCClass('UIDropProposal').alloc().initWithDropOperation(3 if allowed else 1)
 
     @objc_method
     def dropInteraction_performDrop_(self, interaction, session) -> None:
-        target = self.target(session)
+        target = _drop_target(self, session)
         if target is not None and self.row.folder:
             target[1].drop(self.row)
-        self.paint()
+        _paint_drop(self)
 
     @objc_method
     def dropInteraction_sessionDidExit_(self, interaction, session) -> None:
-        self.paint()
+        _paint_drop(self)
 
     @objc_method
     def dropInteraction_sessionDidEnd_(self, interaction, session) -> None:
@@ -118,7 +122,7 @@ class TreeDrop(ObjCClass('NSObject'), protocols=(ObjCProtocol('UIDropInteraction
         actions = getattr(interface, 'tree_actions', None)
         if actions is not None:
             actions.end_drag()
-        self.paint()
+        _paint_drop(self)
 
 
 def clear(cell):

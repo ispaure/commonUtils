@@ -99,6 +99,22 @@ class IOSTreeTests(unittest.TestCase):
         self.actions.start_drag.return_value = False
         self.assertEqual(delegate.dragInteraction_itemsForBeginningSession_(None, session), [])
 
+    def test_native_receiver_exposes_only_properties_during_external_drag(self):
+        # A bridged instance has no Python-only helper methods.
+        receiver = NS(owner=self.owner, row=self.row, cell=NS())
+        session = NS(localDragSession=None)
+        drop = self.module.TreeDrop
+        self.assertFalse(drop.dropInteraction_canHandleSession_(receiver, None, session))
+        proposal = drop.dropInteraction_sessionDidUpdate_(receiver, None, session)
+        factory = self.classes['UIDropProposal'].alloc().initWithDropOperation
+        factory.assert_called_once_with(1)
+        self.assertIs(proposal, factory.return_value)
+        drop.dropInteraction_performDrop_(receiver, None, session)
+        drop.dropInteraction_sessionDidExit_(receiver, None, session)
+        drop.dropInteraction_sessionDidEnd_(receiver, None, session)
+        self.actions.drop.assert_not_called()
+        self.assertEqual(receiver.cell.backgroundColor, 'surface')
+
     def test_drop_rechecks_identity_local_session_token_and_controller_authorization(self):
         delegate = self.module.TreeDrop()
         delegate.owner, delegate.row, delegate.cell = self.owner, self.row, NS()
