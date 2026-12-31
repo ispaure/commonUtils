@@ -54,6 +54,15 @@ class BrowserLifecycle:
                 if key not in valid:
                     del cache[key]
 
+    def prune_tree(self, tree):
+        # Probe the bounded thumbnail caches instead of scanning every row.
+        for cache in (self.encoded, self.decoded):
+            for key in tuple(cache):
+                identity, revision = key
+                entry = tree.entries.get(identity)
+                if revision is None or entry is None or entry.revision != revision:
+                    del cache[key]
+
     async def thumbnail(self, entry, loader, publish, *, epoch, cancelled, cache=True):
         if isinstance(entry.payload, dict) and entry.payload.get('cached'):
             return  # Provisional rows use generic icons until their validation pass.

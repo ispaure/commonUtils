@@ -36,6 +36,16 @@ def provider_entries(provider, rows, *, thumbnail=None):
     return result
 
 
+
+def folder_tree(provider, directory, rows):
+    """Prepare a directory tree without toolkit state; hand it to a single owner."""
+    rows = tuple(rows)
+    root = provider.root / provider.relative(directory)
+    tree = BrowseTree(BrowseEntry(root, root.name, True), max_entries=len(rows) + 1)
+    tree.set_children(root, provider_entries(provider, rows))
+    return tree
+
+
 class BrowseRole(IntEnum):
     Identity = 357
     Container = 358
@@ -179,7 +189,7 @@ def query_entries(entries, text='', *, sort='name', descending=False):
     """Filter a supplied folder snapshot; sort groups while retaining folders first."""
     from ..search.names import search_terms, matches_name, natural_name_key
     terms = search_terms(text)
-    rows = [entry for entry in entries if matches_name(entry.label, terms)]
+    rows = [entry for entry in entries if not terms or matches_name(entry.label, terms)]
     def key(entry):
         name_key = natural_name_key(entry.label)
         if sort == 'size':

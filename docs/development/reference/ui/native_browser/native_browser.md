@@ -124,3 +124,14 @@ selection; iOS binds both normal and highlighted colors on every reused cell.
 The default tile presentation uses system/theme surface roles and resets the
 normal foreground when a non-hidden item is drawn. These rules affect styling,
 not visibility, access, encryption or indexing admission.
+
+
+## Preparing a folder listing
+
+Use `runtime.browsing.folder_tree(provider, directory, rows)` to prepare a
+portable directory snapshot on a worker. Once the request still owns the
+destination and credentials, publish the tree on the UI thread with
+`NativeBrowser.set_folder(provider, directory, tree, location=...)` or the
+same method on `RecycledBrowser`. The receiving browser owns the mutable
+tree after publication. `set_entries` still builds and installs a listing
+synchronously.

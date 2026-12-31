@@ -140,10 +140,6 @@ class RecycledBrowser(NativeBrowser):
         if inline_details and self.preview_enabled:
             self.widget.add(self.info)
 
-    def set_entries(self, provider, directory, rows, *, location=None):
-        rows = tuple(rows)
-        super().set_entries(provider, directory, rows, location=location)
-
     def set_tree(self, tree, *, preserve=False):
         self.dismiss_item_menu()
         self._population_epoch += 1

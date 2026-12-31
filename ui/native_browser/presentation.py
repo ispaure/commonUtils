@@ -22,7 +22,7 @@ import toga
 from toga.style import Pack
 from toga.style.pack import COLUMN, ROW
 from .lifecycle import BrowserLifecycle
-from ...runtime.browsing import BrowseEntry, BrowseTree, BrowseHistory, provider_entries, query_entries
+from ...runtime.browsing import BrowseEntry, BrowseHistory, BrowseTree, folder_tree, provider_entries, query_entries
 
 
 def clear_box(box):
@@ -94,10 +94,10 @@ class NativeBrowser:
 
 
     def set_entries(self, provider, directory, rows, *, location=None):
-        rows = tuple(rows)
-        root = provider.root / provider.relative(directory)
-        tree = BrowseTree(BrowseEntry(root, root.name, True), max_entries=len(rows) + 1)
-        tree.set_children(root, provider_entries(provider, rows))
+        self.set_folder(provider, directory, folder_tree(provider, directory, rows), location=location)
+
+    def set_folder(self, provider, directory, tree, *, location=None):
+        """Install a prepared directory tree and update folder navigation on the UI thread."""
         if location is not None and location != self.location:
             self.search.value = ''
         self.search_cancelled.set()
@@ -119,8 +119,7 @@ class NativeBrowser:
         self._cancel()
         self.closed = self.work.closed = False
         # Only retain covers that this snapshot certifies as unchanged.
-        valid = {(entry.identity, entry.revision) for entry in tree.entries.values() if entry.revision is not None}
-        self.work.prune(valid)
+        self.work.prune_tree(tree)
         self.tree = tree
         if not preserve:
             self.page = 0

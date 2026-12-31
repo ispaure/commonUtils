@@ -74,6 +74,18 @@ class BrowserLifecycleTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(work.tasks)
         self.assertFalse(work.encoded)
 
+    async def test_tree_pruning_keeps_only_cached_revisions_present_in_new_listing(self):
+        work = BrowserLifecycle()
+        tree = SimpleNamespace(entries={'current': SimpleNamespace(revision=2),
+                                       'changed': SimpleNamespace(revision=3),
+                                       'unknown': SimpleNamespace(revision=None)})
+        for cache in (work.encoded, work.decoded):
+            cache.update({('current', 2): b'keep', ('changed', 2): b'old',
+                          ('unknown', None): b'unknown', ('removed', 1): b'removed'})
+        work.prune_tree(tree)
+        self.assertEqual(work.encoded, {('current', 2): b'keep'})
+        self.assertEqual(work.decoded, {('current', 2): b'keep'})
+
     async def test_revision_pruning_and_encoded_cache_bounds_include_decoded_tier(self):
         work = BrowserLifecycle()
         for index in range(70):
