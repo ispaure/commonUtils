@@ -187,6 +187,7 @@ class ThemeController(qt.QObject):
         install_scroll_bar_preference(app)
         self._applied_colors = None
         self._applied_palette = None
+        self._variant = None
         import atexit, shutil, tempfile
         # Chevron images for stylesheet arrows; removed when the application exits.
         self._assets = tempfile.mkdtemp(prefix='commonutils-theme-')
@@ -209,6 +210,11 @@ class ThemeController(qt.QObject):
         self.mode = mode
         self._apply()
 
+    def set_variant(self, variant):
+        """Apply a callable returning (colors, additional stylesheet), or clear it."""
+        self._variant = variant
+        self._apply()
+
     def _apply(self):
         if self._applying:
             return
@@ -223,10 +229,13 @@ class ThemeController(qt.QObject):
         dark = (self.mode == 'dark' or self.mode == 'system' and
                 (scheme == qt.Qt.ColorScheme.Dark or scheme == qt.Qt.ColorScheme.Unknown and self._initial_dark))
         self.colors = configured_colors(dark)
+        extra = ''
+        if self._variant is not None:
+            self.colors, extra = self._variant(self.colors, dark)
         palette = theme_palette(self.colors)
         from .chevrons import chevron_stylesheet
         stylesheet = (theme_stylesheet(self.colors) + chevron_stylesheet(self._assets, self.colors.text, self.colors.muted)
-                      + '\n' + self._base_stylesheet)
+                      + ('\n' + extra if extra else '') + '\n' + self._base_stylesheet)
         if (self.colors == self._applied_colors and self.app.styleSheet() == stylesheet
                 and self.app.palette() == self._applied_palette):
             return
@@ -247,7 +256,8 @@ class ThemeController(qt.QObject):
             return
         self._applied_colors = self.colors
         self._applied_palette = qt.QPalette(self.app.palette())
-        self.changed.emit('dark' if dark else 'light')
+        effective_dark = dark if self._variant is None else qt.QColor(self.colors.window).lightness() < 128
+        self.changed.emit('dark' if effective_dark else 'light')
 
 
 def apply_theme(app=None, *, mode=None):

@@ -2,6 +2,12 @@
 
 Opt-in themes, live font styling and palette-aware painted icons.
 
+A host can install `ThemeController.set_variant(callable)` after applying the
+shared theme. The callable receives the configured colors and resolved system
+dark flag and returns effective `ThemeColors` plus optional stylesheet rules
+before the host's initial stylesheet. System appearance changes reapply the
+variant. Pass `None` to restore the shared theme.
+
 Import implementations from `commonUtils.ui.appearance.<module>`.
 Import widgets and helpers directly from these modules. Package imports do not
 eagerly load their widgets. Former flat `commonUtils.ui.<module>` forwarding

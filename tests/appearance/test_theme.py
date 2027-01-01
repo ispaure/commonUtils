@@ -90,6 +90,22 @@ class ThemeTests(QtTestCase):
             set_palette.assert_not_called()
             set_sheet.assert_not_called()
 
+    def test_host_variant_tracks_theme_changes_and_restores_shared_styles(self):
+        controller = apply_theme(self.app, mode='light')
+        signals = []
+        controller.changed.connect(signals.append)
+        css = 'QLabel { border: 2px solid black; }'
+        controller.set_variant(lambda colors, dark: (replace(configured_colors(False),
+                                                               window='#ecebea' if dark else '#ffffff'), css))
+        controller.set_mode('dark')
+        self.assertIn(css, self.app.styleSheet())
+        self.assertEqual(self.app.palette().window().color().name(), '#ecebea')
+        self.assertEqual(signals[-1], 'light')
+        controller.set_variant(None)
+        self.assertNotIn(css, self.app.styleSheet())
+        self.assertEqual(self.app.palette().window().color().name(), configured_colors(True).window)
+        self.assertEqual(signals[-1], 'dark')
+
     def test_system_notifications_coalesce_and_theme_application_is_not_reentrant(self):
         controller = apply_theme(self.app, mode='system')
         with patch.object(controller, '_apply_colors', wraps=controller._apply_colors) as apply:
