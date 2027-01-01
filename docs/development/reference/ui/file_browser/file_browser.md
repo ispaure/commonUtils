@@ -41,6 +41,12 @@ native values. A subclass that overrides `data()` lists its roles in
 `data_roles`, as `CoverModel` does for thumbnails. Without that declaration it
 keeps every role on its Python `data()`.
 
+`CoverModel.set_cover_presentation(transform)` installs an optional GUI-thread
+pixmap transform. The model retains the decoded cover at its original device
+ratio, caches its presentation within the same bounded entry limit and
+refreshes visible decorations when the transform changes. Pass `None` to use
+the original cover. Placeholder glyphs bypass the transform.
+
 GUI role requests share a path's metadata check within the current event turn. Hidden state, folder symlink checks and modified times are also read once per path per turn, not once per cell.
 The next event turn permits a fresh nanosecond stat; explicit
 `object_for_path()` calls still check immediately. Registry revisions invalidate

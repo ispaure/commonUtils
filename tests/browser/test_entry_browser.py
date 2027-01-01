@@ -354,6 +354,16 @@ class EntryBrowserTests(QtTestCase):
         self.addCleanup(covers.deleteLater)
         self.addCleanup(model.deleteLater)
         covers.complete('image', picture())
+        index = covers.mapFromSource(model.browse_index('image'))
+        decoration = qt.Qt.ItemDataRole.DecorationRole
+        def tint(pixmap):
+            result = qt.QPixmap(pixmap)
+            result.fill(qt.QColor('blue'))
+            return result
+        covers.set_cover_presentation(tint)
+        self.assertEqual(covers.data(index, decoration).pixmap(32, 20).toImage().pixelColor(2, 2).name(), '#0000ff')
+        covers.set_cover_presentation(None)
+        self.assertEqual(covers.data(index, decoration).pixmap(32, 20).toImage().pixelColor(2, 2).name(), '#ffa500')
         epoch = covers.epoch
         model.set_children('root', [entry, BrowseEntry('other', 'Other')])
         self.assertIn('image', covers.icons)

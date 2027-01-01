@@ -27,6 +27,9 @@ class CoverModel(ByteSortModel):
         super().__init__(source, parent)
         self.sort(0, qt.Qt.SortOrder.AscendingOrder)
         self.icons = OrderedDict()
+        self._cover_pixmaps = {}
+        self._presented_icons = {}
+        self._cover_presentation = None
         self.requested = set()
         self.revisions = {}
         self.render_size = (120, 165)
@@ -56,6 +59,8 @@ class CoverModel(ByteSortModel):
     def clear_cache(self):
         self.epoch += 1
         self.icons.clear()
+        self._cover_pixmaps.clear()
+        self._presented_icons.clear()
         self.requested.clear()
         self.resolutions.clear()
         self.snapshots.clear()
@@ -105,6 +110,11 @@ class CoverModel(ByteSortModel):
             path = source.data(BrowseRole.Identity)
             if path in self.icons:
                 self.icons.move_to_end(path)
+                if path in self._cover_pixmaps and self._cover_presentation is not None:
+                    if path not in self._presented_icons:
+                        result = self._cover_presentation(self._cover_pixmaps[path])
+                        self._presented_icons[path] = (self.icons[path] if result.isNull() else qt.QIcon(result))
+                    return self._presented_icons[path]
                 return self.icons[path]
             if self.request_from_data:
                 self.request_cover(index)
@@ -115,12 +125,26 @@ class CoverModel(ByteSortModel):
             return qt.QApplication.style().standardIcon(kind)
         return value
 
+    def set_cover_presentation(self, transform):
+        """Set or refresh a GUI-thread pixmap transform for decoded cover art."""
+        self._cover_presentation = transform
+        self._presented_icons.clear()
+        for path in tuple(self._cover_pixmaps):
+            index = self.mapFromSource(self.sourceModel().browse_index(path))
+            if index.isValid():
+                self.dataChanged.emit(index, index, [qt.Qt.ItemDataRole.DecorationRole])
+
     def complete(self, path, data, ratio=1.0, resolution=None):
         path = self.sourceModel().browse_key(path)
         source = self.sourceModel().browse_index(path)
         from ..pyside.raster import raster_pixmap
         pixmap = raster_pixmap(data)
         pixmap.setDevicePixelRatio(ratio)
+        self._presented_icons.pop(path, None)
+        if pixmap.isNull():
+            self._cover_pixmaps.pop(path, None)
+        else:
+            self._cover_pixmaps[path] = pixmap
         self.resolutions[path] = resolution or self.render_size
         self.snapshots[path] = source.data(BrowseRole.Revision)
         icon = qt.QIcon(pixmap) if not pixmap.isNull() else self.sourceModel().data(source, qt.Qt.ItemDataRole.DecorationRole)
@@ -133,6 +157,8 @@ class CoverModel(ByteSortModel):
             self.requested.discard(evicted)
             self.resolutions.pop(evicted, None)
             self.snapshots.pop(evicted, None)
+            self._cover_pixmaps.pop(evicted, None)
+            self._presented_icons.pop(evicted, None)
         index = self.mapFromSource(source)
         if index.isValid():
             self.dataChanged.emit(index, index, [qt.Qt.ItemDataRole.DecorationRole])
@@ -141,6 +167,8 @@ class CoverModel(ByteSortModel):
         path = self.sourceModel().browse_key(path)
         self.revisions[path] = self.revisions.get(path, 0) + 1
         self.icons.pop(path, None)
+        self._cover_pixmaps.pop(path, None)
+        self._presented_icons.pop(path, None)
         self.resolutions.pop(path, None)
         self.snapshots.pop(path, None)
         self.requested.discard(path)
