@@ -105,11 +105,17 @@ class AndroidFileList(Widget):
         from android.graphics import Color
         appearance = self.interface.appearance
         colors = appearance.palette(self.native.getResources().getConfiguration().uiMode & 0x30 == 0x20)
-        selected_text = '#ffffff' if appearance.high_contrast() else colors['text']
-        selected_fill = '#000000' if appearance.high_contrast() else colors['hover']
+        high_contrast = appearance.high_contrast()
+        roles = getattr(appearance, 'contrast_selection', None)
+        if high_contrast and roles is not None:
+            selected_fill, selected_text = (colors[role] for role in roles)
+        elif high_contrast:
+            selected_fill, selected_text = '#000000', '#ffffff'
+        else:
+            selected_fill, selected_text = colors['hover'], colors['text']
         self.native.setPalette(*[Color.parseColor(value) for value in
             (colors['text'], colors['muted'], colors['surface'], selected_text, selected_fill,
-             colors['accent'], colors['border'])], appearance.high_contrast())
+             colors['accent'], colors['border'])], high_contrast)
         self.colors = colors
         for row in getattr(self.interface, 'data', None) or ():
             if getattr(row, 'accessory_caption', None) is not None:

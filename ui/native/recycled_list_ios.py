@@ -266,6 +266,19 @@ def _bind_separator(cell, *, last, color):
     line.setHidden(last)
 
 
+def _bind_selection(interface, cell):
+    appearance = interface.appearance
+    color = appearance.apple_color
+    roles = getattr(appearance, 'contrast_selection', None)
+    active = roles is not None and appearance.high_contrast()
+    cell.selectedBackgroundView.backgroundColor = color(roles[0] if active else 'hover')
+    if roles is not None:
+        selected = color(roles[1]) if active else None
+        for label in (cell.textLabel, cell.detailTextLabel, cell.wrapping_title):
+            if label is not None:
+                label.highlightedTextColor = selected if active else label.textColor
+
+
 def _bind_file_cell(interface, cell, index):
     apple_color = interface.appearance.apple_color
     from rubicon.objc import UIEdgeInsets
@@ -292,7 +305,6 @@ def _bind_file_cell(interface, cell, index):
     else:
         cell.accessibilityValue = None
     cell.backgroundColor = apple_color('surface')
-    cell.selectedBackgroundView.backgroundColor = apple_color('hover')
     # Only the outer corners belong to the group; recycled middle cells must
     # lose any corner mask left over from a previous first/last row.
     cell.layer.cornerRadius = 16
@@ -308,6 +320,7 @@ def _bind_file_cell(interface, cell, index):
     cell.textLabel.textColor = apple_color('muted' if getattr(row, 'hidden', False) else 'text')
     cell.textLabel.highlightedTextColor = cell.textLabel.textColor
     cell.detailTextLabel.textColor = apple_color('muted')
+    _bind_selection(interface, cell)
     _bind_actions(interface, cell, row)
     interface.row_visible(index)
     # A cached visible-row callback may have supplied its image synchronously.
@@ -393,9 +406,8 @@ class IOSFileList(DetailedList):
         super().change_source(source)
 
     def refresh_palette(self):
-        selection = self.interface.appearance.apple_color('hover')
         for cell in self.native.visibleCells:
-            cell.selectedBackgroundView.backgroundColor = selection
+            _bind_selection(self.interface, cell)
             button = cell.accessoryView
             if button is not None and button.row is not None:
                 _bind_accessory_caption(self.interface, button, button.row)

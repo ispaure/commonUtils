@@ -97,3 +97,8 @@ class AndroidFileListAppearanceTests(unittest.TestCase):
                 self.assertEqual(colors[-2:], (palette['border'], high_contrast))
                 self.assertEqual(colors[3], '#ffffff' if high_contrast else palette['text'])
                 self.assertEqual(colors[4], '#000000' if high_contrast else palette['hover'])
+            custom = dict(DARK, selected_fill='#eeeeee', selected_ink='#111111')
+            impl.interface.appearance = NS(high_contrast=lambda: True, palette=lambda dark: custom,
+                                           contrast_selection=('selected_fill', 'selected_ink'))
+            impl.refresh_palette()
+            self.assertEqual(impl.native.setPalette.call_args.args[3:5], ('#111111', '#eeeeee'))

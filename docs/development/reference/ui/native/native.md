@@ -42,6 +42,12 @@ such as E Ink. Passing `False` restores the system motion and contrast policy.
 
 ## Recycled lists
 
+`ListAppearance.contrast_selection` optionally supplies a pair of palette role
+names for the selected background and selected text. Both native list backends
+use those roles while high contrast is active. The default selection behavior
+continues to apply when no roles are supplied.
+
+
 `ui.native.recycled_list.RecycledList` extends Toga DetailedList with recycled
 UITableView cells on iOS and a Java ListView adapter on Android. Import it
 explicitly; Toga remains optional for non-native consumers. The Android host must

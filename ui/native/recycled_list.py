@@ -54,6 +54,7 @@ class ListAppearance:
     caption_text: int = 13
     icon_size: int = 28
     title_lines: int = 1
+    contrast_selection: tuple[str, str] | None = None
 
     def __post_init__(self):
         if self.title_lines not in (1, 2):

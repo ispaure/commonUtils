@@ -130,6 +130,19 @@ class IOSFileListLifecycleTests(unittest.TestCase):
         self.assertEqual(self.cell.textLabel.textColor, 'text')
         self.assertEqual(self.cell.textLabel.highlightedTextColor, 'text')
 
+    def test_host_selection_roles_apply_and_revert_with_the_skin(self):
+        appearance = self.interface.appearance
+        appearance.contrast_selection = ('selected_fill', 'selected_ink')
+        appearance.high_contrast = lambda: True
+        self.cell.wrapping_title = None
+        self.bind()
+        self.assertEqual(self.cell.selectedBackgroundView.backgroundColor, 'selected_fill')
+        self.assertEqual(self.cell.textLabel.highlightedTextColor, 'selected_ink')
+        appearance.high_contrast = lambda: False
+        self.bind()
+        self.assertEqual(self.cell.selectedBackgroundView.backgroundColor, 'hover')
+        self.assertEqual(self.cell.textLabel.highlightedTextColor, 'text')
+
     def test_accessory_caption_is_hidden_in_uikit_while_empty(self):
         namespace = self.controller.tableView_cellForRowAtIndexPath_.__globals__
         bind, clear = namespace['_bind_accessory_caption'], namespace['_clear_actions']
